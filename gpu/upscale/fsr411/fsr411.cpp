@@ -99,6 +99,10 @@ constexpr Rules kFp8Emulated = [] {
 constexpr uint32_t kNavi2Tiles[13][2] = {{0, 0},  {64, 1}, {64, 1}, {64, 1}, {64, 1}, {64, 1}, {64, 1},
                                          {64, 1}, {64, 1}, {64, 1}, {64, 1}, {8, 4},  {64, 1}};
 constexpr Rules kNavi2 = FullModel("INT8 (RDNA2)", "navi2/", kNavi2Tiles, {16, 16}, {32, 32}, 4);
+/// bbport: the same model as some drivers dispatch it (Adrenalin 26.10.1 build B026653): pass11
+/// in the INT8 model's 64x1 tiles. extract.py marks such a build with kNavi2WideMarker.
+constexpr Rules kNavi2Wide = FullModel("INT8 (RDNA2)", "navi2/", kInt8Tiles, {16, 16}, {32, 32}, 4);
+constexpr const char* kNavi2WideMarker = "t1080_m0/pass11_64x1";
 /// FSR 4.1.2's small INT8 model (ffxProvider_FSR4Lite_Int8; AMD's driver gives it to the Steam
 /// Deck's and RDNA 3.5 APUs): 12 dispatches, three model passes at 1/2 and 1/4 of the output,
 /// its own weights (27392 bytes). pass1 has two border clears (pass1_postb: the
@@ -301,6 +305,12 @@ bool Built(const std::string& dir, const Rules& r) {
     return bool(std::ifstream(dir + "/" + r.folder + "t1080_m0/initializer.bin"));
 }
 
+/// The RDNA2 model's rules for the build in dir: its pass11 layout is the one it was recorded with.
+static const Rules* Navi2(const std::string& dir) {
+    const bool wide = bool(std::ifstream(dir + "/" + kNavi2.folder + kNavi2WideMarker));
+    return wide ? &kNavi2Wide : &kNavi2;
+}
+
 /// The model's rules: BB_FSR411_VARIANT (int8, fp8, fp8emu, navi2, lite), else Features::model,
 /// else by the GPU; each only where its sets are built and the device runs it.
 const Rules* Choose(const std::string& dir, const Features& f) {
@@ -312,14 +322,14 @@ const Rules* Choose(const std::string& dir, const Features& f) {
     const bool fp8emu = f.fp16_matrices && Built(dir, kFp8Emulated);
     if (wanted == "fp8" && (fp8 || fp8emu)) return fp8 ? &kFp8 : &kFp8Emulated;
     if (wanted == "fp8emu" && fp8emu) return &kFp8Emulated;
-    if (wanted == "navi2" && Built(dir, kNavi2)) return &kNavi2;
+    if (wanted == "navi2" && Built(dir, kNavi2)) return Navi2(dir);
     if (wanted == "lite" && Built(dir, kLite)) return &kLite;
     if (wanted == "int8" && Built(dir, kInt8)) return &kInt8;
     // Auto (or a model not built): FP8 with FP8 matrices, else INT8. (Not yet the 4.1.2 models as
     // AMD's driver picks them: the Lite model drew garbage on a Steam Deck, 2026-10-23.)
     if (fp8) return &kFp8;
     if (!Built(dir, kInt8)) {
-        for (const Rules* r : {&kNavi2, &kLite}) {
+        for (const Rules* r : {Navi2(dir), &kLite}) {
             if (Built(dir, *r)) return r;
         }
     }

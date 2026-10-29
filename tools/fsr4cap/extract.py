@@ -42,6 +42,11 @@ VARIANTS = {
 # FSR 4.1.2 (AMD's driver DLL, amdxcffx64.dll): its INT8 model for RDNA2 (ffxProvider_FSR4_Int8_Navi2)
 # has the INT8 passes and weights' layout, with pass11 in 8x4 tiles.
 VARIANTS['navi2'] = dict(VARIANTS['int8'], tile={**VARIANTS['int8']['tile'], 11: (8, 4)})
+# bbport: some drivers (Adrenalin 26.10.1 build B026653, 2026-10-29) dispatch the RDNA2 model's
+# pass11 like the INT8 model's (64x1). Either layout is accepted, one per build; a set built from
+# the 64x1 one says so in a NAVI2_PASS11_MARKER file, which vk_fsr411.cpp reads to replay it so.
+NAVI2_PASS11_MARKER = 'pass11_64x1'
+navi2_pass11_layouts = set()
 POST_LOCAL_SIZE = 32
 # Output folder, extra dxil-spirv flags and environment of each translation of a variant.
 # FSR 4.1.2's small INT8 model (ffxProvider_FSR4Lite_Int8; vk_fsr411.cpp kLite): 12 dispatches,
@@ -136,6 +141,17 @@ def expected_groups(name, rw, rh, ow, oh, variant):
     threads = (w + 1 + kx) + h + h * kx + (w + 1 + kx) * ky
     return (ceil_div(threads, POST_LOCAL_SIZE), 1, 1)
 
+def navi2_pass11_groups(groups, want, rw, rh, ow, oh):
+    """The RDNA2 model's pass11 groups to check against: its own 8x4 rule, or the INT8 model's
+    64x1 one when the driver dispatched it so (navi2_pass11_layouts remembers which)."""
+    wide = expected_groups('pass11', rw, rh, ow, oh, 'int8')
+    if groups == wide and groups != want:
+        navi2_pass11_layouts.add('64x1')
+        return wide
+    navi2_pass11_layouts.add('8x4')
+    return want
+
+
 variants = {}
 # FSR4CAP_MODEL: which INT8 model the capture_* directories hold (int8; navi2: the RDNA2 one).
 int8_model = os.environ.get('FSR4CAP_MODEL', 'int8')
@@ -171,6 +187,8 @@ for variant, cap in captures:
         groups = (int(gx), int(gy), int(gz))
         want = (lite_groups(index, rw, rh, ow, oh) if variant == 'lite'
                 else expected_groups(name, rw, rh, ow, oh, variant))
+        if variant == 'navi2' and name == 'pass11':
+            want = navi2_pass11_groups(groups, want, rw, rh, ow, oh)
         if want != groups:
             fail(f'{cap} {name}: groups {groups}, rule {want}')
         prev = entry['shaders'].get(name)
@@ -205,6 +223,9 @@ for variant, cap in captures:
     if entry['init'] and entry['init'] != blob:
         fail(f'{cap}: initializer differs within {key}')
     entry['init'] = blob
+
+if len(navi2_pass11_layouts) > 1:
+    fail('navi2 pass11: both the 8x4 and the 64x1 layout in one build (two drivers?)')
 
 # Nothing is written from captures that break the rules: vk_fsr411.cpp would replay them wrongly,
 # and postpass_lds.py only knows the postpass of the expected variant (issue #12).
@@ -254,6 +275,11 @@ def write_set(d, entry, variant, flags, env):
             subprocess.run(['spirv-as', '--target-env', 'spv1.3', '-', '-o', spv], input=lds, check=True,
                            text=True)
     open(os.path.join(d, 'initializer.bin'), 'wb').write(entry['init'])
+    marker = os.path.join(d, NAVI2_PASS11_MARKER)
+    if variant == 'navi2' and navi2_pass11_layouts == {'64x1'}:
+        open(marker, 'w').write('pass11 dispatched in 64x1 tiles (as the INT8 model)\n')
+    elif os.path.exists(marker):
+        os.remove(marker)
 
 
 for variant, sets in sorted(variants.items()):
