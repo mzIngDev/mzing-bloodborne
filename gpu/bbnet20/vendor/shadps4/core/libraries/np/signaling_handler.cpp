@@ -85,11 +85,18 @@ bool ResolvePeerEndpointUnremembered(const NpMatching2::MemberCache& member, u32
 // BBSC relay fallback: the transport learns which online id sits behind each endpoint.
 bool ResolvePeerEndpoint(const NpMatching2::MemberCache& member, u32* out_addr, u16* out_port) {
     const bool resolved = ResolvePeerEndpointUnremembered(member, out_addr, out_port);
+    const std::string online_id = OnlineIdString(member.np_id.handle);
     if (resolved) {
-        Core::Net::P2P::Relay::Instance().RememberPeer(OnlineIdString(member.np_id.handle),
-                                                       *out_addr, *out_port);
+        Core::Net::P2P::Relay::Instance().RememberPeer(online_id, *out_addr, *out_port);
+        return true;
     }
-    return resolved;
+    // bbport: a room member whose address could not be asked for here is still reached through
+    // the relay by its online id. Room events run on shadNet's reader thread, where
+    // RequestSignalingInfos defers ("deferred to the handshake thread") and returns false, and
+    // StartMatching2 never comes back to a skipped member: the guest sat in "joining" for 30 s
+    // and left (2026-10-29, both players behind NAT; the 0.6 merge had this fallback).
+    return !online_id.empty() &&
+           Core::Net::P2P::Relay::Instance().LookupOrAllocatePeer(online_id, out_addr, out_port);
 }
 
 bool HasSignalingMagic(const u8* buf, size_t nbytes) {
