@@ -129,7 +129,11 @@ void ProcessSignalingPacket(const void* data, u32 len, u32 from_addr, u16 from_p
     const auto* buf = static_cast<const u8*>(data);
     const auto nbytes = static_cast<size_t>(len);
 
-    if (nbytes == sizeof(NpSignaling::StunEcho)) {
+    // bbport: the server's STUN echo is 6 bare bytes (our public address), and so is a BBSC host
+    // progress packet with no flags ("SHAD" 0x26 0, below): taken for an echo, it set our public
+    // endpoint to 0x44414853:9728 ("SHAD"), which the peers then learned for us (2026-10-30). A
+    // packet that starts with the signaling magic is never the echo.
+    if (nbytes == sizeof(NpSignaling::StunEcho) && !HasSignalingMagic(buf, nbytes)) {
         NpSignaling::StunEcho echo{};
         std::memcpy(&echo, buf, sizeof(echo));
         HandleStunEcho(echo);
