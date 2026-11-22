@@ -14485,6 +14485,179 @@ s32 BbscInventoryCount(u64 inventory, u32 code) {
     return entry != 0 ? ReadValue<s32>(entry, 8) : 0;
 }
 
+// ---- The Bath shop's own flags (2026-11-22) -------------------------------------------------------
+// Report: the Bath messengers sold every Uncanny and Lost weapon and items came back or stayed sold
+// out after co-op. The shop shows a row while its flag is on, and in a party those flags came from
+// the host's world into the save: the messengers' weapon lines 12101000-12101009 (one BBSC build set
+// them all), the "had this weapon" flags (chalice lots 5100-5282, common events 5500 + slot and
+// 6680-6697) and the one-off rows' "sold out" (ShopLineupParam eventFlag). Yharnam Together (the
+// same mod, GPL; docs/FLAGS.md, 2026-11-10) fixed it as here: an owned-weapon flag follows what the
+// character holds, and once per save slot the weapon lines, the owned-weapon flags of weapons it
+// does not hold and the "sold out" of rows whose item it does not hold go off. The Dream's event
+// 12101000 opens the lines again for the character's own badges. The ids are the game's data
+// (ShopLineupParam, ItemLotParam, common.emevd) as Yharnam Together lists them.
+struct BbscOwnedWeaponFlag {
+    u32 flag;
+    u32 weapon; // base id; any upgrade (+100 a level) counts
+};
+constexpr std::array<BbscOwnedWeaponFlag, 70> BbscOwnedWeaponFlags{{
+    {5100, 7010000},  {5120, 7110000},  {5121, 22010000}, {5140, 5010000},  {5160, 8010000},
+    {5161, 7120000},  {5162, 7020000},  {5163, 10010000}, {5180, 11010000}, {5200, 8110000},
+    {5201, 2010000},  {5202, 12010000}, {5203, 10110000}, {5220, 9010000},  {5221, 5020000},
+    {5222, 13010000}, {5223, 10020000}, {5240, 5120000},  {5241, 4020000},  {5242, 2020000},
+    {5243, 12020000}, {5244, 10120000}, {5260, 9020000},  {5261, 5110000},  {5262, 4010000},
+    {5263, 13020000}, {5264, 11020000}, {5280, 8120000},  {5281, 8020000},  {5282, 22020000},
+    {5500, 23010000}, {5501, 23020000}, {5502, 24010000}, {5503, 24020000}, {5504, 30010000},
+    {5505, 30020000}, {5506, 32010000}, {5507, 32020000}, {5508, 26010000}, {5509, 26020000},
+    {5510, 27010000}, {5511, 27020000}, {5512, 31010000}, {5513, 31020000}, {5514, 28010000},
+    {5515, 28020000}, {5516, 29010000}, {5517, 29020000}, {5518, 25010000}, {5519, 25020000},
+    {5520, 38010000}, {5521, 38020000}, {6680, 9000000},  {6681, 15000000}, {6682, 20000000},
+    {6683, 23000000}, {6684, 24000000}, {6685, 30000000}, {6686, 32000000}, {6687, 26000000},
+    {6688, 27000000}, {6689, 31000000}, {6690, 28000000}, {6691, 29000000}, {6692, 25000000},
+    {6693, 38000000}, {6694, 33000000}, {6695, 35000000}, {6696, 34000000}, {6697, 19100000},
+}};
+constexpr u32 BbscItemArmor = 0x10000000, BbscItemGoods = 0x40000000;
+struct BbscShopStockFlag {
+    u32 flag;
+    u32 item; // inventory id, category bits included
+};
+// The one-off rows: the Bath messengers' attire and Hunter Chief Emblem, the Insight messenger's
+// bells and attire, the chalice messengers' Sinister root chalices (70009000 + 10 * row).
+constexpr std::array<BbscShopStockFlag, 52> BbscShopStockFlags{{
+    {6610, BbscItemGoods | 205},  {6650, BbscItemGoods | 225},
+    {70009000, BbscItemArmor | 60000},  {70009010, BbscItemArmor | 61000},
+    {70009020, BbscItemArmor | 62000},  {70009030, BbscItemArmor | 63000},
+    {70009040, BbscItemArmor | 200000}, {70009050, BbscItemArmor | 201000},
+    {70009060, BbscItemArmor | 203000}, {70009070, BbscItemArmor | 180000},
+    {70009080, BbscItemArmor | 181000}, {70009090, BbscItemArmor | 182000},
+    {70009100, BbscItemArmor | 183000}, {70009110, BbscItemArmor | 140000},
+    {70009120, BbscItemArmor | 141000}, {70009130, BbscItemArmor | 142000},
+    {70009140, BbscItemArmor | 143000}, {70009150, BbscItemArmor | 150000},
+    {70009160, BbscItemArmor | 100000}, {70009170, BbscItemArmor | 101000},
+    {70009180, BbscItemArmor | 102000}, {70009190, BbscItemArmor | 103000},
+    {70009200, BbscItemGoods | 6302},   {70009210, BbscItemGoods | 6312},
+    {70009220, BbscItemGoods | 6502},   {70009230, BbscItemGoods | 6522},
+    {70009240, BbscItemGoods | 6532},   {70009250, BbscItemGoods | 4011},
+    {70009260, BbscItemArmor | 50000},  {70009270, BbscItemArmor | 51000},
+    {70009280, BbscItemArmor | 52000},  {70009290, BbscItemArmor | 53000},
+    {70009300, BbscItemArmor | 130000}, {70009310, BbscItemArmor | 131000},
+    {70009320, BbscItemArmor | 132000}, {70009330, BbscItemArmor | 133000},
+    {70009340, BbscItemArmor | 10000},  {70009350, BbscItemArmor | 241000},
+    {70009360, BbscItemArmor | 242000}, {70009370, BbscItemArmor | 243000},
+    {70009380, BbscItemArmor | 40000},  {70009390, BbscItemArmor | 41000},
+    {70009400, BbscItemArmor | 42000},  {70009410, BbscItemArmor | 43000},
+    {70009420, BbscItemArmor | 210000}, {70009430, BbscItemArmor | 211000},
+    {70009440, BbscItemArmor | 212000}, {70009450, BbscItemArmor | 213000},
+    {70009460, BbscItemArmor | 370000}, {70009470, BbscItemArmor | 371000},
+    {70009480, BbscItemArmor | 372000}, {70009490, BbscItemArmor | 373000},
+}};
+constexpr u32 BbscShopLineFirst = 12101000, BbscShopLineLast = 12101009;
+
+// The ids (+4 of each used 16-byte slot, with a count above 0) in `inventory` into `out`.
+void BbscHeldItemIds(u64 inventory, std::vector<u32>& out) {
+    if (!ReadablePointer(inventory, 0x90)) {
+        return;
+    }
+    const s32 last = ReadValue<s32>(inventory, 0x88);
+    for (s32 slot = 0; slot <= last && slot < 0x1000; ++slot) {
+        const u64 entry = BbscInventorySlotEntry(inventory, static_cast<u32>(slot));
+        if (entry != 0 && ReadValue<u32>(entry, 0) != 0 && ReadValue<s32>(entry, 8) > 0) {
+            out.push_back(ReadValue<u32>(entry, 4));
+        }
+    }
+}
+
+bool BbscHoldsWeapon(u32 weapon, const std::vector<u32>& held) {
+    return std::any_of(held.begin(), held.end(), [weapon](u32 id) {
+        return id >= weapon && id - weapon <= 1000 && (id - weapon) % 100 == 0;
+    });
+}
+
+// Every second in a loaded map outside the Dream (where the host's Dream state is in the table):
+// see "The Bath shop's own flags". The once-per-slot part is marked done by a file next to the
+// slot's own-world file.
+void TickBbscOwnShopFlags() {
+    static s64 checked_ms = 0;
+    static std::optional<BbscSaveSlot> checked_slot;
+    static bool recheck = false;
+    const s64 now = SteadyNowMs();
+    if (image_base == 0 || now - checked_ms < 1'000) {
+        return;
+    }
+    checked_ms = now;
+    const u64 global = GetGlobalState();
+    const u32 map = GetCurrentPackedMap();
+    if (GetLocalPlayerCharacter() == 0 || !ReadablePointer(global, 0x10) ||
+        ReadValue<u8>(global, 0x08) != 0 || map == 0 || map == BbscHuntersDreamMap ||
+        BbscGuestLootActive() || // in the host's world: its own-world restore writes these groups
+        ReadValue<u64>(image_base + 0x0553B0D8, 0) == 0 || // SprjEventState: SetEventFlag needs it
+        ReadValue<u64>(image_base + EventFlagManPointerOffset, 0) == 0) {
+        return;
+    }
+    const u64 carried = BbscCarriedInventory();
+    if (carried == 0) {
+        return;
+    }
+    const auto slot = BbscActiveSaveSlot();
+    if (!slot.has_value()) {
+        return; // no save written in this run yet: whose flags these are is not known
+    }
+    const auto marker = BbscOwnWorldPath(*slot).parent_path() /
+                        fmt::format("shop-flags-{}-{}.done", slot->user, slot->slot);
+    if (!checked_slot.has_value() || checked_slot->user != slot->user ||
+        checked_slot->slot != slot->slot) {
+        checked_slot = slot;
+        std::error_code ec;
+        recheck = !std::filesystem::exists(marker, ec);
+    }
+    std::vector<u32> held;
+    BbscHeldItemIds(carried, held);
+    BbscHeldItemIds(BbscStorageInventory(), held);
+    using SetEventFlag = u64 PS4_SYSV_ABI (*)(u64 unused, u32 flag, u8 value);
+    const auto set = reinterpret_cast<SetEventFlag>(image_base + 0x0132E5A0);
+    size_t weapons_set = 0, weapons_cleared = 0, sold_cleared = 0, lines_cleared = 0;
+    for (const auto& owned : BbscOwnedWeaponFlags) {
+        const bool on = BbscEventFlag(owned.flag);
+        const bool holds = BbscHoldsWeapon(owned.weapon, held);
+        // 5500-5521 off at any time: a phantom's own game sets them on each load.
+        const bool may_clear = recheck || (owned.flag >= 5500 && owned.flag <= 5521);
+        if (!on && holds) {
+            set(0, owned.flag, 1);
+            ++weapons_set;
+        } else if (on && !holds && may_clear) {
+            set(0, owned.flag, 0);
+            ++weapons_cleared;
+        }
+    }
+    if (recheck) {
+        for (const auto& stock : BbscShopStockFlags) {
+            if (BbscEventFlag(stock.flag) &&
+                std::find(held.begin(), held.end(), stock.item) == held.end()) {
+                set(0, stock.flag, 0);
+                ++sold_cleared;
+            }
+        }
+        for (u32 flag = BbscShopLineFirst; flag <= BbscShopLineLast; ++flag) {
+            if (BbscEventFlag(flag)) {
+                set(0, flag, 0);
+                ++lines_cleared;
+            }
+        }
+        std::error_code ec;
+        std::filesystem::create_directories(marker.parent_path(), ec);
+        std::ofstream{marker} << "checked\n";
+        recheck = false;
+        LOG_INFO(Debug,
+                 "BBSC shop flags: save slot {}-{} checked once - {} messenger weapon lines, {} "
+                 "owned-weapon flags and {} sold-out rows of items this character does not hold "
+                 "cleared ({} items held)",
+                 slot->user, slot->slot, lines_cleared, weapons_cleared, sold_cleared, held.size());
+    } else if (weapons_set != 0 || weapons_cleared != 0) {
+        LOG_INFO(Debug, "BBSC shop flags: {} owned-weapon flags set, {} cleared (weapons held or not)",
+                 weapons_set, weapons_cleared);
+    }
+}
+
 // Restock after a respawn in place (2026-10-13, lelial/onesadeye: "no vials after respawning").
 // A lamp rest or a death reload tops up Blood Vials (goods 1000) and Quicksilver Bullets (900) -
 // the two EquipParamGoods rows with isAutoReplenish (+0x47 bit 0) - from the storage box; the
@@ -16303,6 +16476,7 @@ void PS4_SYSV_ABI TraceEntry(u64 tag, const GuestRegisterSnapshot* registers) {
         CaptureBbscGuestLoot();
         TickBbscGuestLootReset();
         TickBbscDreamStateRestore();
+        TickBbscOwnShopFlags();
         TickBbscFreeBell();
         TickBbscFreeBellRefund();
         TickBbscEchoTrace();
