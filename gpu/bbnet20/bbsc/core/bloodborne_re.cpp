@@ -4552,6 +4552,18 @@ bool RequestBbscSessionWarp(u64 global, const SummonPlacementDescriptor& to, std
     if (!ReadablePointer(global, 0x1598) || !IsUsablePackedMap(to.packed_region)) {
         return false;
     }
+    // 2026-11-22 (user: a guest invited into a chalice dungeon falls under the floor, dies and
+    // falls again, without end): every Chalice Dungeon shares the area 29 map ids and a load builds
+    // the dungeon of the LOCAL player's altar, not the host's (this BBSC does not sync altars), so
+    // our own reload put the guest at the host's spot in another layout - in the void. The game's
+    // own summon load is left alone; ours is not done there. HYPOTHESIS until a guest's log.
+    if ((to.packed_region >> 24) == 29) {
+        LOG_WARNING(Debug,
+                    "BBSC {} warp: map {:#x} is a Chalice Dungeon - no reload there (the load would "
+                    "build our own altar's dungeon, not the host's)",
+                    why, to.packed_region);
+        return false;
+    }
     if (!WriteTransportedSummonPlacement(global, to)) {
         LOG_WARNING(Debug, "BBSC {} warp: summoned placement block not writable", why);
         return false;
@@ -4655,6 +4667,17 @@ void TickBbscJoinTeleport() {
         return;
     }
 
+    // A Chalice Dungeon: where the game's summon put us; a reload or a teleport to the host's
+    // spot would use our own altar's layout (see RequestBbscSessionWarp).
+    if ((GetCurrentPackedMap() >> 24) == 29) {
+        done = true;
+        bbsc_join_teleport_done = true;
+        LOG_INFO(Debug, "BBSC join teleport: Chalice Dungeon {:#x} - the guest stays where the "
+                        "game's summon placed it",
+                 GetCurrentPackedMap());
+        EndBbscLoadCover("joined in a Chalice Dungeon");
+        return;
+    }
     // Let the engine do the transition first, once, then position inside the loaded map.
     // Only after a cross-map join: the one summon load into the host's map left the lighting
     // flickering (lights switching on and off, 2026-09-24) and this second reload fixed it. A
@@ -5081,6 +5104,17 @@ void TickBbscFollowHost() {
     }
     if (!settled || GetCharacterHp(GetLocalPlayerCharacter()) <= 0) {
         return; // just out of a load, or dead: the follow waits (the wipe/respawn logic owns this)
+    }
+    if ((host.packed_map >> 24) == 29) {
+        // A Chalice Dungeon: our load would build our own altar's dungeon (RequestBbscSessionWarp).
+        static u32 chalice_logged = 0;
+        if (chalice_logged != host.packed_map) {
+            chalice_logged = host.packed_map;
+            LOG_INFO(Debug, "BBSC warp together: the host went into Chalice Dungeon {:#x} - not "
+                            "followed (this co-op does not sync chalice dungeons)",
+                     host.packed_map);
+        }
+        return;
     }
     if (attempts_map != host.packed_map) {
         attempts_map = host.packed_map;
