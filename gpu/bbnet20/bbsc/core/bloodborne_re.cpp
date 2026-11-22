@@ -5775,6 +5775,39 @@ size_t KeepBbscOwnDreamShopFlags(size_t index, u8* live) {
     return changed;
 }
 
+// Yharnam Together's per-player flags (docs/FLAGS.md and HANDOFF.md, 2026-11-22) in the Dream
+// groups: the chalice lots' "taken" 5000-5299, the Bath messengers' attire (worn 6011-6025,
+// received 6071-6085), the NPC gestures' "given" (6744-6770, 70000007) and the League (6780-6816).
+// As the host's Dream state they were the host's for a guest, and what the guest's game then did
+// with them went home. They keep our own value when the host's state is written; unlike the shop
+// flags, the restore keeps what our game changed after that (our own League rank, a gift).
+constexpr std::array<std::pair<u32, u32>, 9> BbscDreamPerPlayerFlags{{
+    {5000, 5299}, {6011, 6025}, {6071, 6085}, {6744, 6747}, {6749, 6751},
+    {6753, 6760}, {6770, 6770}, {6780, 6816}, {70000007, 70000007},
+}};
+
+size_t KeepBbscOwnDreamPerPlayerFlags(size_t index, u8* live) {
+    const u32 key = BbscDreamStateKeys[index];
+    const auto& own = bbsc_dream_own.own[index];
+    size_t changed = 0;
+    for (const auto& [first, last] : BbscDreamPerPlayerFlags) {
+        for (u32 flag = first; flag <= last; ++flag) {
+            const u32 bit = flag % 1000;
+            if (flag / 1000 != key || bit / 8 >= BbscWorldGroupBytes) {
+                continue;
+            }
+            const u8 mask = static_cast<u8>(0x80u >> (bit % 8));
+            u8& byte = live[bit / 8];
+            const u8 want = static_cast<u8>(own[bit / 8] & mask);
+            if ((byte & mask) != want) {
+                byte = static_cast<u8>((byte & ~mask) | want);
+                ++changed;
+            }
+        }
+    }
+    return changed;
+}
+
 bool BbscHostDreamStateReady() {
     std::scoped_lock lock{bbsc_world_mutex};
     return bbsc_dream_ready.map == BbscDreamStateMap && bbsc_dream_ready.complete_ms != 0 &&
@@ -5818,6 +5851,7 @@ void ApplyBbscHostDreamState(std::string_view why) {
         }
         std::memcpy(live, host.groups[i].data(), BbscWorldGroupBytes);
         shop_bits += KeepBbscOwnDreamShopFlags(i, live);
+        shop_bits += KeepBbscOwnDreamPerPlayerFlags(i, live);
         // What is in the table now, so the restore keeps only what the game changes after this.
         std::memcpy(bbsc_dream_own.written[i].data(), live, BbscWorldGroupBytes);
         ++written;
@@ -14692,6 +14726,69 @@ void TickBbscOwnShopFlags() {
     }
 }
 
+// NPC gestures (Yharnam Together, HANDOFF.md "NPC gestures", 2026-11-22): an NPC's talk gives its
+// gesture only while the gesture's flag is off, and a guest's flag could be the host's, so the
+// guest never learned it. Every second a gesture flag that is on while this character has not
+// learned the gesture goes off, and the NPC's talk gives it again. The learned list is the local
+// PlayerGameData's [+0x5B8]: 30 u32 slots from +0x10, bit 0 learned, bits 1-15 gesture + 1
+// (0x014EC980's row); talk command 66 sets bit 0 (0x02043E9E).
+struct BbscGestureFlag {
+    s32 gesture;
+    u32 flag;
+};
+constexpr std::array<BbscGestureFlag, 17> BbscGestureFlags{{
+    {4, 6744},  {5, 6745},  {6, 6746},  {7, 6747},  {7, 70000007}, {9, 6749},
+    {10, 6750}, {11, 6751}, {13, 6753}, {14, 6754}, {15, 6755},    {16, 6756},
+    {17, 6757}, {18, 6758}, {19, 6759}, {20, 6760}, {22, 6770},
+}};
+
+void TickBbscOwnGestureFlags() {
+    static s64 checked_ms = 0;
+    const s64 now = SteadyNowMs();
+    if (image_base == 0 || now - checked_ms < 1'000) {
+        return;
+    }
+    checked_ms = now;
+    const u64 global = GetGlobalState();
+    if (GetLocalPlayerCharacter() == 0 || !ReadablePointer(global, 0x10) ||
+        ReadValue<u8>(global, 0x08) != 0 || GetCurrentPackedMap() == 0 ||
+        ReadValue<u64>(image_base + 0x0553B0D8, 0) == 0 ||
+        ReadValue<u64>(image_base + EventFlagManPointerOffset, 0) == 0) {
+        return;
+    }
+    const u64 holder = ReadValue<u64>(image_base + 0x0553B130, 0);
+    const u64 data = ReadablePointer(holder, 0x10) ? ReadValue<u64>(holder, 0x08) : 0;
+    const u64 list = ReadablePointer(data, 0x5C0) ? ReadValue<u64>(data, 0x5B8) : 0;
+    if (!ReadablePointer(list, 0x10 + 30 * 4)) {
+        return;
+    }
+    std::array<bool, 31> learned{};
+    bool any = false;
+    for (u32 slot = 0; slot < 30; ++slot) {
+        const u32 entry = ReadValue<u32>(list, 0x10 + slot * 4);
+        if (entry > 0xFFFEFFFF || (entry & 0xFFFE) == 0xFFFE) {
+            continue; // 0x02042B01: no gesture
+        }
+        const s32 row = static_cast<s16>(entry & 0xFFFF) >> 1;
+        if (row >= 1 && row <= 30 && (entry & 1) != 0) {
+            learned[row - 1] = true;
+            any = true;
+        }
+    }
+    if (!any) {
+        return; // no list yet (every character starts with some gestures learned)
+    }
+    using SetEventFlag = u64 PS4_SYSV_ABI (*)(u64 unused, u32 flag, u8 value);
+    const auto set = reinterpret_cast<SetEventFlag>(image_base + 0x0132E5A0);
+    for (const auto& given : BbscGestureFlags) {
+        if (!learned[given.gesture] && BbscEventFlag(given.flag)) {
+            set(0, given.flag, 0);
+            LOG_INFO(Debug, "BBSC gesture flag {} cleared: this character has not learned gesture {}",
+                     given.flag, given.gesture);
+        }
+    }
+}
+
 // Restock after a respawn in place (2026-10-13, lelial/onesadeye: "no vials after respawning").
 // A lamp rest or a death reload tops up Blood Vials (goods 1000) and Quicksilver Bullets (900) -
 // the two EquipParamGoods rows with isAutoReplenish (+0x47 bit 0) - from the storage box; the
@@ -16511,6 +16608,7 @@ void PS4_SYSV_ABI TraceEntry(u64 tag, const GuestRegisterSnapshot* registers) {
         TickBbscGuestLootReset();
         TickBbscDreamStateRestore();
         TickBbscOwnShopFlags();
+        TickBbscOwnGestureFlags();
         TickBbscFreeBell();
         TickBbscFreeBellRefund();
         TickBbscEchoTrace();
