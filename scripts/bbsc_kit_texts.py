@@ -86,6 +86,7 @@ LATIN_FIXES = [(re.compile(pattern), text) for pattern, text in (
     (r'"Liaison"', '"Enlace"'),
     (r'Princesa de Slug', 'Princesa babosa'),
     (r'\bVilebloods?\b', 'Sangrevil'),
+    (r'\bIntoxicad([oa]) por la caza', r'Ebri\1 por la caza'),
     (r'(por lo que su\s+naturaleza\s+es\s+desconocida\.)\s+Quien\s+piense[^.]*inocencia\.', r'\1'),
     (r'Inocente y linda, a(\s+)diferencia(\s+)de(\s+)su(\s+)dueño\.', r'Inocentes y lindos, a\1diferencia\2de\3su\4dueña.'),
     # What it mistranslates, after the Japanese text.

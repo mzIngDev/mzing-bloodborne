@@ -1868,7 +1868,7 @@
 "An eye pendant which unlocks the surgery altar.\n\nThere are two cathedrals in the Hunter's Nightmare. In the other, past the River of Blood, lies the research hall that the Healing Church concealed.\n\nOnly chosen members of the Healing Church, or their lamentable patients, can enter the research hall, using this eye.\n\nGrant eyes to the surgery altar skull.": [
 "24:4017"
 ],
-"A dial for observing the stars, counterpart of the giant Astral Clock in the Grand Cathedral.\n\nWhen held up toward the Astral Clock, the clock will move once more, serve as a guide, and reveal a secret to the one who observes it.": [
+"A dial for observing the stars, counterpart of the giant Astral Clock in the Grand Cathedral.\n\nWhen held up towards the Astral Clock, the clock will move once more, serve as a guide, and reveal a secret to the one who observes it.": [
 "24:4021"
 ],
 "Scribe Caryll, student of Byrgenwerth, transcribed the inhuman utterings of the Great Ones into what are now called Caryll Runes.\n\nThe hunter who retrieves this workshop tool can etch Caryll Runes into the mind to attain their wondrous strength.\n\nProvost Willem would have been proud of Caryll's runes, as they do not rely upon blood in any measure. ": [
@@ -1892,7 +1892,7 @@
 "A great relic, also known as the Cord of the Eye. Among the Great Ones, only infants have it; hence the name \"umbilical cord.\"\n\nEvery Great One loses its child, and so yearns for one. Oedon, the formless Great One, was no exception, and corrupted blood must have brought about the eldritch liaison.\n\nUse to gain Insight and, so they say, eyes on the inside, although no one remembers what that truly entails.": [
 "24:4321"
 ],
-"A great relic, also known as the Cord of the Eye. Among the Great Ones, only infants have it; hence the name \"umbilical cord.\"\n\nProvost Willem sought it for \"eyes of thought\": to harbor eyes within the brain and attain the thought of the Great Ones. Or to stand, as a man, on equal footing with them.": [
+"A great relic, also known as the Cord of the Eye. Among the Great Ones, only infants have it; hence the name \"umbilical cord.\"\n\nProvost Willem sought it for \"eyes of thought\": to harbour eyes within the brain and attain the thought of the Great Ones. Or to stand, as a man, on equal footing with them.": [
 "24:4322"
 ],
 "A great relic, also known as the Cord of the Eye. Among the Great Ones, only infants have it; hence the name \"umbilical cord.\"\n\nEvery Great One loses its child, and so yearns for one. Thus this cord brought about the encounter with Mergo, which granted Mensis a stillborn brain.\n\nUse to gain Insight and, so they say, eyes on the inside, although no one remembers what that truly entails.": [
@@ -1923,6 +1923,75 @@
 "Material used in a Holy Chalice ritual.\n\nOne of the basic ingredients used to satiate a Holy \nChalice is this incoagulable blood.\n\nBlood dissolves all, and all is born of it.": [
 "24:7101",
 "24:7102"
+],
+"A rifle typically used by Healing Church hunters.\n\nIt is said that this rifle was employed by Ludwig, the first hunter of the Church. Its long, heavy barrel makes up in range for what it lacks in reload speed.\n\nThe Healing Church workshop began with Ludwig, and departed from old Gehrman's techniques to provide hunters with the means to hunt more terrifying beasts, and perhaps things still worse.": [
+"25:6100000",
+"25:6100100",
+"25:6100200",
+"25:6100300",
+"25:6100400",
+"25:6100500",
+"25:6100600",
+"25:6100700",
+"25:6100800",
+"25:6100900",
+"25:6101000",
+"25:6101100",
+"25:6101200",
+"25:6101300",
+"25:6101400",
+"25:6101500"
+],
+"A trick weapon typically used by Healing Church hunters.\n\nOn the one side, an easily-handled silver sword. On the other, a giant obtuse stone weapon, characterised by a blunt strike and extreme force of impact.\n\nThe Healing Church workshop, one of the two schools of trick weapons, was once hidden somewhere in the Cathedral Ward.": [
+"25:8000000",
+"25:8000100",
+"25:8000200",
+"25:8000300",
+"25:8000400",
+"25:8000500",
+"25:8000600",
+"25:8000700",
+"25:8000800",
+"25:8000900",
+"25:8001000",
+"25:8001100",
+"25:8001200",
+"25:8001300",
+"25:8001400",
+"25:8001500",
+"25:8010000",
+"25:8010100",
+"25:8010200",
+"25:8010300",
+"25:8010400",
+"25:8010500",
+"25:8010600",
+"25:8010700",
+"25:8010800",
+"25:8010900",
+"25:8011000",
+"25:8020000",
+"25:8020100",
+"25:8020200",
+"25:8020300",
+"25:8020400",
+"25:8020500",
+"25:8020600",
+"25:8020700",
+"25:8020800",
+"25:8020900",
+"25:8021000",
+"25:8030000",
+"25:8030100",
+"25:8030200",
+"25:8030300",
+"25:8030400",
+"25:8030500",
+"25:8030600",
+"25:8030700",
+"25:8030800",
+"25:8030900",
+"25:8031000"
 ],
 "Beastly weapon wielded by Irreverent Izzy.\n\nCrafted by chiselling the long bones of an undead darkbeast and fastening them to the weapon. The bones are still alive, and when unleashed, grant its wielder a spurt of beastly power.\n\nAs flesh is flayed and blood is sprayed, the beast within awakens, and in time, the wielder of this weapon surges with both strength and pleasure.": [
 "25:9000000",
@@ -2103,6 +2172,9 @@
 ],
 "The School of Mensis controls the Unseen Village.\n\nThis hexagonal iron cage suggests their strange ways. The cage is a device that restrains the will of the self, allowing one to see the profane world objectively.\n\nIt also serves as an antenna that facilitates contact with the Great Ones of the dream.\n\nAnd indeed, it led them to the nightmare they desired.": [
 "26:190000"
+],
+"Most tomb prospectors, members of the Healing Church chosen to explore the old labyrinth, are unable to withstand the weight of the old knowledge, and go mad.\n\nThis attire is worn by those lost souls.\n\nThe appendages draped across them are said to be a kind of protective charm, or at least, that is what these lost souls believe without a doubt.": [
+"26:211000"
 ],
 "Among the first hunters, all students of Gehrman, was the lady hunter Maria. This was her hunter's cap, crafted in Cainhurst.\n\nMaria is distantly related to the undying queen, but had great admiration for Gehrman, unaware of his curious mania.": [
 "26:370000"
@@ -2471,7 +2543,7 @@
 "I'm bedridden, and can no longer even stand...": [
 "1:1900004"
 ],
-"There's a rather, how shall I put it,\nunsavory area south of the great bridge.": [
+"There's a rather, how shall I put it,\nunsavoury area south of the great bridge.": [
 "1:1900304"
 ],
 "It's likely no longer something an outsider may know...": [
@@ -2583,7 +2655,7 @@
 "Obtain the holy blood.": [
 "1:2600000"
 ],
-"Those who yearn for the blessing and pray with fervor": [
+"Those who yearn for the blessing and pray with fervour": [
 "1:2600001"
 ],
 "shall be granted communion.": [
