@@ -17,13 +17,13 @@ inline const char* MenuTranslation(MenuLanguage language, const char* english) {
     static constexpr int First = int(MenuLanguage::Spanish);
     using Row = std::array<const char*, int(MenuLanguage::Count) - First>;
     static const std::unordered_map<std::string_view, Row> table{
-    {"Picture",
-     {"Imagen",
-      "Immagine",
-      "Image",
-      "Bild",
-      "Imagem",
-      "画面"}},
+    {"mz-settings",
+     {"mz-settings",
+      "mz-settings",
+      "mz-settings",
+      "mz-settings",
+      "mz-settings",
+      "mz-settings"}},
     {"Display type, camera and FSR 4.1 model (bbport)",
      {"Tipo de pantalla, cámara y modelo FSR 4.1 (bbport)",
       "Tipo di schermo, telecamera e modello FSR 4.1 (bbport)",

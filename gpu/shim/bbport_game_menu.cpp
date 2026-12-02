@@ -424,7 +424,7 @@ void DefineTexts() {
 
     // bbport: the picture's tuning, the overlay menu's Display and FSR 4 model also in the game's
     // own System menu.
-    page("Picture", "Картинка", "Display type, camera and FSR 4.1 model (bbport)",
+    page("mz-settings", "mz-settings", "Display type, camera and FSR 4.1 model (bbport)",
          "Тип экрана, камера и модель FSR 4.1 (bbport)", ControlsLayout);
     row(DisplayType, "Display", "Экран",
         "Graded for a TV; PC monitor: darker shadows; Dark monitor: brighter than TV",
