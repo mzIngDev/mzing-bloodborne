@@ -516,6 +516,75 @@ BBNET_EXPORT void bbnet_image_mapped(uint8_t* image, uint64_t size) {
     BbThd::SetImage(image, size);
 }
 
+namespace {
+// BBSC 0.0.2 spectator camera: the controller state as scePadReadState reports it (buttons L1
+// 0x400 / R1 0x800, sticks 0..255 with 128 at rest), rebuilt from SDL's controller events.
+constexpr unsigned SpectatorPadL1 = 0x400;
+constexpr unsigned SpectatorPadR1 = 0x800;
+constexpr int SdlAxisToPadShift = 8;
+constexpr int PadAxisCenter = 128;
+
+struct SpectatorPadState {
+    unsigned buttons = 0;
+    unsigned char rx = PadAxisCenter, ry = PadAxisCenter;
+    unsigned char lx = PadAxisCenter, ly = PadAxisCenter;
+};
+
+unsigned char SdlAxisToPad(Sint16 value) {
+    return static_cast<unsigned char>((static_cast<int>(value) >> SdlAxisToPadShift) +
+                                      PadAxisCenter);
+}
+
+unsigned SpectatorShoulderBit(Uint8 button) {
+    if (button == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) {
+        return SpectatorPadL1;
+    }
+    if (button == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER) {
+        return SpectatorPadR1;
+    }
+    return 0;
+}
+
+void UpdateSpectatorAxis(SpectatorPadState& pad, const SDL_GamepadAxisEvent& axis) {
+    const unsigned char value = SdlAxisToPad(axis.value);
+    switch (axis.axis) {
+    case SDL_GAMEPAD_AXIS_RIGHTX:
+        pad.rx = value;
+        break;
+    case SDL_GAMEPAD_AXIS_RIGHTY:
+        pad.ry = value;
+        break;
+    case SDL_GAMEPAD_AXIS_LEFTX:
+        pad.lx = value;
+        break;
+    case SDL_GAMEPAD_AXIS_LEFTY:
+        pad.ly = value;
+        break;
+    default:
+        break;
+    }
+}
+
+// Window thread only (the event filter), so the state needs no lock.
+void ForwardBbscSpectatorPad(const SDL_Event& event) {
+    static SpectatorPadState pad;
+    switch (event.type) {
+    case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+        pad.buttons |= SpectatorShoulderBit(event.gbutton.button);
+        break;
+    case SDL_EVENT_GAMEPAD_BUTTON_UP:
+        pad.buttons &= ~SpectatorShoulderBit(event.gbutton.button);
+        break;
+    case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+        UpdateSpectatorAxis(pad, event.gaxis);
+        break;
+    default:
+        return; // not the controller: nothing changed
+    }
+    Core::Bbsc::CinematicPadRead(pad.buttons, pad.rx, pad.ry, pad.lx, pad.ly);
+}
+} // namespace
+
 BBNET_EXPORT void bbnet_image_ready(uint64_t base, uint64_t size) {
     MemoryPatcher::g_eboot_address = base;
     MemoryPatcher::g_eboot_image_size = size;
@@ -595,11 +664,15 @@ BBNET_EXPORT void bbnet_image_ready(uint64_t base, uint64_t size) {
         std::fflush(stdout);
         std::printf("BBSC probe: byte %#x\n", unsigned(*reinterpret_cast<volatile u8*>(at)));
     }
-    // The cinematic camera (F1, keyboard and mouse): BBSC sees the window's events first.
+    // The cinematic camera (F1, keyboard and mouse): BBSC sees the window's events first. BBSC
+    // 0.0.2's camera that watches a living hunter while you are dead also reads the controller
+    // (R1 / L1, the sticks); upstream gets it from scePadReadState, which the port's runtime
+    // answers, so the controller's SDL events are passed on here (never swallowed).
     if (Core::Bbsc::SwitchEnabled("SHADPS4_BBSC_CINEMATIC")) {
         bbgpu_add_event_filter([](const void* event, void* window) -> int {
-            return Core::Bbsc::CinematicHandleEvent(*static_cast<const SDL_Event*>(event),
-                                                    static_cast<SDL_Window*>(window));
+            const auto& sdl_event = *static_cast<const SDL_Event*>(event);
+            ForwardBbscSpectatorPad(sdl_event);
+            return Core::Bbsc::CinematicHandleEvent(sdl_event, static_cast<SDL_Window*>(window));
         });
     }
     Core::Bloodborne::InstallSeamlessCoopPatches();

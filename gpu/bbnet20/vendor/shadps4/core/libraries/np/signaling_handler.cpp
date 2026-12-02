@@ -943,6 +943,17 @@ void ProcessPendingActivations() {
     }
 }
 
+// bbport: the address to answer a signaling packet at. A packet that came through the relay
+// arrives "from" the endpoint the relay keeps for that peer (often a pseudo 169.254.x.x one from
+// LookupOrAllocatePeer); its mapped_addr (the sender's own idea of its public address, from UPnP)
+// has no relay alias, so answers sent there would go out directly and be lost behind NAT.
+u32 PeerAddressFromPacket(u32 mapped_addr, u32 from_addr, u16 from_port) {
+    if (mapped_addr == 0 || Core::Net::P2P::Relay::Instance().KnowsEndpoint(from_addr, from_port)) {
+        return from_addr;
+    }
+    return mapped_addr;
+}
+
 void HandleHandshakePacket(u32 from_addr, u16 from_port,
                            const NpSignaling::SignalingHandshake& pkt) {
     const std::string from_id = PacketOnlineIdString(pkt.online_id_from);
@@ -970,7 +981,7 @@ void HandleHandshakePacket(u32 from_addr, u16 from_port,
             }
             auto& transport =
                 NpHandler::GetInstance().GetSignalingState().peer_transports[transport_id];
-            transport.addr = pkt.mapped_addr != 0 ? pkt.mapped_addr : from_addr;
+            transport.addr = PeerAddressFromPacket(pkt.mapped_addr, from_addr, from_port);
             transport.port = from_port;
             transport.peer_activated = true;
             if (transport.state != NpSignaling::ConnState::Established) {
@@ -985,7 +996,7 @@ void HandleHandshakePacket(u32 from_addr, u16 from_port,
             auto& transport =
                 NpHandler::GetInstance().GetSignalingState().peer_transports[transport_id];
             transport.peer_activated = true;
-            transport.addr = pkt.mapped_addr != 0 ? pkt.mapped_addr : from_addr;
+            transport.addr = PeerAddressFromPacket(pkt.mapped_addr, from_addr, from_port);
             transport.port = from_port;
             if (transport.state == NpSignaling::ConnState::SendingOffer ||
                 transport.state == NpSignaling::ConnState::WaitAccept ||
@@ -1081,7 +1092,7 @@ void HandleControlPacket(u32 from_addr, u16 from_port, const NpSignaling::Signal
             if (transport_id == 0) {
                 transport_id = EnsureTransportLocked(
                     local_online_id, peer_online_id, peer_npid,
-                    pkt.mapped_addr != 0 ? pkt.mapped_addr : from_addr, from_port);
+                    PeerAddressFromPacket(pkt.mapped_addr, from_addr, from_port), from_port);
                 if (transport_id < 0) {
                     return;
                 }
@@ -1089,7 +1100,7 @@ void HandleControlPacket(u32 from_addr, u16 from_port, const NpSignaling::Signal
             auto& transport =
                 NpHandler::GetInstance().GetSignalingState().peer_transports[transport_id];
             transport.peer_activated = true;
-            transport.addr = pkt.mapped_addr != 0 ? pkt.mapped_addr : from_addr;
+            transport.addr = PeerAddressFromPacket(pkt.mapped_addr, from_addr, from_port);
             transport.port = from_port;
             if (transport.state == NpSignaling::ConnState::Inactive) {
                 SetTransportStateLocked(transport, NpSignaling::ConnState::WaitOffer);
@@ -1142,7 +1153,9 @@ void HandleControlPacket(u32 from_addr, u16 from_port, const NpSignaling::Signal
             auto& transport =
                 NpHandler::GetInstance().GetSignalingState().peer_transports[transport_id];
             transport.peer_activated = true;
-            if (pkt.mapped_addr != 0) {
+            // bbport: an ack that came through the relay keeps the relay's endpoint.
+            if (pkt.mapped_addr != 0 &&
+                !Core::Net::P2P::Relay::Instance().KnowsEndpoint(from_addr, from_port)) {
                 transport.addr = pkt.mapped_addr;
             }
             const s32 conn_id = FindConnectionByOnlineIdLocked(from_id);

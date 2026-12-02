@@ -175,6 +175,11 @@ bool Relay::LookupOrAllocatePeer(std::string_view online_id, u32* out_addr, u16*
     return true;
 }
 
+bool Relay::KnowsEndpoint(u32 addr_nbo, u16 port_nbo) {
+    std::scoped_lock lock{mutex_};
+    return FindPeerLocked(addr_nbo, port_nbo) != nullptr;
+}
+
 void Relay::AddAliasLocked(const std::string& id, u32 addr_nbo, u16 port_nbo, const char* from) {
     if (addr_nbo == 0 || port_nbo == 0) {
         return;

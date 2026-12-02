@@ -48,6 +48,8 @@ public:
     void RememberPeer(std::string_view online_id, u32 addr_nbo, u16 port_nbo);
     /// Lookup or allocate pseudo-endpoint routed through the relay.
     bool LookupOrAllocatePeer(std::string_view online_id, u32* out_addr, u16* out_port);
+    /// bbport: true when frames to this endpoint go through the relay (a peer's alias).
+    bool KnowsEndpoint(u32 addr_nbo, u16 port_nbo);
 
     // ---- the transport ----------------------------------------------------------------------
     using SendRaw = std::function<void(std::span<const u8>, const Endpoint&)>;
