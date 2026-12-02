@@ -176,6 +176,7 @@ bool InstallHeapGrow();
 bool InstallHeapTrace();
 bool InstallFreeCameraProbe();
 int InstallCameraAspectHooks();
+int InstallChrAlphaHooks();
 int InstallMarkerHooks();
 bool InstallViewportHook();
 bool InstallHudHook();

@@ -19,6 +19,8 @@ public:
         u32 srgb_input = 0;
         /// RCAS strength (0: none) on the finished frame: sharpening without an upscaler.
         float sharpen = 0.0f;
+        /// bbport.ini display: 0 tv (as is), 1 monitor (the TV's picture), 2 dark (lighter mid tones).
+        u32 display = 0;
     };
 
     EncodePass(vk::Device device, vk::Format output_format);

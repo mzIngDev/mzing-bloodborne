@@ -333,6 +333,23 @@ bool UpscalerSection(BbSettings::Values& s) {
     // Sharpening works without an upscaler too (over the game's AA or FXAA: the presenter's
     // encode pass), so it stays enabled when the upscaler is off.
     ImGui::EndDisabled(); // upscaler off
+    {
+        // The display type: the game is graded for a TV; a PC monitor shows its dark tones lighter.
+        const char* displays[] = {BbSettings::MenuText("TV", "Телевизор"),
+                                  BbSettings::MenuText("PC monitor", "Монитор ПК"),
+                                  BbSettings::MenuText("Dark monitor", "Тёмный монитор")};
+        int display = s.display_type;
+        if (ImGui::Combo(BbSettings::MenuText("Display", "Экран"), &display, displays, 3)) {
+            Store(s.display_type, display, true);
+        }
+        Hint(BbSettings::MenuText(
+            "The game is graded for a TV. PC monitor: the picture a TV would show (darker shadows, "
+            "less washed out); TV: the signal as the PS4 sends it; Dark monitor: brighter mid "
+            "tones than TV, for monitors that show everything too dark. Applies at once.",
+            "Игра настроена под телевизор. Монитор ПК: картинка, как на телевизоре (темнее тени, "
+            "не так блекло); Телевизор: сигнал как с PS4; Тёмный монитор: средние тона ярче, чем "
+            "у телевизора, для слишком тёмных мониторов. Применяется сразу."));
+    }
     Checkbox(BbSettings::MenuText("Sharpening (RCAS)", "Резкость (RCAS)"), s.sharpen);
     ImGui::BeginDisabled(!s.sharpen);
     Slider(BbSettings::MenuText("Sharpness", "Сила резкости"), s.sharpness, 0.0f, 2.0f);

@@ -66,6 +66,7 @@ struct alignas(8) FovScale {
     float half = 0.5f;
 };
 FovScale camera_fov_scale;
+std::atomic<float> aspect_fov_scale{1.0f}; ///< SetDisplayAspect's part of it (a taller output)
 
 struct alignas(16) MarkerScale {
     float game[4];                     ///< the game's constant
@@ -192,6 +193,111 @@ std::array<HudItem, 5> hud_items = {{
     {0, "AutoSaveIcon", 1.0f, -1.0f},
     {0, "BossTop", 0.0f, 1.0f},
 }};
+
+/// Camera fade, as Sekiro does it (NpcParam camDitherFadeMinDist/MaxDist: a linear dither between
+/// two camera distances): a character the camera comes close to turns see-through with the game's
+/// own dither, never quite gone, so what it does stays readable. Bloodborne has no such fields, so
+/// the distances are to the character's capsule (NpcParam hitHeight/hitRadius). The draw alpha is
+/// +0x208 * +0x20c (ChrFadeIn/Out) * +0x214, written to the model ([[chr+0x48]+0x18]+0x180, dither
+/// below 1 at +0x141). Three places compute it, each from those fields and each overwriting the
+/// model's value: the base update 0x18bff30 and two subclasses' (0x18e6460 calls the base first,
+/// then recomputes; 0x18f84f0's loops over its models). The detour at each multiplies the camera's
+/// fade in right after `* +0x214`. Feet: [[[[chr+0x58]+0x08]+0x3b0]+0x68]+0x1e0 (bbsc's
+/// ReadCharacterTransform); the camera's position: +0x40 of the current camera.
+struct ChrAlphaSite {
+    u64 offset;
+    std::array<u8, 9> code;
+    u8 size;
+    std::array<u8, 3> chr_to_rdi; // mov rdi, <the register holding the ChrIns>
+};
+constexpr std::array<ChrAlphaSite, 3> ChrAlphaSites = {{
+    {0x18c006f, {0xc5, 0xfa, 0x59, 0x83, 0x14, 0x02, 0x00, 0x00}, 8, {0x48, 0x89, 0xdf}},       // vmulss xmm0, xmm0, [rbx+0x214]
+    {0x18e6492, {0xc5, 0xfa, 0x59, 0x83, 0x14, 0x02, 0x00, 0x00}, 8, {0x48, 0x89, 0xdf}},       // the same, a subclass
+    {0x18f877d, {0xc4, 0xc1, 0x7a, 0x59, 0x87, 0x14, 0x02, 0x00, 0x00}, 9, {0x4c, 0x89, 0xff}}, // vmulss xmm0, xmm0, [r15+0x214]
+}};
+alignas(8) std::atomic<std::uint8_t> camera_site{0xff}; ///< the CameraParamStores entry that stored last
+const bool camera_fade_trace = bb_env_on("BB_CAMERA_FADE_LOG");
+
+/// [base + offset] when it is mapped and looks like a pointer into the game's memory, else 0.
+u64 GamePointer(u64 base, u64 offset) {
+    constexpr u64 top = u64(1) << 47;
+    if (base < 0x10000 || base >= top || base % 8 || !runtime_memory_is_mapped(base + offset, 8)) return 0;
+    const u64 p = *reinterpret_cast<const u64*>(base + offset);
+    return p >= 0x10000 && p < top && p % 8 == 0 ? p : 0;
+}
+
+bool PlausibleSize(float height, float radius) {
+    return height >= 0.3f && height <= 40.0f && radius >= 0.05f && radius <= 15.0f && radius <= height;
+}
+
+/// The character's capsule (height, radius): its NpcParam row's hitHeight (+0x10) and hitRadius
+/// (+0x14). The row is [chr->vtable[0x168](chr) + 8], the lookup the game's kill reward 0x18c5070
+/// makes (and bbsc's guest drops); players have none: a human's size.
+void ChrSize(u64 chr, float& height, float& radius) {
+    height = 1.7f;
+    radius = 0.4f;
+    const u64 vtable = GamePointer(chr, 0);
+    const u64 info_fn = GamePointer(vtable, 0x168);
+    if (info_fn < ImageBase || info_fn >= ImageBase + 0x4900000) return; // the game's code only
+    const u64 info = reinterpret_cast<u64 PS4_SYSV_ABI (*)(u64)>(info_fn)(chr);
+    const u64 row = GamePointer(info, 8);
+    if (!row || !runtime_memory_is_mapped(row + 0x10, 8)) return;
+    const auto* size = reinterpret_cast<const float*>(row + 0x10);
+    if (PlausibleSize(size[0], size[1])) {
+        height = size[0];
+        radius = size[1];
+    }
+}
+
+/// Sekiro's curve: opaque from MaxDist out, Floor from MinDist in, linear between; the distances
+/// from the character's surface.
+float CameraFadeAlpha(float distance) {
+    constexpr float MaxDist = 1.0f, MinDist = 0.1f, Floor = 0.2f;
+    if (distance >= MaxDist) return 1.0f;
+    if (distance <= MinDist) return Floor;
+    return Floor + (1.0f - Floor) * (distance - MinDist) / (MaxDist - MinDist);
+}
+
+/// From the detour: the character's draw alpha (xmm0 as SaveXmm keeps it) times the camera's fade.
+void PS4_SYSV_ABI ChrAlpha(u64 chr, float* alpha) {
+    const u64 camera = camera_state.load(std::memory_order_relaxed);
+    const std::uint8_t site = camera_site.load(std::memory_order_relaxed);
+    // shortcut: which CameraParamStores entry is the follow camera and which are cutscenes is not
+    // known yet (a guessed gate on 0..2 may have kept every character opaque): logged, cutscenes later.
+    static std::atomic<int> logged_site{-1};
+    if (logged_site.exchange(site, std::memory_order_relaxed) != site) {
+        std::printf("Camera fade: characters drawn, camera site %d\n", int(site));
+    }
+    if (!BbSettings::Get().camera_fade || !camera || FreeCameraActive()) {
+        return;
+    }
+    u64 body = GamePointer(chr, 0x58);
+    for (const u64 offset : {u64{0x08}, u64{0x3b0}, u64{0x68}}) body = GamePointer(body, offset);
+    if (!body) return;
+    const auto* eye = reinterpret_cast<const float*>(camera + 0x40);
+    const auto* feet = reinterpret_cast<const float*>(body + 0x1e0);
+    float height, radius;
+    ChrSize(chr, height, radius);
+    // The nearest point of the capsule's axis, then its surface.
+    const float bottom = feet[1] + radius, top = std::max(bottom, feet[1] + height - radius);
+    const float dx = eye[0] - feet[0], dy = eye[1] - std::clamp(eye[1], bottom, top), dz = eye[2] - feet[2];
+    const float distance = std::sqrt(dx * dx + dy * dy + dz * dz) - radius;
+    if (!std::isfinite(distance)) return;
+    const float fade = CameraFadeAlpha(distance);
+    if (camera_fade_trace && fade < 1.0f) {
+        static std::atomic<long long> last_ms{0};
+        const long long now = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                  std::chrono::steady_clock::now().time_since_epoch()).count();
+        if (now - last_ms.load(std::memory_order_relaxed) >= 500) {
+            last_ms.store(now, std::memory_order_relaxed);
+            const bool player = chr == GamePointer(GamePointer(ImageBase, 0x553e878), 0x60);
+            std::printf("Camera fade: %s %#llx (%.2f x %.2f m) camera site %d, %.2f m from it: alpha %.2f of %.2f\n",
+                        player ? "player" : "character", (unsigned long long)chr, double(height),
+                        double(radius), int(site), double(distance), double(fade), double(*alpha));
+        }
+    }
+    *alpha *= fade;
+}
 
 /// Each frame, from the game's screen update: the HUD groups where the output's edges are.
 void PS4_SYSV_ABI HudFrame(u64 screen) {
@@ -351,7 +457,8 @@ bool InstallFreeCameraProbe() {
 
 int InstallCameraAspectHooks() {
     int installed = 0;
-    for (const auto& site : CameraParamStores) {
+    for (std::size_t index = 0; index < CameraParamStores.size(); ++index) {
+        const auto& site = CameraParamStores[index];
         const u64 address = ImageBase + site.offset;
         if (std::memcmp(reinterpret_cast<const void*>(address), site.code.data(), site.code.size())) {
             continue;
@@ -364,6 +471,9 @@ int InstallCameraAspectHooks() {
         e.Bytes({0x48, 0xb8});                         // movabs rax, &camera_state
         e.U64(reinterpret_cast<u64>(&camera_state));
         e.Bytes({0x48, 0x89, 0x18});                   // mov [rax], rbx
+        e.Bytes({0x48, 0xb8});                         // movabs rax, &camera_site
+        e.U64(reinterpret_cast<u64>(&camera_site));
+        e.Bytes({0xc6, 0x00, u8(index)});              // mov byte [rax], index
         e.Bytes({0x48, 0xb8});                         // movabs rax, &camera_aspect_bits
         e.U64(reinterpret_cast<u64>(&camera_aspect_bits));
         e.Bytes({0x8b, 0x00});                         // mov eax, [rax]
@@ -463,8 +573,31 @@ bool InstallViewportHook() {
     return true;
 }
 
-/// The detour at the screen update's entry: the registers (xmm0: its frame time) kept around
-/// the call, then its first instructions and a jump back.
+/// The camera fade's detours (ChrAlphaSites); how many are in.
+int InstallChrAlphaHooks() {
+    int installed = 0;
+    for (const ChrAlphaSite& site : ChrAlphaSites) {
+        const u64 address = ImageBase + site.offset;
+        if (std::memcmp(reinterpret_cast<const void*>(address), site.code.data(), site.size)) continue;
+        Emitter e;
+        for (u8 i = 0; i < site.size; ++i) e.Bytes({site.code[i]}); // the game's own multiply first
+        e.SaveVolatile();
+        e.SaveXmm();
+        e.Bytes({site.chr_to_rdi[0], site.chr_to_rdi[1], site.chr_to_rdi[2]}); // the character
+        e.Bytes({0x48, 0x89, 0xe6}); // mov rsi, rsp: its alpha, xmm0 where SaveXmm keeps it
+        e.CallAbs(reinterpret_cast<const void*>(&ChrAlpha));
+        e.RestoreXmm();
+        e.RestoreVolatile();
+        e.JmpAbs(address + site.size);
+        const u64 stub = PlaceStub(e);
+        std::uint32_t rel = 0;
+        if (!stub || !Rel32To(address + 5, stub, rel)) continue;
+        WriteJumpOverTrap(address, 0xe9, rel);
+        ++installed;
+    }
+    return installed;
+}
+
 bool InstallHudHook() {
     const u64 address = ImageBase + HudFrameSite;
     if (std::memcmp(reinterpret_cast<const void*>(address), HudFrameCode, sizeof(HudFrameCode))) {
@@ -539,22 +672,30 @@ std::uint64_t CameraState() {
     return camera_state.load(std::memory_order_relaxed);
 }
 
+void ApplyCameraFov() {
+    const float scale = aspect_fov_scale.load(std::memory_order_relaxed) *
+                        float(BbSettings::Get().fov.load()) / 100.0f;
+    std::uint32_t bits = 0; // 0: the game's field of view, the x87 part skipped
+    if (std::abs(scale - 1.0f) > 0.0001f) std::memcpy(&bits, &scale, 4);
+    camera_fov_scale.bits.store(bits, std::memory_order_relaxed);
+}
+
 void SetDisplayAspect(float aspect) {
     constexpr float game = 16.0f / 9.0f;
     const bool other = aspect > 0.5f && aspect < 8.0f && std::abs(aspect - game) > 0.001f;
-    std::uint32_t bits = 0, fov = 0;
+    std::uint32_t bits = 0;
     float kx = 1.0f, ky = 1.0f; // the markers' scale: the UI is as high (wide) as the output
     if (other) {
         std::memcpy(&bits, &aspect, 4);
         if (aspect < game) {
             ky = game / aspect;
-            std::memcpy(&fov, &ky, 4);
         } else {
             kx = aspect / game;
         }
     }
     camera_aspect_bits.store(bits, std::memory_order_relaxed);
-    camera_fov_scale.bits.store(fov, std::memory_order_relaxed);
+    aspect_fov_scale.store(ky, std::memory_order_relaxed);
+    ApplyCameraFov();
     // The HUD's groups: as far as the output's edge is from the 16:9 middle (the HUD's pixels).
     hud_dx.store(960.0f * (kx - 1.0f), std::memory_order_relaxed);
     hud_dy.store(540.0f * (ky - 1.0f), std::memory_order_relaxed);

@@ -175,6 +175,17 @@ struct Values {
     std::atomic<int> menu_pad_hold_ms{800};
     // GT-VBAO ambient occlusion in place of the game's SSAO (needs effect_ssao on)
     std::atomic<bool> vbao{false};
+    /// display=monitor: the TV's picture (the game is graded for one) on a PC monitor; tv: the
+    /// signal as the PS4 sends it (the default, as before); dark: lighter mid tones than tv, for
+    /// monitors that show everything too dark.
+    enum DisplayType : int { DisplayTv, DisplayMonitor, DisplayDark, DisplayCount };
+    std::atomic<int> display_type{DisplayTv};
+    /// fov_scale: the camera's field of view, percent of the game's (the tangent of its half angle),
+    /// live, on top of the launcher's fov (degrees: scripts/fov.py, read at start).
+    static constexpr int FovMin = 100, FovMax = 150, FovStep = 5;
+    std::atomic<int> fov{FovMin};
+    /// camera_fade: characters the camera comes close to turn see-through (Sekiro's camera dither fade).
+    std::atomic<bool> camera_fade{true};
     /// The right stick's camera turn (#208): [0] vertical (the pitch), [1] horizontal (the yaw), as
     /// multiples of the game's own speed (the same for both axes, in radians a second). The
     /// native look detour (games/bloodborne/hooks_camera.cpp) multiplies the turn by the four floats as

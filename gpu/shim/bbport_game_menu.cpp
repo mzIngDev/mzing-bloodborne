@@ -262,7 +262,8 @@ const char16_t* TextOf(u32 id) {
 
 // ---- The port's values the game's rows edit (ints: the list rows bind ints). ----
 enum Field : int {
-    Aspect, OutputRes, Upscaler, Preset, Sharpness, ModelLod, TextureQuality, FirstEffect, FieldCount = FirstEffect + BbSettings::EffectCount
+    Aspect, OutputRes, Upscaler, Preset, Sharpness, ModelLod, TextureQuality, DisplayType, Fsr4Model, Fov, CameraFade,
+    FirstEffect, FieldCount = FirstEffect + BbSettings::EffectCount
 };
 int values[FieldCount];  // what the game's rows show and change (list rows bind ints)
 u8 bytes[FieldCount];    // the same for toggle and slider rows (they bind bytes)
@@ -321,6 +322,11 @@ void Fill(const BbSettings::Values& s, int* values) {
         if (LodValues[i] == s.model_lod) values[ModelLod] = i;
     }
     values[TextureQuality] = std::clamp(int(s.texture_quality), 0, BbSettings::TqCount - 1);
+    values[DisplayType] = std::clamp(s.display_type.load(), 0, BbSettings::Values::DisplayCount - 1);
+    // The game's slider: 0..10 -> FovMin .. FovMax percent.
+    values[CameraFade] = s.camera_fade ? 1 : 0;
+    values[Fov] = std::clamp((s.fov - BbSettings::Values::FovMin) / BbSettings::Values::FovStep, 0, 10);
+    values[Fsr4Model] = std::clamp(s.fsr4_model.load(), 0, BbSettings::Fsr4ModelCount - 1);
     for (int e = 0; e < BbSettings::EffectCount; ++e) {
         values[FirstEffect + e] = s.effects[e];
     }
@@ -415,6 +421,29 @@ void DefineTexts() {
         Kind::Select);
     row(Sharpness, "Sharpness", "Резкость", "RCAS after the upscaler: 0 off, 10 strongest",
         "RCAS после апскейлера: 0 выкл, 10 сильнее всего", {}, Kind::Slider);
+
+    // bbport: the picture's tuning, the overlay menu's Display and FSR 4 model also in the game's
+    // own System menu.
+    page("Picture", "Картинка", "Display type, camera and FSR 4.1 model (bbport)",
+         "Тип экрана, камера и модель FSR 4.1 (bbport)", ControlsLayout);
+    row(DisplayType, "Display", "Экран",
+        "Graded for a TV; PC monitor: darker shadows; Dark monitor: brighter than TV",
+        "Под телевизор; монитор ПК: темнее тени; тёмный монитор: ярче, чем телевизор",
+        {AddText("TV", "Телевизор"), AddText("PC monitor", "Монитор ПК"),
+         AddText("Dark monitor", "Тёмный монитор")});
+    row(Fov, "Field of view", "Поле зрения",
+        "The camera's: 0 the game's, 10 widest (half again)",
+        "Камеры: 0 как в игре, 10 шире всего (в полтора раза)", {}, Kind::Slider);
+    row(CameraFade, "Camera fade", "Прозрачность у камеры",
+        "Characters the camera comes close to turn see-through (never quite gone)",
+        "Персонажи рядом с камерой становятся прозрачными (но не исчезают)",
+        toggle);
+    row(Fsr4Model, "FSR 4 model", "Модель FSR 4",
+        "With the FSR 4.1.1 upscaler: the model (built in the launcher); RDNA2: RX 6000",
+        "С апскейлером FSR 4.1.1: модель (собирается в лаунчере); RDNA2: RX 6000",
+        {AddText("Auto", "Авто"), AddText("FP8", "FP8"), AddText("INT8", "INT8"),
+         AddText("INT8 RDNA2", "INT8 RDNA2"), AddText("INT8 Lite", "INT8 Lite")},
+        Kind::Select);
 
     // A seventh row on Display overflowed the layout's six: scrolling then put names next to
     // other rows' values (Sharpness next to Native AA). From Mcm190's pull request to bbport.
@@ -1064,6 +1093,10 @@ void Poll() {
     }
     s.model_lod = LodValues[std::clamp(now_values[ModelLod], 0, 3)];
     s.texture_quality = std::clamp(now_values[TextureQuality], 0, BbSettings::TqCount - 1);
+    s.display_type = std::clamp(now_values[DisplayType], 0, BbSettings::Values::DisplayCount - 1);
+    s.camera_fade = now_values[CameraFade] != 0;
+    s.fov = BbSettings::Values::FovMin + std::clamp(now_values[Fov], 0, 10) * BbSettings::Values::FovStep;
+    s.fsr4_model = std::clamp(now_values[Fsr4Model], 0, BbSettings::Fsr4ModelCount - 1);
     for (int e = 0; e < BbSettings::EffectCount; ++e) {
         s.effects[e] = now_values[FirstEffect + e] != 0;
     }
@@ -1073,6 +1106,7 @@ void Poll() {
         s.anti_aliasing = now_values[game_aa] ? int(BbSettings::AaGame) : int(BbSettings::AaOff);
     }
     BbGuestHooks::ApplyGameEffects();
+    BbGuestHooks::ApplyCameraFov();
     std::memcpy(applied, now_values, sizeof(now_values));
     BbSettings::Save();
 }

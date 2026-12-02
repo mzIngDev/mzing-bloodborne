@@ -4,6 +4,10 @@
 // its exponent shifted by the user's gamma (1: the standard curve); sRGB-encoded sources read
 // through a UNORM view are decoded first. HDR: passed through. sharpen > 0 (no upscaler): RCAS
 // (FSR 1's robust contrast-adaptive sharpening) over the source's texel and its 4 neighbours.
+// display 1 (bbport.ini display=monitor): the picture a TV shows of that signal (BT.1886, a 2.4
+// power, as the game is graded) re-encoded for an sRGB PC monitor, whose dark tones are lighter.
+// display 2 (display=dark): for a monitor that shows everything too dark (a ~2.75 gamma where
+// 2.2 is expected): the signal raised to 2.2 / 2.75, lighter mid tones, black and white kept.
 #version 450
 
 layout(location = 0) in vec2 uv;
@@ -16,6 +20,7 @@ layout(push_constant) uniform Settings {
     bool hdr;
     bool srgb_input;
     float sharpen;
+    uint display; // 0 tv, 1 monitor, 2 dark
 } settings;
 
 // The sRGB curve's constants: linear below the knee, a power above it.
@@ -29,6 +34,22 @@ vec3 Encode(vec3 linear) {
     const vec3 curve = Scale * pow(linear, vec3(exponent)) - Offset;
     return mix(curve, Slope * linear / settings.gamma, lessThan(linear, vec3(Knee)));
 }
+
+// The standard sRGB curve (Encode at gamma 1).
+vec3 EncodeSrgb(vec3 linear) {
+    const vec3 curve = Scale * pow(linear, vec3(1.0 / 2.4)) - Offset;
+    return mix(curve, Slope * linear, lessThan(linear, vec3(Knee)));
+}
+
+// BT.1886 with a zero black level: what a TV makes of the signal.
+const float TvGamma = 2.4;
+
+vec3 TvOnMonitor(vec3 signal) {
+    return EncodeSrgb(pow(clamp(signal, 0.0, 1.0), vec3(TvGamma)));
+}
+
+// display=dark: a monitor with a 2.75 gamma shown as a 2.2 one.
+const float DarkMonitorPower = 2.2 / 2.75;
 
 // The inverse of Encode at gamma 1.
 vec3 Decode(vec3 encoded) {
@@ -68,5 +89,9 @@ void main() {
     if (settings.sharpen > 0.0) {
         texel.rgb = Rcas(clamp(texel.rgb, 0.0, 1.0));
     }
-    color = vec4(Encode(texel.rgb), texel.a);
+    const vec3 signal = Encode(texel.rgb);
+    const vec3 shown = settings.display == 1u   ? TvOnMonitor(signal)
+                       : settings.display == 2u ? pow(clamp(signal, 0.0, 1.0), vec3(DarkMonitorPower))
+                                                : signal;
+    color = vec4(shown, texel.a);
 }

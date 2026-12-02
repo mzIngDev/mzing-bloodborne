@@ -76,6 +76,15 @@ void Set(Values& v, const std::string& key, const std::string& value) {
         v.show_fps = i != 0;
     } else if (key == "menu_pad_hold_ms") {
         v.menu_pad_hold_ms = std::clamp(i, 0, 5000);
+    } else if (key == "display") {
+        if (value == "tv") v.display_type = Values::DisplayTv;
+        else if (value == "monitor") v.display_type = Values::DisplayMonitor;
+        else if (value == "dark") v.display_type = Values::DisplayDark;
+        else std::printf("Settings: unknown display '%s' (expected tv, monitor or dark)\n", value.c_str());
+    } else if (key == "camera_fade") {
+        v.camera_fade = i != 0;
+    } else if (key == "fov_scale") {
+        v.fov = std::clamp(i, Values::FovMin, Values::FovMax);
     } else if (key == "vbao") {
         v.vbao = i != 0;
     } else if (key == "camera_speed_x") {
@@ -506,6 +515,11 @@ void Save() {
     put("debug_view", std::to_string(v.debug_view.load()));
     put("show_fps", flag(v.show_fps));
     put("vbao", flag(v.vbao));
+    put("display", v.display_type == Values::DisplayMonitor ? "monitor"
+                   : v.display_type == Values::DisplayDark  ? "dark"
+                                                            : "tv");
+    put("fov_scale", std::to_string(v.fov.load()));
+    put("camera_fade", flag(v.camera_fade));
     put("camera_speed_x", fixed(v.camera_speed[1], 2));
     put("camera_speed_y", fixed(v.camera_speed[0], 2));
     put("mute_unfocused", flag(v.mute_unfocused));

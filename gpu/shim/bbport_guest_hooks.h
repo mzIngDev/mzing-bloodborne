@@ -23,6 +23,8 @@ void Install(RangeCallback on_gpu_range_allocated, RangeCallback on_range_freed 
 /// update (wider: more to the sides, taller: more above and below), and the HUD markers' places
 /// in the UI the port draws in the middle of the output at its height (width). 16:9: the game's.
 void SetDisplayAspect(float aspect);
+/// The field of view chosen in the settings (fov) takes effect from the camera's next update.
+void ApplyCameraFov();
 /// The current camera's state the hooks above write (its projection at +0x50), 0 until known.
 std::uint64_t CameraState();
 /// The free camera (community patch) is on: the mouse drives it, not the follow camera.

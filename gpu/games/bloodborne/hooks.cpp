@@ -458,6 +458,8 @@ void Install(RangeCallback on_gpu_range_allocated, RangeCallback on_range_freed,
         if (InstallFreeCameraProbe()) {
             std::printf("Guest hooks: free camera probe on (the mouse drives it)\n");
         }
+        std::printf("Guest hooks: camera fade (characters near the camera see-through) at %d of 3 places\n",
+                    InstallChrAlphaHooks());
         const int marker_places = InstallMarkerHooks();
         if (const char* env = bb_env("BB_HUD_ANCHOR"); env && env[0] == '0') hud_anchor_on = false;
         const bool hud_hooks = InstallViewportHook() && InstallHudHook();

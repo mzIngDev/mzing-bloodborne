@@ -29,6 +29,20 @@
 #include "render/rasterizer.h"
 #include "vulkan/platform.h"
 
+namespace {
+// bbport: BB_GAMMA scales the gamma the game asks for (its brightness setting). The game is graded
+// for a TV (BT.1886, about 2.4), so on a PC monitor even its lowest brightness can look washed
+// out. Above 1 darker (the curve's exponent nears 1/(3.4 - gamma)), below 1 brighter.
+constexpr float MinUserGamma = 0.5f;
+constexpr float MaxUserGamma = 2.0f; // the largest gamma sceVideoOutColorSettingsSetGamma takes
+
+float UserGamma(float game_gamma) {
+    static const float scale = std::clamp(float(bb_env_float("BB_GAMMA", 1.0)), MinUserGamma,
+                                          MaxUserGamma);
+    return std::clamp(game_gamma * scale, 0.1f, MaxUserGamma);
+}
+} // namespace
+
 namespace Vulkan {
 
 namespace {
@@ -325,13 +339,14 @@ Frame* Presenter::PrepareFrame(const BbVideoOut::BufferAttributeGroup& attribute
                        std::memory_order_relaxed);
 
     const EncodePass::Settings encode{
-        .gamma = gamma.load(std::memory_order_relaxed),
+        .gamma = UserGamma(gamma.load(std::memory_order_relaxed)),
         .hdr = hdr.load(std::memory_order_relaxed),
         .srgb_input = attribute.attrib.pixel_format == BbVideoOut::PixelFormat::A2R10G10B10Srgb,
         // Sharpening without an upscaler (the upscalers sharpen their own output).
         .sharpen = BbSettings::Get().upscaler == BbSettings::UpscalerOff && BbSettings::Get().sharpen
                        ? std::clamp(BbSettings::Get().sharpness.load(), 0.0f, 2.0f)
                        : 0.0f,
+        .display = u32(BbSettings::Get().display_type.load()),
     };
     // Numbered here, in command order; marked where the commands are recorded.
     const u32 stream = draw_scheduler.CrumbStream();
