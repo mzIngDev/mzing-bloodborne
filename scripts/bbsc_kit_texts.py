@@ -86,7 +86,7 @@ LATIN_FIXES = [(re.compile(pattern), text) for pattern, text in (
     (r'\bVilebloods?\b', 'Sangrevil'),
     # What it mistranslates, after the Japanese text.
     (r'(?:Un tercio de|Tercio de) [Cc]ordón umbilical', 'Tercer cordón umbilical'),
-    (r'Tres tercios de cordón', 'Tres terceros cordones'),
+    (r'Tres tercios de cordón', 'Tres del "tercer cordón".'),
     (r'El cielo y el cosmos son uno', 'El cosmos está en el cielo'),
     (r'La presencia de la luna sin nombre\s+atraída por Laurence y sus compañeros',
      'La presencia de la luna de Laurence y los suyos'),
