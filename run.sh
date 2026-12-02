@@ -97,7 +97,8 @@ ui_mods=$("$PYTHON" scripts/fov.py "$game" --out "$out/fov" --config "$BB_CONFIG
 # Seamless co-op's kit items (the Hunt, Kin, Bloodlust and Duel Bells, the Parting Blank) get their
 # names from BBSC while it runs; with Seamless co-op off (or The Hunter's Dream, which has no BBSC)
 # this layer names them in the game's item texts, in slots the game leaves empty, so a save made
-# with BBSC shows them by name (scripts/bbsc_kit_texts.py). Optional, like the others.
+# with BBSC shows them by name. It always holds the corrected English and Spanish texts
+# (scripts/bbsc_kit_texts.py). Optional, like the others.
 bbsc_on=0; [[ ${BB_BBSC:-0} == 1 && ${BB_ONLINE:-0} == 1 && ${BB_NET_BACKEND:-} != thd ]] && bbsc_on=1
 kit_layer=$("$PYTHON" scripts/bbsc_kit_texts.py "$game" --out "$out/bbsc-kit" --bbsc "$bbsc_on") || kit_layer=
 if [[ -n $kit_layer ]]; then ui_mods=${ui_mods:+$ui_mods:}$kit_layer; fi

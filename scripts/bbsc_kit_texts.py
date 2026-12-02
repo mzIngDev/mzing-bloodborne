@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Names for Seamless co-op's kit items while Seamless co-op is off, and the Latin American Spanish
-texts the game left in English or mistranslated (always).
+"""Names for Seamless co-op's kit items while Seamless co-op is off, and the English and Spanish
+texts the game left untranslated or mistranslated, after the Japanese (always).
 
 BBSC gives every character five items of its own (the Hunt, Kin, Bloodlust and Duel Bells and the
 Parting Blank) in goods slots the game leaves unused, and puts their texts into the game's text
@@ -9,8 +9,8 @@ table in memory while it runs (gpu/bbnet20/bbsc, "The BBSC hunter's kit"). With 
 does, and the items stay in the saves as "?GoodsName?". This layer writes their name, BBSC's
 caption and a one-line help saying they need Seamless co-op into the game's item texts
 (item.msgbnd.dcx, FMG 10 names, 20 help, 24 captions), in every language: only into slots the
-game leaves empty, so no text of the game changes. With Seamless co-op on there is no layer, and
-BBSC's own texts show as before. The names and captions are BBSC's, in the languages BBSC has them
+game leaves empty, so no text of the game changes. With Seamless co-op on only the corrected
+texts are in the layer, and BBSC's own texts show as before. The names and captions are BBSC's, in the languages BBSC has them
 in (bbsc_kit_texts.json, made from gpu/bbnet20/bbsc/translations by --update; English otherwise).
 """
 import argparse
@@ -66,6 +66,8 @@ OFF_HELP.update(spaar=OFF_HELP['spaes'], porpt=OFF_HELP['porbr'], enggb=OFF_HELP
 TRANSLATION_FOLDERS = {'es': ('spaes',), 'es_419': ('spaar',), 'fr': ('frafr',), 'de': ('deude',), 'it': ('itait',),
                        'pt': ('porbr', 'porpt'), 'ru': ('rusru',)}
 TEXTS_FILE = Path(__file__).resolve().with_suffix('.json')
+# Corrected engus, enggb and spaes texts: {text folder: {text: ["file:entry", ...]}}.
+FIXES_FILE = Path(__file__).resolve().with_name('text_fixes.json')
 
 # msg/spaar keeps some names in English that msg/spaes translates ("Cathedral Ward"): (pattern,
 # replacement) over its item and menu texts, with the article the sentence needs.
@@ -84,6 +86,8 @@ LATIN_FIXES = [(re.compile(pattern), text) for pattern, text in (
     (r'"Liaison"', '"Enlace"'),
     (r'Princesa de Slug', 'Princesa babosa'),
     (r'\bVilebloods?\b', 'Sangrevil'),
+    (r'(por lo que su\s+naturaleza\s+es\s+desconocida\.)\s+Quien\s+piense[^.]*inocencia\.', r'\1'),
+    (r'Inocente y linda, a(\s+)diferencia(\s+)de(\s+)su(\s+)dueño\.', r'Inocentes y lindos, a\1diferencia\2de\3su\4dueña.'),
     # What it mistranslates, after the Japanese text.
     (r'(?:Un tercio de|Tercio de) [Cc]ordón umbilical', 'Tercer cordón umbilical'),
     (r'Tres tercios de cordón', 'Tres del "tercer cordón".'),
@@ -218,7 +222,7 @@ LATIN_FIXES = [(re.compile(pattern), text) for pattern, text in (
     (r'del estrado superior(\s+)del Distrito', r'de la parte superior\1del Distrito'),
     (r'calendario\s+lunar', 'lunario'),
     (r'el\s+pasado\s+de\s+Laurence\s+y\s+aquello\s+que\s+no\s+logró\s+proteger\.', 'un juramento del pasado que Laurence no logró cumplir.'),
-    (r'se\s+deteriora\s+en\s+las\s+tinieblas', 'se deterioren en las tinieblas'),
+    (r'se\s+deteriora\s+en\s+las\s+tinieblas', 'se deterioran en las tinieblas'),
     (r'debajo\s+de\s+la\s+Gran\s+catedral', 'debajo de la Gran Catedral'),
     (r'para\s+reforzarlas\s+y\s+la\s+sangre\s+define\s+al\s+organismo\.', 'para reforzarlas, tal como la sangre define al organismo.'),
     (r'a\s+un\s+forastero\s+de\s+las\s+tierras\s+internas\.', 'a un forastero de tierras remotas.'),
@@ -648,18 +652,32 @@ def latin_text(text):
     return text
 
 
-def latin_texts(archive):
-    """A spaar .msgbnd.dcx without its English leftovers and errors; None if it has none."""
+def fixed_texts(archive, fix):
+    """A .msgbnd.dcx with its texts passed through fix(file id, entry, text); None if none changes."""
     bnd = unpack_dcx(archive)
     replace = {}
     for _, offset, length, file_id in bnd4_files(bnd):
         body = bnd[offset:offset + length]
         strings = read_fmg(body)
-        fixed = {i: text and (LATIN_TEXTS.get((file_id, i)) or latin_text(text))
-                 for i, text in strings.items()}
+        fixed = {i: text and fix(file_id, i, text) for i, text in strings.items()}
         if fixed != strings:
             replace[file_id] = write_fmg(body, fixed)
     return pack_dcx(archive, rebuild_bnd4(bnd, replace)) if replace else None
+
+
+def latin_texts(archive):
+    """A spaar .msgbnd.dcx without its English leftovers and errors; None if it has none."""
+    return fixed_texts(archive, lambda file_id, i, text: LATIN_TEXTS.get((file_id, i)) or latin_text(text))
+
+
+def text_fixes():
+    """{text folder: {(file, entry): text}} from text_fixes.json; {} without it."""
+    try:
+        data = json.loads(FIXES_FILE.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return {}
+    return {folder: {tuple(map(int, key.split(':'))): text for text, keys in texts.items() for key in keys}
+            for folder, texts in data.items()}
 
 
 def translated():
@@ -708,6 +726,7 @@ def item_texts(archive, language, texts=None):
 def write_layer(game, out, bbsc=False):
     msg = game / 'dvdroot_ps4' / 'msg'
     languages = translated()
+    fixes = text_fixes()
     written = 0
     for folder in sorted(p for p in msg.iterdir() if p.is_dir()):
         language = folder.name.casefold()
@@ -720,6 +739,9 @@ def write_layer(game, out, bbsc=False):
                 archive = item_texts(archive, language, languages.get(language)) or archive
             if language == 'spaar':
                 archive = latin_texts(archive) or archive
+            elif language in fixes:
+                texts = fixes[language]
+                archive = fixed_texts(archive, lambda f, i, text: texts.get((f, i), text)) or archive
             if archive is original:
                 continue
             target = out / 'dvdroot_ps4' / 'msg' / folder.name / name
@@ -736,7 +758,7 @@ def layer_key(game, bbsc=False):
     """What the layer is made from: these scripts and the game files they read."""
     digest = hashlib.sha256(b'bbsc' if bbsc else b'')
     here = Path(__file__).resolve().parent
-    for script in (here / 'bbsc_kit_texts.py', here / 'fromsoft_files.py', TEXTS_FILE):
+    for script in (here / 'bbsc_kit_texts.py', here / 'fromsoft_files.py', TEXTS_FILE, FIXES_FILE):
         if script.is_file():
             digest.update(script.read_bytes())
     msg = game / 'dvdroot_ps4' / 'msg'
@@ -753,7 +775,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('game', type=Path, nargs='?', help='game folder (with dvdroot_ps4)')
     p.add_argument('--out', type=Path, help='mod layer folder to write (replaced)')
-    p.add_argument('--bbsc', default='0', help='1: Seamless co-op is on (BBSC shows its own texts; only spaar is made)')
+    p.add_argument('--bbsc', default='0', help='1: Seamless co-op is on (BBSC shows its own texts; only the corrected texts are made)')
     p.add_argument('--update', type=Path, metavar='TRANSLATIONS',
                    help='rewrite bbsc_kit_texts.json from gpu/bbnet20/bbsc/translations')
     a = p.parse_args()

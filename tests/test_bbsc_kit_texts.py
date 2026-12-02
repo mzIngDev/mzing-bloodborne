@@ -94,6 +94,18 @@ class KitTextTests(unittest.TestCase):
         self.assertIsNone(texts[24].get(4322))  # empty in the game: left empty
         self.assertEqual(texts[24][1], 'igual')
 
+    def test_english_and_spain_spanish_texts_replaced_by_entry(self):
+        with tempfile.TemporaryDirectory() as temp:
+            game, out = Path(temp) / 'game', Path(temp) / 'out'
+            for language in ('engus', 'enggb', 'spaes', 'frafr'):
+                folder = game / 'dvdroot_ps4' / 'msg' / language
+                folder.mkdir(parents=True)
+                (folder / 'item.msgbnd.dcx').write_bytes(item_archive({4021: 'x', 4022: None, 1: 'kept'}, {}, {}))
+            self.assertEqual(kit.write_layer(game, out, bbsc=True), 3)
+            for language, name in (('engus', 'Star Dial'), ('enggb', 'Star Dial'), ('spaes', 'Dial estelar')):
+                texts = strings_of((out / f'dvdroot_ps4/msg/{language}/item.msgbnd.dcx').read_bytes())
+                self.assertEqual((texts[10][4021], texts[10].get(4022), texts[10][1]), (name, None, 'kept'))
+
     def test_with_bbsc_only_latin_spanish_is_in_the_layer(self):
         with tempfile.TemporaryDirectory() as temp:
             game, out = Path(temp) / 'game', Path(temp) / 'out'
