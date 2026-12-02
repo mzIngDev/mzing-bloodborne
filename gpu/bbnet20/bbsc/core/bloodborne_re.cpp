@@ -13049,6 +13049,22 @@ s32 BbscGaugeBossId() {
     return -1;
 }
 
+// bbport: the boss's name from the game's own loaded texts (NpcName, category 18), else the English.
+std::u16string BbscLocalBossName(s32 id, const char* english) {
+    u64 fmg = 0;
+    const u64 slot = FindBbscMessageSlot(18, static_cast<u32>(id), &fmg);
+    const u64 offset = slot != 0 ? ReadValue<u64>(slot, 0) : 0;
+    std::u16string name;
+    while (offset != 0 && name.size() < 80 && ReadablePointer(fmg + offset + name.size() * 2, 2)) {
+        const char16_t c = ReadValue<char16_t>(fmg + offset + name.size() * 2, 0);
+        if (c == 0) {
+            break;
+        }
+        name += c;
+    }
+    return name.empty() ? std::u16string(english, english + std::strlen(english)) : name;
+}
+
 void TickBbscBossLine() {
     static s64 last_ms = 0;
     static s64 last_send_ms = 0;
@@ -13076,11 +13092,11 @@ void TickBbscBossLine() {
     if (boss != written_for) {
         written_for = boss;
         const char* name = boss != -1 ? BbscBossNameById(boss) : nullptr;
-        // bbport: in the game's language (the boss name stays as BbscBossNameById has it).
+        // bbport: in the game's language.
         const std::u16string text =
             name != nullptr
                 ? ::Core::Bbsc::TextWith(u"The host started the battle against\n{boss}.",
-                                         std::u16string(name, name + std::strlen(name)))
+                                         BbscLocalBossName(boss, name))
                 : std::u16string{::Core::Bbsc::Text(u"The host started a boss battle.")};
         bbsc_boss_line_text = {};
         for (size_t i = 0; i < text.size() && i + 1 < bbsc_boss_line_text.size(); ++i) {

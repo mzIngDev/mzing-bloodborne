@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "bbgpu.h"
+#include "core/bbsc_i18n.h"
 
 #include "imgui/bbsc_intro_layer.h"
 #include "imgui/bbsc_loading_layer.h"
@@ -16,8 +17,9 @@ namespace Core::Bbsc {
 void ShowLoadingScreen(LoadingScreenKind kind) {
     // The port's overlay line (BBSC draws its own loading screen in shadPS4's ImGui layer).
     ImGui::ShadNetNotify::OverlayLineTaken();
-    bbgpu_overlay_banner(kind == LoadingScreenKind::Summon ? "Joining the host's world..."
-                                                           : "Following the host...");
+    const std::string text = Utf8(kind == LoadingScreenKind::Summon ? u"Joining the host's world..."
+                                                                    : u"Following the host...");
+    bbgpu_overlay_banner(text.c_str());
 }
 
 void HideLoadingScreen() {

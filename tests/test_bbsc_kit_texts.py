@@ -77,6 +77,26 @@ class KitTextTests(unittest.TestCase):
             kit.write_layer(game, out)
             self.assertTrue((out / 'dvdroot_ps4/msg/engus/item.msgbnd.dcx').is_file())
 
+    def test_latin_spanish_loses_its_english_names(self):
+        cases = {'Cathedral Ward': 'Distrito de la Catedral',
+                 'mujer de la noche de \nCathedral Ward.': 'mujer de la noche del \nDistrito de la Catedral.',
+                 'hasta Cathedral Ward': 'hasta el Distrito de la Catedral',
+                 'del Byrgenwerth College': 'de la Universidad de Byrgenwerth',
+                 'Los Vilebloods': 'Los Sangrevil', 'Saif': 'Saif'}
+        for text, fixed in cases.items():
+            self.assertEqual(kit.latin_text(text), fixed)
+
+    def test_with_bbsc_only_latin_spanish_is_in_the_layer(self):
+        with tempfile.TemporaryDirectory() as temp:
+            game, out = Path(temp) / 'game', Path(temp) / 'out'
+            for language in ('engus', 'spaar'):
+                folder = game / 'dvdroot_ps4' / 'msg' / language
+                folder.mkdir(parents=True)
+                (folder / 'item.msgbnd.dcx').write_bytes(item_archive({1: 'Old Yharnam'}, {}, {}))
+            self.assertEqual(kit.write_layer(game, out, bbsc=True), 1)
+            texts = strings_of((out / 'dvdroot_ps4/msg/spaar/item.msgbnd.dcx').read_bytes())
+            self.assertEqual(texts[10], {1: 'Viejo Yharnam'})
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -83,5 +83,15 @@
  "An item was added to your items.": "Um item foi adicionado aos seus itens.",
  "Watching hunter {n} of {count}.\\nTab / R1: next hunter.\\nF: free camera.": "Observando o caçador {n} de {count}.\\nTab / R1: próximo caçador.\\nF: câmera livre.",
  "Watching the living hunter.\\nF: free camera.": "Observando o caçador vivo.\\nF: câmera livre.",
- "Watching hunter {n} of {count}.": "Observando o caçador {n} de {count}."
+ "Watching hunter {n} of {count}.": "Observando o caçador {n} de {count}.",
+ "Joining the host's world...": "Joining the host's world...",
+ "Following the host...": "Following the host...",
+ "login failed - check the username and password": "login failed - check the username and password",
+ "this account is logged in already (another copy of the game?) - close it, wait a minute and start again": "this account is logged in already (another copy of the game?) - close it, wait a minute and start again",
+ "no connection to the server - check the network, or the server is down": "no connection to the server - check the network, or the server is down",
+ "{}: {}. Online play is off.": "{}: {}. Online play is off.",
+ "shadNet server ({}:{}) is offline. Retrying in the background.": "shadNet server ({}:{}) is offline. Retrying in the background.",
+ "shadNet protocol version mismatch (server v{}, emulator v{}). Please update shadPS4. Online features are disabled for this session.": "shadNet protocol version mismatch (server v{}, emulator v{}). Please update shadPS4. Online features are disabled for this session.",
+ "shadNet server ({}:{}) uses an incompatible protocol. Online features are disabled for this session.": "shadNet server ({}:{}) uses an incompatible protocol. Online features are disabled for this session.",
+ "shadNet server uses an incompatible protocol. Online features are disabled for this session.": "shadNet server uses an incompatible protocol. Online features are disabled for this session."
 }

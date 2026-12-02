@@ -221,7 +221,7 @@ PROMPT_CHOICES = [("Автоматически (по контроллеру)", "
                   ("Xbox", "xbox"), ("Nintendo Switch", "switch"), ("Клавиатура", "keyboard")]
 # The game's language: the PS4 system language ("": from the desktop's locale).
 LANGUAGES = [("Как в системе", ""), ("Английский", "1"), ("Русский", "8"), ("Японский", "0"), ("Французский", "2"),
-             ("Испанский", "3"), ("Немецкий", "4"), ("Итальянский", "5")]
+             ("Испанский", "3"), ("Español (Latinoamérica)", "20"), ("Немецкий", "4"), ("Итальянский", "5")]
 # Issue #269 (scripts/patches.py language_writes): the game's own text and voice language, any
 # the files have, whatever the system language, the copy's region and the save chose.
 GAME_TEXT_LANGUAGES = [("Как выберет игра", "auto"), ("English (US)", "enus"), ("English (UK)", "engb"),

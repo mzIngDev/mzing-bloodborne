@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Names for Seamless co-op's kit items while Seamless co-op is off.
+"""Names for Seamless co-op's kit items while Seamless co-op is off, and the Latin American Spanish
+texts the game left in English (always).
 
 BBSC gives every character five items of its own (the Hunt, Kin, Bloodlust and Duel Bells and the
 Parting Blank) in goods slots the game leaves unused, and puts their texts into the game's text
@@ -15,6 +16,7 @@ in (bbsc_kit_texts.json, made from gpu/bbnet20/bbsc/translations by --update; En
 import argparse
 import hashlib
 import json
+import re
 import shutil
 import struct
 import sys
@@ -61,9 +63,47 @@ OFF_HELP = {  # one line: the inventory list shows only the first line of an ite
 }
 OFF_HELP.update(spaar=OFF_HELP['spaes'], porpt=OFF_HELP['porbr'], enggb=OFF_HELP['engus'])
 # BBSC's translations (gpu/bbnet20/bbsc/translations/<code>.json) by the game's text folders.
-TRANSLATION_FOLDERS = {'es': ('spaes', 'spaar'), 'fr': ('frafr',), 'de': ('deude',), 'it': ('itait',),
+TRANSLATION_FOLDERS = {'es': ('spaes',), 'es_419': ('spaar',), 'fr': ('frafr',), 'de': ('deude',), 'it': ('itait',),
                        'pt': ('porbr', 'porpt'), 'ru': ('rusru',)}
 TEXTS_FILE = Path(__file__).resolve().with_suffix('.json')
+
+# msg/spaar keeps some names in English that msg/spaes translates ("Cathedral Ward"): (pattern,
+# replacement) over its item and menu texts, with the article the sentence needs.
+LATIN_FIXES = [(re.compile(pattern), text) for pattern, text in (
+    (r'Parte superior de Cathedral Ward', 'Distrito de la Catedral superior'),
+    (r'\A(\s*)Cathedral Ward', r'\1Distrito de la Catedral'),
+    (r'\bde(\s+)Cathedral Ward', r'del\1Distrito de la Catedral'),
+    (r'\bCathedral Ward', 'el Distrito de la Catedral'),
+    (r'Old Yharnam, quemada y abandonada', 'Viejo Yharnam, quemado y abandonado'),
+    (r'Old Yharnam fue arrasada por la plaga de las bestias, abandonada',
+     'Viejo Yharnam fue arrasado por la plaga de las bestias, abandonado'),
+    (r'\bOld Yharnam', 'Viejo Yharnam'),
+    (r'Callejuela Hemwick Charnel', 'Callejuela del Osario de Hemwick'),
+    (r'recolectada por Hemwick Charnel Lane', 'recolectada en la Callejuela del Osario de Hemwick'),
+    (r'\bdel Byrgenwerth College', 'de la Universidad de Byrgenwerth'),
+    (r'"Liaison"', '"Enlace"'),
+    (r'Princesa de Slug', 'Princesa babosa'),
+    (r'\bVilebloods?\b', 'Sangrevil'),
+)]
+
+
+def latin_text(text):
+    for pattern, replacement in LATIN_FIXES:
+        text = pattern.sub(replacement, text)
+    return text
+
+
+def latin_texts(archive):
+    """A spaar .msgbnd.dcx without its English leftovers; None if it has none."""
+    bnd = unpack_dcx(archive)
+    replace = {}
+    for _, offset, length, file_id in bnd4_files(bnd):
+        body = bnd[offset:offset + length]
+        strings = read_fmg(body)
+        fixed = {i: text and latin_text(text) for i, text in strings.items()}
+        if fixed != strings:
+            replace[file_id] = write_fmg(body, fixed)
+    return pack_dcx(archive, rebuild_bnd4(bnd, replace)) if replace else None
 
 
 def translated():
@@ -109,37 +149,44 @@ def item_texts(archive, language, texts=None):
     return pack_dcx(archive, rebuild_bnd4(bnd, replace)) if replace else None
 
 
-def write_layer(game, out):
+def write_layer(game, out, bbsc=False):
     msg = game / 'dvdroot_ps4' / 'msg'
     languages = translated()
     written = 0
     for folder in sorted(p for p in msg.iterdir() if p.is_dir()):
-        source = folder / 'item.msgbnd.dcx'
-        if not source.is_file():
-            continue
         language = folder.name.casefold()
-        archive = item_texts(source.read_bytes(), language, languages.get(language))
-        if archive is None:
-            continue
-        target = out / 'dvdroot_ps4' / 'msg' / folder.name / source.name
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(archive)
-        written += 1
+        for name in ('item.msgbnd.dcx', 'menu.msgbnd.dcx'):
+            source = folder / name
+            if not source.is_file():
+                continue
+            original = archive = source.read_bytes()
+            if name.startswith('item') and not bbsc:  # on, BBSC fills the slots in memory
+                archive = item_texts(archive, language, languages.get(language)) or archive
+            if language == 'spaar':
+                archive = latin_texts(archive) or archive
+            if archive is original:
+                continue
+            target = out / 'dvdroot_ps4' / 'msg' / folder.name / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(archive)
+            written += 1
     if not written:
-        raise ValueError('no item texts to fill in the game')
-    print(f'Seamless co-op kit: item texts for {written} languages', file=sys.stderr)
+        raise ValueError('no texts to fill in the game')
+    print(f'Game texts: {written} files in the layer', file=sys.stderr)
+    return written
 
 
-def layer_key(game):
+def layer_key(game, bbsc=False):
     """What the layer is made from: these scripts and the game files they read."""
-    digest = hashlib.sha256()
+    digest = hashlib.sha256(b'bbsc' if bbsc else b'')
     here = Path(__file__).resolve().parent
     for script in (here / 'bbsc_kit_texts.py', here / 'fromsoft_files.py', TEXTS_FILE):
         if script.is_file():
             digest.update(script.read_bytes())
     msg = game / 'dvdroot_ps4' / 'msg'
     if msg.is_dir():
-        for source in sorted(folder / 'item.msgbnd.dcx' for folder in msg.iterdir() if folder.is_dir()):
+        for source in sorted(folder / name for folder in msg.iterdir() if folder.is_dir()
+                             for name in ('item.msgbnd.dcx', 'menu.msgbnd.dcx')):
             if source.is_file():
                 stat = source.stat()
                 digest.update(f'{source.resolve()}\0{stat.st_size}\0{stat.st_mtime_ns}\0'.encode())
@@ -150,7 +197,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('game', type=Path, nargs='?', help='game folder (with dvdroot_ps4)')
     p.add_argument('--out', type=Path, help='mod layer folder to write (replaced)')
-    p.add_argument('--bbsc', default='0', help='1: Seamless co-op is on (BBSC shows its own texts)')
+    p.add_argument('--bbsc', default='0', help='1: Seamless co-op is on (BBSC shows its own texts; only spaar is made)')
     p.add_argument('--update', type=Path, metavar='TRANSLATIONS',
                    help='rewrite bbsc_kit_texts.json from gpu/bbnet20/bbsc/translations')
     a = p.parse_args()
@@ -160,13 +207,9 @@ def main():
     if not a.game or not a.out:
         p.error('the game folder and --out are needed')
     stamp = a.out.with_name(a.out.name + '.source')  # beside the layer, not a game file in it
-    if a.bbsc == '1':
-        shutil.rmtree(a.out, ignore_errors=True)
-        stamp.unlink(missing_ok=True)
-        print('')
-        return
+    bbsc = a.bbsc == '1'
     # Made once per game folder.
-    key = layer_key(a.game)
+    key = layer_key(a.game, bbsc)
     try:
         reuse = stamp.read_text() == key
     except OSError:
@@ -174,7 +217,7 @@ def main():
     if not reuse:
         shutil.rmtree(a.out, ignore_errors=True)
         try:
-            write_layer(a.game, a.out)
+            write_layer(a.game, a.out, bbsc)
             stamp.write_text(key)
         except BaseException:
             shutil.rmtree(a.out, ignore_errors=True)  # no half-written layer

@@ -9,6 +9,7 @@
 #include <fmt/format.h>
 #include "common/elf_info.h"
 #include "common/logging/log.h"
+#include "core/bbsc_i18n.h"
 #include "core/emulator_settings.h"
 #include "core/libraries/net/net_p2p.h"
 #include "core/libraries/net/net_upnp.h"
@@ -64,18 +65,19 @@ void TellLoginFailure(ShadNet::ShadNetState state, const std::string& host) {
     case S::FailurePassword:
     case S::FailureToken:
     case S::FailureAuth:
-        reason = "login failed - check the username and password";
+        reason = Core::Bbsc::Utf8(u"login failed - check the username and password");
         break;
     case S::FailureAlreadyIn:
-        reason = "this account is logged in already (another copy of the game?) - close it, wait "
-                 "a minute and start again";
+        reason = Core::Bbsc::Utf8(u"this account is logged in already (another copy of the game?) - close it, wait "
+                 u"a minute and start again");
         break;
     default:
-        reason = "no connection to the server - check the network, or the server is down";
+        reason = Core::Bbsc::Utf8(u"no connection to the server - check the network, or the server is down");
         break;
     }
     ImGui::ShadNetNotify::Push(ImGui::ShadNetNotify::Kind::Info,
-                               fmt::format("{}: {}. Online play is off.", server, reason));
+                               fmt::format(fmt::runtime(Core::Bbsc::Utf8(u"{}: {}. Online play is off.")),
+                                           server, reason));
 }
 } // namespace
 
@@ -214,7 +216,8 @@ void NpHandler::Initialize() {
                         host, port);
             ImGui::ShadNetNotify::Push(
                 ImGui::ShadNetNotify::Kind::Info,
-                fmt::format("shadNet server ({}:{}) is offline. Retrying in the background.",
+                fmt::format(fmt::runtime(Core::Bbsc::Utf8(u"shadNet server ({}:{}) is offline. "
+                                                          u"Retrying in the background.")),
                             host, port));
             const auto logged_in = UserManagement.GetLoggedInUsers();
             for (int i = 0; i < Libraries::UserService::ORBIS_USER_SERVICE_MAX_LOGIN_USERS; ++i) {
@@ -235,9 +238,10 @@ void NpHandler::Initialize() {
                             host, port, probe.server_version, ShadNet::SHAD_PROTOCOL_VERSION);
                 ImGui::ShadNetNotify::Push(
                     ImGui::ShadNetNotify::Kind::Info,
-                    fmt::format("shadNet protocol version mismatch (server v{}, emulator v{}). "
-                                "Please update shadPS4. Online features are disabled for this "
-                                "session.",
+                    fmt::format(fmt::runtime(Core::Bbsc::Utf8(
+                                u"shadNet protocol version mismatch (server v{}, emulator v{}). "
+                                u"Please update shadPS4. Online features are disabled for this "
+                                u"session.")),
                                 probe.server_version, ShadNet::SHAD_PROTOCOL_VERSION));
                 break;
             case ShadNet::ProbeResult::ProtocolError:
@@ -247,8 +251,9 @@ void NpHandler::Initialize() {
                             host, port);
                 ImGui::ShadNetNotify::Push(
                     ImGui::ShadNetNotify::Kind::Info,
-                    fmt::format("shadNet server ({}:{}) uses an incompatible protocol. Online "
-                                "features are disabled for this session.",
+                    fmt::format(fmt::runtime(Core::Bbsc::Utf8(
+                                u"shadNet server ({}:{}) uses an incompatible protocol. Online "
+                                u"features are disabled for this session.")),
                                 host, port));
                 break;
             default:
@@ -373,17 +378,18 @@ bool NpHandler::ConnectUser(s32 user_id, const std::string& host, u16 port, cons
                       server_ver, ShadNet::SHAD_PROTOCOL_VERSION);
             ImGui::ShadNetNotify::Push(
                 ImGui::ShadNetNotify::Kind::Info,
-                fmt::format("shadNet protocol version mismatch (server v{}, emulator v{}). "
-                            "Please update shadPS4. Online features are disabled for this "
-                            "session.",
+                fmt::format(fmt::runtime(Core::Bbsc::Utf8(
+                            u"shadNet protocol version mismatch (server v{}, emulator v{}). "
+                            u"Please update shadPS4. Online features are disabled for this "
+                            u"session.")),
                             server_ver, ShadNet::SHAD_PROTOCOL_VERSION));
         } else {
             LOG_ERROR(NpHandler, "shadNet protocol error during handshake; disabling shadNet for "
                                  "this run (saved setting unchanged)");
             ImGui::ShadNetNotify::Push(
                 ImGui::ShadNetNotify::Kind::Info,
-                "shadNet server uses an incompatible protocol. Online features are disabled "
-                "for this session.");
+                Core::Bbsc::Utf8(u"shadNet server uses an incompatible protocol. Online features are "
+                                 u"disabled for this session."));
         }
     };
 

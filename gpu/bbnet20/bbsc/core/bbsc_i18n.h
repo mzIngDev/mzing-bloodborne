@@ -19,4 +19,7 @@ const char16_t* Text(const char16_t* english);
 // The translation of `english_template`, whose {boss} is replaced by `boss`.
 std::u16string TextWith(const char16_t* english_template, std::u16string_view boss);
 
+// Text() in UTF-8, for the port's overlay line.
+std::string Utf8(const char16_t* english);
+
 } // namespace Core::Bbsc

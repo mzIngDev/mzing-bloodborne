@@ -30,6 +30,7 @@
 
 #include <SDL3/SDL.h>
 #include <fmt/format.h>
+#include "bbport_game_menu.h"
 #include "bbport_guest_hooks.h"
 #include "bbport_frame_rate.h"
 #include "bbport_settings.h"
@@ -714,12 +715,8 @@ void TrophyWindow(float dt) {
         draw->AddText({centre.x - letter_size.x * 0.5f, centre.y - letter_size.y * 0.5f}, a(30, 25, 20, 255), letter);
     }
     const float text_x = x + 76.0f * s, wrap = size.x - 88.0f * s;
-    // In the game's language, as the name (BB_LANGUAGE, the PS4 number: 8 Russian).
-    static const bool russian = [] {
-        const char* env = bb_env("BB_LANGUAGE");
-        return env && std::atoi(env) == 8;
-    }();
-    draw->AddText({text_x, y + 12.0f * s}, a(200, 185, 150, 255), russian ? "Получен трофей" : "Trophy earned");
+    draw->AddText({text_x, y + 12.0f * s}, a(200, 185, 150, 255), 
+                  BbSettings::MenuTextIn(BbGameMenu::Language(), "Trophy earned", "Получен трофей"));
     draw->AddText(nullptr, 0.0f, {text_x, y + 12.0f * s + ImGui::GetTextLineHeightWithSpacing()},
                   a(240, 232, 215, 255), toast.name.c_str(), nullptr, wrap);
 }

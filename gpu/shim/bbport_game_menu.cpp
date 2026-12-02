@@ -202,7 +202,8 @@ BbSettings::MenuLanguage LanguageOfTheGame() {
     }
     switch (id) {
     case 2: return MenuLanguage::French;
-    case 3: return MenuLanguage::Spanish;
+    case 3:
+    case 20: return MenuLanguage::Spanish; // Spain, Latin America
     case 4: return MenuLanguage::German;
     case 5: return MenuLanguage::Italian;
     case 8: return MenuLanguage::Russian;

@@ -13,7 +13,7 @@ namespace Core::Bbsc {
 namespace {
 
 // The languages of bbsc/translations, in the column order of bbsc_translations.inc.
-enum Language { Spanish, French, German, Italian, Portuguese, Russian, LanguageCount };
+enum Language { Spanish, LatinSpanish, French, German, Italian, Portuguese, Russian, LanguageCount };
 
 struct Translation {
     const char16_t* english;
@@ -34,8 +34,11 @@ constexpr std::array<std::u16string_view, 2> NumberPlaceholders{u"{n}", u"{count
 // codes, scripts/patches.py), else BB_LANGUAGE (the PS4 system language code). -1: English and
 // the others.
 int TextLanguageCode(const std::string& code) {
-    if (code == "eses" || code == "esar") {
+    if (code == "eses") {
         return int{Spanish};
+    }
+    if (code == "esar") {
+        return int{LatinSpanish};
     }
     if (code == "frfr") {
         return int{French};
@@ -82,9 +85,10 @@ int GameLanguage() {
         }
         const char* value = std::getenv("BB_LANGUAGE");
         switch (value != nullptr ? std::atoi(value) : 1) {
-        case 3:  // Spanish (Spain)
-        case 20: // Spanish (Latin America)
+        case 3: // Spanish (Spain)
             return int{Spanish};
+        case 20: // Spanish (Latin America)
+            return int{LatinSpanish};
         case 2:  // French
         case 22: // French (Canada)
             return int{French};
@@ -186,6 +190,25 @@ std::u16string TextWith(const char16_t* english_template, std::u16string_view bo
     const int language = GameLanguage();
     const char16_t* text = language >= 0 ? Lookup(english_template, language) : nullptr;
     return Replace(text != nullptr ? text : english_template, BossPlaceholder, boss);
+}
+
+std::string Utf8(const char16_t* english) {
+    // Every text here is in the Basic Multilingual Plane (no surrogate pairs).
+    std::string out;
+    for (const char16_t* at = Text(english); *at != 0; ++at) {
+        const unsigned c = *at;
+        if (c < 0x80) {
+            out += static_cast<char>(c);
+        } else if (c < 0x800) {
+            out += static_cast<char>(0xC0 | c >> 6);
+            out += static_cast<char>(0x80 | (c & 0x3F));
+        } else {
+            out += static_cast<char>(0xE0 | c >> 12);
+            out += static_cast<char>(0x80 | (c >> 6 & 0x3F));
+            out += static_cast<char>(0x80 | (c & 0x3F));
+        }
+    }
+    return out;
 }
 
 } // namespace Core::Bbsc

@@ -17,6 +17,23 @@ inline const char* MenuTranslation(MenuLanguage language, const char* english) {
     static constexpr int First = int(MenuLanguage::Spanish);
     using Row = std::array<const char*, int(MenuLanguage::Count) - First>;
     static const std::unordered_map<std::string_view, Row> table{
+    {"Trophy earned",
+     {"Trofeo obtenido", "Trofeo ottenuto", "Trophée obtenu", "Trophäe erhalten", "Troféu obtido",
+      "获得奖杯"}},
+    {"BBSC is off: some original items did not fit - make room and load again",
+     {"BBSC está desactivado: algunos objetos originales no caben; haz espacio y vuelve a cargar",
+      "BBSC è disattivato: alcuni oggetti originali non entrano; fai spazio e ricarica",
+      "BBSC est désactivé : certains objets d'origine ne tiennent pas ; faites de la place et rechargez",
+      "BBSC ist aus: Einige Originalgegenstände passten nicht; Platz schaffen und neu laden",
+      "O BBSC está desligado: alguns itens originais não couberam; abra espaço e carregue de novo",
+      "BBSC 已关闭：部分原有物品放不下，请腾出空间后重新载入"}},
+    {"BBSC is off: your original bells are back in your items",
+     {"BBSC está desactivado: tus campanas originales están de nuevo en tus objetos",
+      "BBSC è disattivato: le campane originali sono di nuovo tra gli oggetti",
+      "BBSC est désactivé : vos cloches d'origine sont de retour dans vos objets",
+      "BBSC ist aus: Die ursprünglichen Glocken sind wieder bei den Gegenständen",
+      "O BBSC está desligado: seus sinos originais voltaram aos seus itens",
+      "BBSC 已关闭：原有的钟已放回物品栏"}},
     {"mz-settings",
      {"mz-settings",
       "mz-settings",

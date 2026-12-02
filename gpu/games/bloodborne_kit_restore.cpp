@@ -20,6 +20,8 @@
 //    SprjEventFlagMan ([0x553b100]) to exist.
 #include "bloodborne_kit_restore.h"
 #include "shim/bb_env.h"
+#include "shim/bbport_game_menu.h"
+#include "shim/bbport_settings.h"
 
 #include <algorithm>
 #include <atomic>
@@ -439,7 +441,10 @@ void Restore(Addr chr) {
         // The kit stays: nothing is lost, and the next load tries again (the bells are not given
         // twice).
         std::printf("BBSC kit restore: not everything fit - the kit stays for now\n");
-        ShowBanner("BBSC is off: some original items did not fit - make room and load again");
+        ShowBanner(BbSettings::MenuTextIn(
+            BbGameMenu::Language(),
+            "BBSC is off: some original items did not fit - make room and load again",
+            "BBSC выключен: часть исходных предметов не поместилась - освободите место и загрузитесь снова"));
         return;
     }
     for (const std::uint32_t id : present) {
@@ -463,7 +468,9 @@ void Restore(Addr chr) {
         done += ".restored-" + std::to_string(stamp);
         std::filesystem::rename(journal, done, ec);
     }
-    ShowBanner("BBSC is off: your original bells are back in your items");
+    ShowBanner(BbSettings::MenuTextIn(BbGameMenu::Language(),
+                                      "BBSC is off: your original bells are back in your items",
+                                      "BBSC выключен: исходные колокола возвращены в предметы"));
 }
 
 void PS4_SYSV_ABI OnGameTick(std::uint64_t, const Core::GuestRegisterSnapshot*) {

@@ -15,8 +15,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent / 'core/bbsc_translations.inc'
 # The column order of bbsc_i18n.cpp's Language.
-LANGUAGES = ('es', 'fr', 'de', 'it', 'pt', 'ru')
-TAGS = ('<?joinName?>', '<?hostName?>', '<?deadName?>', '<?leaveName?>', '{boss}', '{n}', '{count}')
+LANGUAGES = ('es', 'es_419', 'fr', 'de', 'it', 'pt', 'ru')
+TAGS = ('<?joinName?>', '<?hostName?>', '<?deadName?>', '<?leaveName?>', '{boss}', '{n}', '{count}',
+        '{}')
 
 
 def literal(text):
