@@ -86,6 +86,14 @@ class KitTextTests(unittest.TestCase):
         for text, fixed in cases.items():
             self.assertEqual(kit.latin_text(text), fixed)
 
+    def test_latin_spanish_texts_replaced_by_entry(self):
+        archive = item_archive({4320: 'Un tercio de Cordón umbilical'}, {}, {4321: 'luna', 4322: None, 1: 'igual'})
+        texts = strings_of(kit.latin_texts(archive))
+        self.assertEqual(texts[10], {4320: 'Tercer cordón umbilical'})
+        self.assertIn('Oedon', texts[24][4321])
+        self.assertIsNone(texts[24].get(4322))  # empty in the game: left empty
+        self.assertEqual(texts[24][1], 'igual')
+
     def test_with_bbsc_only_latin_spanish_is_in_the_layer(self):
         with tempfile.TemporaryDirectory() as temp:
             game, out = Path(temp) / 'game', Path(temp) / 'out'

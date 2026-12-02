@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Names for Seamless co-op's kit items while Seamless co-op is off, and the Latin American Spanish
-texts the game left in English (always).
+texts the game left in English or mistranslated (always).
 
 BBSC gives every character five items of its own (the Hunt, Kin, Bloodlust and Duel Bells and the
 Parting Blank) in goods slots the game leaves unused, and puts their texts into the game's text
@@ -84,7 +84,111 @@ LATIN_FIXES = [(re.compile(pattern), text) for pattern, text in (
     (r'"Liaison"', '"Enlace"'),
     (r'Princesa de Slug', 'Princesa babosa'),
     (r'\bVilebloods?\b', 'Sangrevil'),
+    # What it mistranslates, after the Japanese text.
+    (r'(?:Un tercio de|Tercio de) [Cc]ordón umbilical', 'Tercer cordón umbilical'),
+    (r'Tres tercios de cordón', 'Tres terceros cordones'),
+    (r'El cielo y el cosmos son uno', 'El cosmos está en el cielo'),
+    (r'La presencia de la luna sin nombre\s+atraída por Laurence y sus compañeros',
+     'La presencia de la luna de Laurence y los suyos'),
+    (r'Bosques olvidados', 'Bosques prohibidos'),
+    (r'Cara celestial', 'Dial celestial'),
+    (r'los herejes del taller, los Polvorines\.(\s+)Estos molotov', r'el viejo taller Oto.\1Estos molotov'),
+    (r'Con su pesado género de Santo Sudario, se convirtió posteriormente\.',
+     'Más tarde se convirtió en la base de todos los atuendos de la Iglesia.'),
+    (r'Cuando no se funde en sangre, todo renace', 'La sangre lo disuelve todo, y todo nace de ella'),
+    (r'Los ojos simbolizan la verdad en la investigación[\s\S]*',
+     'Los ojos son también el símbolo de lo que buscó el Maestro Willem. Desesperado ante el modo de pensar del '
+     'hombre, aspiró a ser un pensador de un plano superior, y deseó ojos del pensamiento dentro de su propia '
+     'cabeza, en el cerebro.'),
+    (r'Los guardias, que siguen a los adormilados Grandes[^.]*\.',
+     'Se dice que los guardias, que velan el sueño de los Grandes, ardieron en cuerpo y alma en un fuego infernal '
+     'y obtuvieron, como cenizas, una larga vida.'),
+    (r'es considerado una evidencia de su compañerismo, forjado en algún pecado',
+     'se considera prueba de que eran algún tipo de pecadores'),
+    (r'La mayoría de los cazadores de la Iglesia de Sanación son médicos de nivel elemental[^.]*\.',
+     'La mayoría son médicos de bajo rango: cazadores preventivos que eliminan a los enfermos del flagelo, y a los '
+     'sospechosos de estarlo, antes de que el mal se manifieste.'),
+    (r'Su atuendo negro es sinónimo de temor, y de esa peculiar demencia de Yharnam',
+     'Por eso su atuendo negro es la oscura locura misma de Yharnam'),
+    (r'Los que\s+utilizaban este atuendo cazaban[^.]*quemada\.',
+     'Con este atuendo se cazaba a los enfermos sobrevivientes, entre llamas embravecidas y olor a sangre quemada.'),
+    (r'Es muy habitual que los cazadores[\s\S]*antiguas\.',
+     'Extraer un arte antiguo de sus restos, de su voluntad, es digno de los cazadores, que gracias al sueño '
+     'heredan la voluntad de otros.'),
+    (r'la noble runa del "Abrazo" fue descubierta', 'se descubrió la amable runa del "Abrazo"'),
+    (r'adquirirán una forma espectral y disfrutarán de efectos de transformación acentuados, sobre todo al empuñar '
+     r'un arma bestial',
+     'adoptan una horrible forma de bestia y potencian la transformación temporal, pero su verdadera naturaleza '
+     'solo aflora con un arma bestial'),
+    (r'un lumen que observa el cielo y crea fantasmas en su delicioso lecho\. Los fantasmas nos guían, y nos llevan '
+     r'a descubrimientos adicionales',
+     'un lumen que contempla el cielo y, cual lecho de nutrición, alojan fantasmas en su interior. Los fantasmas '
+     'guían y llevan a más descubrimientos'),
+    (r'Los cálices de raíz, usados para romper sellos del viejo\s+los Calabozos del Cáliz, cambian la forma del '
+     r'laberinto cada vez\.',
+     'Los Calabozos del Cáliz que abre un cáliz de raíz\ncambian de forma con cada ritual.'),
+    (r'efectividad aumenta\.(\s+cuanto)', r'efectividad aumenta\1'),
+    (r'covnertirla', 'convertirla'),
+    (r'\bdulde\b', 'dulce'),
+    (r'\bestaura\b', 'restaura'),
+    (r'posteriormenteen', 'posteriormente en'),
+    (r'inadvertidoy', 'inadvertido y'),
+    (r'\ba la transcribir\b', 'a transcribir'),
 )]
+
+CORD = ('Una gran reliquia también conocida como Cordón del Ojo. Entre los Grandes, solo los infantes lo tienen; '
+        'de ahí lo de "cordón umbilical".\n')
+CORD_LOSS = 'Todos los Grandes pierden a su hijo, y por eso lo anhelan. '
+CORD_USE = ('\nOtorga Conocimiento y, según dicen, también ojos en el interior, aunque ya nadie recuerda '
+            'lo que eso implica.')
+HUNTER_GARB = ('Uno de los artículos estándar del atuendo de cazador\ncreado en el taller.\n\n'
+               'Una excelente pieza del atuendo de cazador que sirve\ncomo defensa estable para cualquiera que se '
+               'enfrente\na la amenaza bestial de Yharnam.\n\n'
+               'Permite asediar a las bestias sin ser advertido,\nal amparo de la noche.')
+# spaar texts that repeat another entry's or lost a part, after the Japanese: {(file, entry): text}.
+LATIN_TEXTS = {
+    (1, 2700802): '............',
+    (20, 4017): 'Colgante de ojo, llave del altar de cirugía.',
+    (20, 4021): 'Dial para el gran reloj astral de la Gran Catedral.',
+    (24, 704): 'Cosa horrible que los Sangrevil de Cainhurst, cazadores de sangre, hallan en la sangre fría de los '
+               'hombres.\nLo más probable es hallarla en los adictos a los ecos de sangre, es decir, en los '
+               'cazadores. Por eso los cazan, y la Reina Annalise sorbe las escorias ofrendadas, para tener algún '
+               'día en sus brazos al Hijo de Sangre, el anhelo de los Sangrevil.',
+    (24, 1700): 'Una especie de ciempiés que los cazadores de la Liga hallan al culminar una cacería.\n\n'
+                'Solo la Liga puede ver a las alimañas, que se retuercen ocultas en la escoria y son la raíz de la '
+                'impureza del hombre. Hallarlas y aplastarlas es su misión.\n\n'
+                'Quizá haya piedad en ello: solo las ve quien lo desea, y le otorgan una misión sin fin.',
+    (24, 3020): 'Un bloque sólido que se forma en la sangre fría.\n\n'
+                'Después de la muerte, en la sangre una sustancia\nse solidifica, y la porción que no se cristaliza\n'
+                'se llama piedra de sangre.\n\n'
+                'La sangre de un humano común jamás bastaría para\nformar un bloque. Caza enemigos peligrosos.',
+    (24, 4017): 'Colgante de ojo, llave del altar de cirugía.\n'
+                'En la Pesadilla del cazador hay dos catedrales. Pasado el río de sangre, en la otra catedral, se '
+                'dice que está la Sala de investigaciones que ocultó la Iglesia de Sanación.\n'
+                'Solo entran los médicos elegidos, que poseen ojos, o los pacientes miserables.\n'
+                'Concédele ojos a la calavera del altar de cirugía.',
+    (24, 4021): 'Dial de observación, pareja del gran reloj astral de la Gran Catedral.\n\n'
+                'Si se alza hacia el reloj, este volverá a moverse, servirá de guía y revelará un secreto a quien '
+                'lo observe.',
+    (24, 4320): CORD + CORD_LOSS + 'Así, este cordón propició el encuentro con la luna pálida, que dio origen a los '
+                'cazadores y al sueño del cazador.' + CORD_USE,
+    (24, 4321): CORD + CORD_LOSS + 'Oedon, el Grande sin forma, no fue la excepción, y la sangre corrupta debió de '
+                'propiciar el enlace arcano.' + CORD_USE,
+    (24, 4322): CORD + 'El Maestro Willem lo buscó por los "ojos del pensamiento": para albergar ojos en el cerebro '
+                'y alcanzar el pensamiento de los Grandes. O para estar, como hombre, a su altura.',
+    (24, 4323): CORD + CORD_LOSS + 'Así, este cordón propició el encuentro con Mergo, que otorgó a Mensis un cerebro '
+                'malogrado.' + CORD_USE,
+    (26, 72000): HUNTER_GARB,
+    (26, 73000): HUNTER_GARB,
+    (26, 190000): 'La Escuela de Mensis dirige la Aldea Oculta.\n\n'
+                  'Esta jaula de hierro hexagonal simboliza sus raras costumbres. Refrena la voluntad y permite ver '
+                  'con objetividad el mundo profano. Es también una antena para comunicarse con los Grandes del '
+                  'sueño.\n\nY, de hecho, los condujo a la pesadilla que deseaban.',
+    (26, 211000): 'Muchos exploradores de tumbas, miembros de la Iglesia de Sanación que descienden al viejo '
+                  'laberinto, no soportan la sabiduría arcana y enloquecen.\nEste es el atuendo de esos locos.\n'
+                  'Los tentáculos enrollados quizá sean alguna protección. Al menos eso creen, sin dudarlo, los '
+                  'pobres locos.',
+}
 
 
 def latin_text(text):
@@ -94,13 +198,14 @@ def latin_text(text):
 
 
 def latin_texts(archive):
-    """A spaar .msgbnd.dcx without its English leftovers; None if it has none."""
+    """A spaar .msgbnd.dcx without its English leftovers and errors; None if it has none."""
     bnd = unpack_dcx(archive)
     replace = {}
     for _, offset, length, file_id in bnd4_files(bnd):
         body = bnd[offset:offset + length]
         strings = read_fmg(body)
-        fixed = {i: text and latin_text(text) for i, text in strings.items()}
+        fixed = {i: text and (LATIN_TEXTS.get((file_id, i)) or latin_text(text))
+                 for i, text in strings.items()}
         if fixed != strings:
             replace[file_id] = write_fmg(body, fixed)
     return pack_dcx(archive, rebuild_bnd4(bnd, replace)) if replace else None
