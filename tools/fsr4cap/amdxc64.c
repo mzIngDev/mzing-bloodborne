@@ -176,6 +176,7 @@ static Stub1 stub1 = {&stub1_vtbl};
 __declspec(dllexport) HRESULT __cdecl AmdExtD3DCreateInterface(IUnknown* outer, REFIID iid, void** out) {
     *out = NULL;
     if (IsEqualGUID(iid, &IID_IAmdExtFfxApi)) {
+        Say("amdxc64: the upscaler DLL asked for the driver's FSR interface\n");
         FfxApi* ffx = calloc(1, sizeof(*ffx));
         if (!ffx) {
             return E_OUTOFMEMORY;

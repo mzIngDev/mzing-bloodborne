@@ -21,6 +21,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <wchar.h>
 
 #include "ffx_api.h"
 #include "ffx_api_loader.h"
@@ -202,6 +203,23 @@ int main(int argc, char** argv) {
     snprintf(name, 64, "%scapture_%ux%u_%ux%u",
              argc > 5 && strcmp(argv[5], "noise") == 0 ? "noise_" : "", rw, rh, ow, oh);
     CaptureInstall(device, list, capture_dir);
+
+    // The upscaler DLL asks the driver for FSR 4.1.2's models only through an amdxc64.dll already
+    // loaded (GetModuleHandleA). vkd3d-proton loads one only under Wine (it looks for
+    // winevulkan.dll), so on Windows ours, next to this program (build_assets_win.py), is loaded
+    // here. Under Wine, Proton's own stays the one.
+    HMODULE ntdll = GetModuleHandleA("ntdll.dll");
+    if (!(ntdll && GetProcAddress(ntdll, "wine_get_version"))) {
+        wchar_t path[MAX_PATH];
+        DWORD length = GetModuleFileNameW(NULL, path, MAX_PATH);
+        wchar_t* slash = length && length < MAX_PATH ? wcsrchr(path, L'\\') : NULL;
+        if (slash && (size_t)(slash + 1 - path) + wcslen(L"amdxc64.dll") < MAX_PATH) {
+            wcscpy(slash + 1, L"amdxc64.dll");
+            if (GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES && !LoadLibraryW(path)) {
+                fprintf(stderr, "amdxc64: not loaded (error %lu)\n", GetLastError());
+            }
+        }
+    }
 
     // AMD's upscaler DLL exports the FidelityFX API itself; the loader only for one that does not.
     HMODULE api = LoadLibraryA("amd_fidelityfx_upscaler_dx12.dll");
