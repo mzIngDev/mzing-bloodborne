@@ -16,6 +16,7 @@
 #include <windows.h>
 #include <unknwn.h>
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -53,9 +54,21 @@ static ULONG STDMETHODCALLTYPE FfxRelease(FfxApi* self) {
     }
     return (ULONG)ref;
 }
+// What happened to the driver's models, on stderr (fsr4cap.exe's run.log): a failure here is
+// otherwise silent, the upscaler DLL then runs its own INT8 model, and build_assets_win.py
+// checks for "answered" to tell the two apart.
+static void Say(const char* text) {
+    HANDLE err = GetStdHandle(STD_ERROR_HANDLE);
+    DWORD written;
+    if (err && err != INVALID_HANDLE_VALUE) {
+        WriteFile(err, text, (DWORD)strlen(text), &written, NULL);
+    }
+}
+
 typedef HRESULT(__stdcall* UpdateFfxApiProviderFn)(void*, unsigned int);
 static HRESULT STDMETHODCALLTYPE FfxUpdateProvider(FfxApi* self, void* data, unsigned int size) {
     (void)self;
+    char line[160];
     // As Wine's: only with FSR4_UPGRADE=1 (the recording of the driver's models sets it).
     const char* upgrade = getenv("FSR4_UPGRADE");
     if (!upgrade || strcmp(upgrade, "1") != 0) {
@@ -63,10 +76,19 @@ static HRESULT STDMETHODCALLTYPE FfxUpdateProvider(FfxApi* self, void* data, uns
     }
     HMODULE module = LoadLibraryA("amdxcffx64.dll");
     if (!module) {
+        snprintf(line, sizeof line, "amdxc64: amdxcffx64.dll not loaded (error %lu)\n", GetLastError());
+        Say(line);
         return E_NOINTERFACE;
     }
     UpdateFfxApiProviderFn update = (UpdateFfxApiProviderFn)(void*)GetProcAddress(module, "UpdateFfxApiProvider");
-    return update ? update(data, size) : E_NOINTERFACE;
+    if (!update) {
+        Say("amdxc64: amdxcffx64.dll has no UpdateFfxApiProvider export\n");
+        return E_NOINTERFACE;
+    }
+    const HRESULT hr = update(data, size);
+    snprintf(line, sizeof line, "amdxc64: the driver's FSR module answered 0x%08lx\n", (unsigned long)hr);
+    Say(line);
+    return hr;
 }
 static const FfxApiVtbl ffx_vtbl = {FfxQueryInterface, FfxAddRef, FfxRelease, FfxUpdateProvider};
 
