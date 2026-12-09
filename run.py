@@ -937,7 +937,10 @@ def main():
         writable_saves(saves_dir)
         if env.get('BB_SAVE_BACKUPS') == '1' and not restarted:  # not again for an in-game restart
             backup_saves(saves_dir)
-        if not seamless_coop(env):
+        # bbport-pc: BBSC in the online module (BB_BBSC=1, Mz Server) plays the usual characters with its kit: no
+        # repair then; it gives the bells back at the next start without BBSC.
+        bbsc_in_game = env.get('BB_ONLINE') == '1' and env.get('BB_BBSC') == '1'
+        if not seamless_coop(env) and not bbsc_in_game:
             # BBSC's bells in a character played normally (its Seamless co-op saves used here, or
             # copied over): the game's own bells back, the saves copied first (bbsc_items.py).
             for save in sorted(Path(saves_dir).glob('savedata/*/*/SPRJ0005')):

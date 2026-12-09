@@ -14,6 +14,8 @@ KEYS = (
     'Mz Server could not be reached: {}',
     'With Mz Server: one free account. Sign in with your Online ID and password, or make one on '
     'bbregister.mzing.dev.',
+    'Seamless co-op (BBSC)',
+    "Hunters stay together through deaths, lamps and areas (BBSC 0.0.2). It plays your usual character; started without it, the character gets the game's own bells back.",
 )
 TEXTS = {
     'es': (
@@ -29,6 +31,8 @@ TEXTS = {
         'No se pudo conectar con el Servidor Mz: {}',
         'Con el Servidor Mz: una cuenta gratis. Inicia sesión con tu Online ID y tu contraseña, o créala en '
         'bbregister.mzing.dev.',
+        'Co-op continuo (BBSC)',
+        'Los cazadores siguen juntos tras muertes, lámparas y zonas (BBSC 0.0.2). Usa tu personaje de siempre; al jugar sin él, el personaje recupera las campanas originales del juego.',
     ),
     'pt': (
         'Servidor Mz',
@@ -42,6 +46,8 @@ TEXTS = {
         'Não foi possível conectar ao Servidor Mz: {}',
         'Com o Servidor Mz: uma conta grátis. Entre com seu Online ID e sua senha, ou crie uma em '
         'bbregister.mzing.dev.',
+        'Co-op contínuo (BBSC)',
+        'Os caçadores continuam juntos após mortes, lâmpadas e áreas (BBSC 0.0.2). Usa o seu personagem de sempre; ao jogar sem ele, o personagem recebe de volta os sinos originais do jogo.',
     ),
     'ru': (
         'Сервер Mz',
@@ -56,6 +62,8 @@ TEXTS = {
         'Не удалось подключиться к серверу Mz: {}',
         'С сервером Mz: один бесплатный аккаунт. Войдите с Online ID и паролем или создайте его на '
         'bbregister.mzing.dev.',
+        'Бесшовный кооператив (BBSC)',
+        'Охотники остаются вместе после смертей, фонарей и смены локаций (BBSC 0.0.2). Играет ваш обычный персонаж; без него персонаж получает обратно колокольчики самой игры.',
     ),
     'ar': (
         'خادم Mz',
@@ -69,6 +77,8 @@ TEXTS = {
         'تعذّر الاتصال بخادم Mz: {}',
         'مع خادم Mz: حساب مجاني واحد. سجّل الدخول بمعرّف Online ID وكلمة المرور، أو أنشئه على '
         'bbregister.mzing.dev.',
+        'لعب تعاوني متواصل (BBSC)',
+        'يبقى الصيادون معًا رغم الموت والفوانيس والمناطق (BBSC 0.0.2). يستخدم شخصيتك المعتادة؛ وعند اللعب بدونه تستعيد الشخصية أجراس اللعبة الأصلية.',
     ),
     'fr': (
         'Serveur Mz',
@@ -83,6 +93,8 @@ TEXTS = {
         'Le serveur Mz est injoignable : {}',
         'Avec le serveur Mz : un compte gratuit. Connectez-vous avec votre Online ID et votre mot de passe, ou '
         'créez-le sur bbregister.mzing.dev.',
+        'Coop continue (BBSC)',
+        "Les chasseurs restent ensemble malgré les morts, les lanternes et les zones (BBSC 0.0.2). Votre personnage habituel est utilisé ; sans lui, le personnage récupère les cloches d'origine du jeu.",
     ),
     'de': (
         'Mz-Server',
@@ -97,6 +109,8 @@ TEXTS = {
         'Der Mz-Server ist nicht erreichbar: {}',
         'Mit dem Mz-Server: ein kostenloses Konto. Melde dich mit Online-ID und Passwort an oder erstelle eines '
         'auf bbregister.mzing.dev.',
+        'Nahtloser Koop (BBSC)',
+        'Jäger bleiben über Tode, Laternen und Gebiete hinweg zusammen (BBSC 0.0.2). Gespielt wird dein üblicher Charakter; ohne BBSC bekommt er die Glocken des Spiels zurück.',
     ),
     'it': (
         'Server Mz',
@@ -110,6 +124,8 @@ TEXTS = {
         'Impossibile raggiungere il server Mz: {}',
         'Con il server Mz: un account gratuito. Accedi con Online ID e password, oppure crealo su '
         'bbregister.mzing.dev.',
+        'Coop continua (BBSC)',
+        'I cacciatori restano insieme dopo morti, lanterne e aree (BBSC 0.0.2). Usa il tuo solito personaggio; giocando senza, il personaggio riavrà le campane originali del gioco.',
     ),
     'pl': (
         'Serwer Mz',
@@ -123,6 +139,8 @@ TEXTS = {
         'Nie można połączyć się z serwerem Mz: {}',
         'Z serwerem Mz: jedno darmowe konto. Zaloguj się Online ID i hasłem albo załóż je na '
         'bbregister.mzing.dev.',
+        'Ciągła kooperacja (BBSC)',
+        'Łowcy pozostają razem mimo śmierci, latarni i zmian obszarów (BBSC 0.0.2). Grasz swoją zwykłą postacią; bez BBSC postać odzyskuje oryginalne dzwonki gry.',
     ),
     'tr': (
         'Mz Sunucusu',
@@ -137,6 +155,8 @@ TEXTS = {
         'Mz Sunucusuna ulaşılamadı: {}',
         'Mz Sunucusu ile: tek bir ücretsiz hesap. Online ID ve şifrenle giriş yap ya da bbregister.mzing.dev '
         'üzerinde aç.',
+        'Kesintisiz ortak oyun (BBSC)',
+        'Avcılar ölümlere, fenerlere ve bölgelere rağmen birlikte kalır (BBSC 0.0.2). Her zamanki karakterin oynar; onsuz oynandığında karakter oyunun kendi çanlarını geri alır.',
     ),
     'zh': (
         'Mz 服务器',
@@ -149,6 +169,8 @@ TEXTS = {
         '联机游戏需要一个免费的 Mz 服务器账号。请在此登录，或在 bbregister.mzing.dev 上注册。',
         '无法连接 Mz 服务器：{}',
         '使用 Mz 服务器：一个免费账号。用 Online ID 和密码登录，或在 bbregister.mzing.dev 上注册。',
+        '无缝合作 (BBSC)',
+        '猎人在死亡、提灯和区域切换后仍保持在一起（BBSC 0.0.2）。使用你平常的角色；不使用它时，角色会取回游戏原本的铃。',
     ),
     'ja': (
         'Mzサーバー',
@@ -161,6 +183,8 @@ TEXTS = {
         'オンラインプレイには無料のMzサーバーアカウントが必要です。ここでサインインするか、bbregister.mzing.dev で作成してください。',
         'Mzサーバーに接続できません：{}',
         'Mzサーバー：無料アカウントが1つ必要です。Online IDとパスワードでサインインするか、bbregister.mzing.dev で作成してください。',
+        'シームレス協力 (BBSC)',
+        '死亡、灯り、エリア移動の後も狩人たちは一緒にいられます（BBSC 0.0.2）。いつものキャラクターで遊べます。BBSCなしで遊ぶと、キャラクターはゲーム本来の鐘を取り戻します。',
     ),
     'ko': (
         'Mz 서버',
@@ -173,6 +197,8 @@ TEXTS = {
         '온라인 플레이에는 무료 Mz 서버 계정이 필요합니다. 여기서 로그인하거나 bbregister.mzing.dev에서 만드세요.',
         'Mz 서버에 연결할 수 없습니다: {}',
         'Mz 서버: 무료 계정 하나. Online ID와 비밀번호로 로그인하거나 bbregister.mzing.dev에서 만드세요.',
+        '끊김 없는 협동 (BBSC)',
+        '사냥꾼들이 죽음, 등불, 지역 이동 후에도 함께합니다(BBSC 0.0.2). 평소 캐릭터로 플레이하며, BBSC 없이 플레이하면 캐릭터가 게임 본래의 종을 돌려받습니다.',
     ),
 }
 TRANSLATIONS = {language: dict(zip(KEYS, texts, strict=True)) for language, texts in TEXTS.items()}

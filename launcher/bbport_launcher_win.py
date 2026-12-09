@@ -442,7 +442,7 @@ APP_DEFAULTS = {'ui_language': '', 'game_dir': str(PORT_DIR.parent / 'CUSA03173'
                 'discord_stats': True,
                 'menu_key': 'Insert', 'menu_pad': 'l3+r3',
                 'check_updates': True, 'save_backups': False, 'online': False, 'online_server': 'srv.shadps4.net:31313',
-                'online_webapi': '', 'online_npid': '', 'online_password': '', 'online_upnp': True, 'online_relay': False,
+                'online_webapi': '', 'online_npid': '', 'online_password': '', 'online_upnp': True, 'online_bbsc': True, 'online_relay': False,
                 'online_custom_servers': False, 'supermedo_npid': '', 'supermedo_pass': '', 'party_key': '',
                 'online_community': COMMUNITY_SERVER, 'online_pool': 'supermedo',
                 # The setup guide ran (or the launcher was set up before it existed); a graphics card
@@ -1434,6 +1434,8 @@ def game_environment(s, graphics=None):
             env['BB_SHADNET_RELAY'] = '0'  # no SuperMedo relay ("SMRL") there: peers stay on the direct way
             env['BB_SHADNET_NPID'] = str(s.get('supermedo_npid', '')).strip()
             env['BB_SHADNET_PASSWORD'] = str(s.get('supermedo_pass', ''))
+            if s.get('online_bbsc', True):  # BBSC 0.0.2 in the online module (bbnet20.dll), the usual characters
+                env['BB_BBSC'] = '1'
             if routes := relay_routes(s):  # the Russia route: the relay's address, the hosts' names
                 env['BB_SHADNET_SERVER'] = f'{RUSSIA_RELAY}:31313'
                 env['BB_SHADNET_WEBAPI'] = f'http://{RUSSIA_RELAY}:31315'
@@ -3618,6 +3620,10 @@ class Launcher(bbport_setup.SetupMixin, bbport_help.HelpMixin, bbport_search.Sea
         self.check(f, 'online_upnp', 'app', _('UPnP (open a port on the router automatically)'),
                    _('Turn it off on Tailscale or another VPN.'))
         group('upnp')
+        self.check(f, 'online_bbsc', 'app', _('Seamless co-op (BBSC)'),
+                   _("Hunters stay together through deaths, lamps and areas (BBSC 0.0.2). It plays your usual character; "
+                     "started without it, the character gets the game's own bells back."))
+        group('bbsc')
         self.check(f, 'online_relay', 'app', _('Russia route (through a relay in Kazakhstan)',
                                                'Маршрут для России (через ретранслятор в Казахстане)'),
                    _('Only if your network in Russia cannot reach the SuperMedo server: the connection goes '
@@ -3667,7 +3673,7 @@ class Launcher(bbport_setup.SetupMixin, bbport_help.HelpMixin, bbport_search.Sea
         self.note(f, _('Everyone in a session needs the same game version (1.09) and the same server.') + ' ' +
                   _('Cheats, debug features and third-party patches run offline only.'))
         shown = {'shadnet': {'account', 'shadnet', 'servers', 'upnp'},
-                 'supermedo': {'supermedo', 'supermedo_out', 'upnp'},  # Mz Server: no SuperMedo party or relay
+                 'supermedo': {'supermedo', 'supermedo_out', 'upnp', 'bbsc'},  # Mz Server: BBSC, no SuperMedo party or relay
                  'seamless': {'supermedo', 'supermedo_out', 'register', 'party', 'seamless', 'upnp'}}
 
         def show_state(*_args):

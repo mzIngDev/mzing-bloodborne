@@ -47,6 +47,14 @@ class PoolTests(unittest.TestCase):
         env = L.game_environment({**L.APP_DEFAULTS, 'online': True, 'online_pool': 'supermedo'})
         self.assertEqual(env['BB_SHADNET_RELAY'], '0')
 
+    def test_mz_server_plays_bbsc_unless_switched_off(self):
+        on = L.game_environment({**L.APP_DEFAULTS, 'online': True, 'online_pool': 'supermedo'})
+        self.assertEqual(on.get('BB_BBSC'), '1')
+        off = L.game_environment({**L.APP_DEFAULTS, 'online': True, 'online_pool': 'supermedo', 'online_bbsc': False})
+        self.assertNotIn('BB_BBSC', off)
+        shadnet = L.game_environment({**L.APP_DEFAULTS, 'online': True, 'online_pool': 'shadnet'})
+        self.assertNotIn('BB_BBSC', shadnet)
+
     def test_a_start_moves_dead_ends_to_supermedo_server(self):
         """Beta 8 testers could not play online: an earlier launcher left them on shadNet without own servers,
         shadPS4's public server, which refuses the port. Unknown pools too."""
