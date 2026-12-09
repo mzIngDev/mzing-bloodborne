@@ -253,7 +253,8 @@ int main(int argc, char** argv) {
         if (!chosen && strstr(names[i], want)) chosen = ids[i];
     }
     if (!chosen) {
-        fprintf(stderr, "no version matching '%s'\n", want);
+        // stdout: the copied stderr lost it, and capture_all.sh reads this line for the GPU-id retry.
+        printf("no version matching '%s'\n", want);
         return 1;
     }
 

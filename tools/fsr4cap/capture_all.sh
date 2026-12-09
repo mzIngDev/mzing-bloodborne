@@ -55,7 +55,8 @@ if [[ ( -e /etc/NIXOS || -n ${BB_PREBUILT:-} ) && ${BB_FSR4CAP_RUNNER:-} != stea
         cp -- "$(dirname -- "$0")/capture_all.sh" "$(dirname -- "$0")/proton.sh" "$host/"
         unit=bbport-fsr4cap-$$
         settings=()
-        for name in PROTONPATH FSR4CAP_VERSION BB_FSR4CAP_FP8 BB_FSR4CAP_SPOOF VKD3D_DISABLE_EXTENSIONS \
+        for name in PROTONPATH FSR4CAP_VERSION FSR4_UPGRADE BB_FSR4CAP_FP8 BB_FSR4CAP_SPOOF BB_FSR4CAP_RUNNER \
+                    STEAM_EXTRA_COMPAT_TOOLS_PATHS VKD3D_DISABLE_EXTENSIONS \
                     WINEDEBUG DXVK_CONFIG DISPLAY WAYLAND_DISPLAY XAUTHORITY; do
             if [[ -n ${!name+set} ]]; then settings+=("--setenv=$name=${!name}"); fi
         done
