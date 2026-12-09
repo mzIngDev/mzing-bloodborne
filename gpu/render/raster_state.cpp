@@ -311,7 +311,16 @@ void Rasterizer::UpdateRasterizationState() const {
 void Rasterizer::UpdateColorBlendingState(const GraphicsPipeline* pipeline) const {
     auto& dynamic_state = scheduler.GetDynamicState();
     dynamic_state.SetBlendConstants(Regs().blend_constants);
-    dynamic_state.SetColorWriteMasks(pipeline->GetGraphicsKey().write_masks);
+    auto masks = pipeline->GetGraphicsKey().write_masks;
+    // A draw without an object vector writes only "no vector" there: the compose pass takes camera
+    // motion where none was written, and drops an earlier object's vector whose depth is not the
+    // final one. Masked, the G-buffer passes skip 8 bytes a pixel (~2.8 ms of 26 on a 680M with
+    // object motion on). BB_MOTION_STILL_WRITES=1: written as before (A/B).
+    static const bool still_writes = bb_env_on("BB_MOTION_STILL_WRITES");
+    if (motion_unwritten && !still_writes) {
+        masks[Shader::MotionVectors::Output] = {};
+    }
+    dynamic_state.SetColorWriteMasks(masks);
     dynamic_state.SetAttachmentFeedbackLoopEnabled(attachment_feedback_loop);
 }
 

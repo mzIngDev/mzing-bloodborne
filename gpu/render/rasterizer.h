@@ -575,6 +575,9 @@ private:
     u64 early_frames = 0, early_unsafe = 0;
     std::unique_ptr<ObjectMotion> object_motion;
     bool motion_draw = false;
+    /// A motion pipeline's draw without an object vector (still, capacity skip, camera fallback):
+    /// its motion target writes are masked off (UpdateColorBlendingState).
+    bool motion_unwritten = false;
     u64 motion_geometry{};    ///< vertex-stream identity of the current direct draw
     bool gbuffer_draw = false;
     std::unique_ptr<TemporalUpscaler> upscaler; // bbport: FSR (docs/upscaler.md)

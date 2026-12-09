@@ -403,6 +403,7 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
     prompts->Update();
     bind_prepared = used_prepared;
     motion_draw = pipeline->GetGraphicsKey().motion_vectors;
+    motion_unwritten = motion_draw;
     motion_geometry = 0;
 
     // BB_EXP_FINISH_BEFORE_TARGET=addr (experiment, the flicker): the GPU runs everything before
@@ -668,6 +669,7 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
                 .vertices = range,
             }, anchor);
         }
+        motion_unwritten = push_data.motion_param == 0;
     }
     // BB_TRACE_SHADER with BB_GPU_PROFILE: a mark before the traced vertex shader's draws too.
     if (auto* profiler = GpuProfiler::Get()) {
@@ -1041,6 +1043,7 @@ void Rasterizer::DrawIndirectRecord(const GraphicsPipeline* pipeline, bool is_in
 
     // Indirect arguments may be GPU-written: leave these draws on camera fallback.
     motion_draw = false;
+    motion_unwritten = pipeline->GetGraphicsKey().motion_vectors;
     motion_geometry = 0;
     PrepareRenderState(pipeline);
     NoteUpscalerDraw(pipeline);
