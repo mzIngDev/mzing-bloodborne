@@ -163,6 +163,7 @@ def run_role(argv):
     sys.stdout, sys.stderr = LossyStream(sys.stdout), LossyStream(sys.stderr)
     if argv[0] == '--script':
         path, sys.argv = argv[1], argv[1:]
+        sys.path.insert(0, str(Path(path).resolve().parent))  # as python <script> does: its own modules
     else:
         path = str(PORT_DIR / 'run.py')
         sys.argv = [path, *argv[1:]]

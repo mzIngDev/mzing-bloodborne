@@ -94,5 +94,23 @@ class ItsScriptTests(unittest.TestCase):
             self.assertNotIn('BBSC_EMULATOR', env)
 
 
+
+class LocalGameServerTests(unittest.TestCase):
+    """BBSC's game server on this PC (run.bbsc_local_server): on demand, never, or when the server's does not answer."""
+    env = {'BB_SHADNET_SERVER': 'bb.mzing.dev:31313', 'BB_COMMUNITY_SERVER': 'http://bb.mzing.dev'}
+
+    def test_modes(self):
+        self.assertEqual(run.bbsc_local_server({**self.env, 'BB_BBSC_LOCAL_SERVER': '1'}), 'bb.mzing.dev')
+        self.assertEqual(run.bbsc_local_server({**self.env, 'BB_BBSC_LOCAL_SERVER': '0'}), '')
+        self.assertEqual(run.bbsc_local_server({**self.env, 'BB_COMMUNITY_SERVER': 'http://127.0.0.1'}), '')
+
+    def test_auto_follows_the_server_answering(self):
+        with unittest.mock.patch.object(run.socket, 'create_connection') as connect:
+            self.assertEqual(run.bbsc_local_server(self.env), '')
+            connect.assert_called_once_with(('bb.mzing.dev', 20443), timeout=5)
+            connect.side_effect = OSError('timed out')
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(run.bbsc_local_server(self.env), 'bb.mzing.dev')
+
 if __name__ == '__main__':
     unittest.main()

@@ -48,7 +48,8 @@ echo "Freezing the launcher with Python $(winpy -c 'import sys; print("%d.%d.%d"
      "PyInstaller $(winpy -m PyInstaller --version | tr -d '\r')"
 hidden=()
 for module in argparse base64 bisect collections contextlib hashlib json re shutil struct tempfile \
-              xml.etree.ElementTree urllib.request ctypes.wintypes; do
+              xml.etree.ElementTree urllib.request ctypes.wintypes \
+              http.server secrets uuid datetime traceback; do  # the last: scripts/bbsc_gameserver
     hidden+=(--hidden-import "$module")
 done
 rm -rf out/pyi-dist out/pyi-work out/pyi-check out/pyi-check-work

@@ -14,6 +14,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import time
@@ -56,6 +57,61 @@ def bbsc_overrides(path):
         return False
     return isinstance(entries, dict) and any('summon_messenger' in key and str(value).rstrip('/').endswith(':31315')
                                              for key, value in entries.items())
+
+
+def bbsc_local_server(env):
+    """bbport-pc, from the Linux port (scripts/online.py bbsc-local): the shadNet host for BBSC's game server on
+    this PC, or ''. BB_BBSC_LOCAL_SERVER=1 always, 0 never, auto (default) when the server's own game server does
+    not answer on port 20443 (its ss.info timed out for players while the rest worked)."""
+    mode = env.get('BB_BBSC_LOCAL_SERVER', 'auto').strip().lower()
+    server = env.get('BB_SHADNET_SERVER', '')
+    host = server.rsplit(':', 1)[0] if server.count(':') == 1 else server
+    if mode in ('0', 'off', 'no') or not host:
+        return ''
+    if mode in ('1', 'on', 'yes'):
+        return host
+    community = (env.get('BB_COMMUNITY_SERVER') or COMMUNITY_SERVER).rstrip('/')
+    community_host = community.split('://', 1)[-1].split('/', 1)[0].rsplit(':', 1)[0]
+    if community_host in ('127.0.0.1', 'localhost'):
+        return ''  # pointed at a local one already
+    try:
+        socket.create_connection((community_host, 20443), timeout=5).close()
+        return ''
+    except OSError as error:
+        print(f'Co-op: {community_host}:20443 does not answer ({error}): BBSC game server on this PC')
+        return host
+
+
+def start_bbsc_local_server(env, user_dir):
+    """BBSC's game server on 127.0.0.1:20443 when bbsc_local_server says so: summons go to the shadNet server,
+    messages and bloodstains stay on this PC. Its process (stopped with the game), or None."""
+    script = PORT / 'scripts' / 'bbsc_gameserver' / 'bbsc_gameserver.py'
+    shadnet = bbsc_local_server(env) if script.is_file() else ''
+    if not shadnet:
+        return None
+    try:
+        socket.create_connection(('127.0.0.1', 20443), timeout=1).close()
+        print('Co-op: a game server answers on 127.0.0.1:20443 already: used')
+        env['BB_COMMUNITY_SERVER'] = 'http://127.0.0.1'
+        return None
+    except OSError:
+        pass
+    folder = user_dir / 'bbsc'
+    (folder / 'logs').mkdir(parents=True, exist_ok=True)
+    frozen = ['--script'] if getattr(sys, 'frozen', False) else []
+    command = [sys.executable, *frozen, str(script), '--shadnet', shadnet, '--host', '127.0.0.1', '--port', '20443',
+               '--relay-port', '0', '--no-bbhost', '--no-playlog', '--data', str(folder / 'online-data.json'),
+               '--log-dir', str(folder / 'logs')]
+    try:
+        with open(folder / 'logs' / 'gameserver-console.log', 'w', encoding='utf-8') as log:
+            server = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                                      creationflags=no_console())
+    except OSError as error:
+        print(f'Co-op: BBSC game server could not start ({error}); the server\'s own is used')
+        return None
+    print(f'Co-op: BBSC game server on 127.0.0.1:20443 (summons -> {shadnet}:31315)')
+    env['BB_COMMUNITY_SERVER'] = 'http://127.0.0.1'
+    return server
 
 
 def online_overrides(env, user_dir):
@@ -933,6 +989,7 @@ def main():
         # bbport-pc: BBSC in the online module (BB_BBSC=1, Mz Server) plays the usual characters with its kit: no
         # repair then; it gives the bells back at the next start without BBSC.
         bbsc_in_game = env.get('BB_ONLINE') == '1' and env.get('BB_BBSC') == '1'
+        local_server = None  # BBSC's game server on this PC (start_bbsc_local_server)
         if not seamless_coop(env) and not bbsc_in_game:
             # BBSC's bells in a character played normally (its Seamless co-op saves used here, or
             # copied over): the game's own bells back, the saves copied first (bbsc_items.py).
@@ -940,6 +997,8 @@ def main():
                 run_script('bbsc_items.py', '--repair', save, '--backups',
                            Path(saves_dir) / 'bbsc-repair-backups', optional=True)
         if env.get('BB_ONLINE') == '1':
+            if bbsc_in_game:
+                local_server = start_bbsc_local_server(env, user_dir)
             online_overrides(env, user_dir)
         this = ['--run'] if getattr(sys, 'frozen', False) else [str(Path(__file__).resolve())]
         restart = [sys.executable, *this, '--after', str(os.getpid()), *args]
@@ -965,6 +1024,8 @@ def main():
         finally:
             if game_over:
                 game_over.set()
+            if local_server:
+                local_server.terminate()
     finally:
         if mod_view:
             # Read-only game files leave read-only links (mods.remove_overlay clears them).
