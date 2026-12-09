@@ -742,6 +742,7 @@ int main(int argc, char **argv) {
     if (patch_file) apply_patches(patch_file, segments, ns, relocs, nr);
     bbgpu_frame_rate_patch(image, size); /* after the frame rate patches */
     bbgpu_pc_menu_prepare(image);
+    bbgpu_live_fov_install(image); /* bbport.ini fov_scale, live */
 #ifdef _WIN32
     /* Offline Chalice Glyphs (src/local_chalice.cpp, docs/LOCAL_CHALICE.md): checks the 1.09 code it
      * hooks and does nothing when it differs, when online (BB_ONLINE=1) or BB_LOCAL_CHALICE_NATIVE=0. */

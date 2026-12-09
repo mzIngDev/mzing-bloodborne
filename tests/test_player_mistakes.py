@@ -398,11 +398,11 @@ class HandEditedFileTests(unittest.TestCase):
 
     def test_bbport_ini_edited_in_notepad(self):
         ini = self.folder / 'bbport.ini'
-        original = b'# Sch\xe4rfe: 0,5 ist gut\r\nupscaler=fsr3\r\nsharpness=0,5\r\nshow_fps=0\r\nfov=wide\r\n'
+        original = b'# Sch\xe4rfe: 0,5 ist gut\r\nupscaler=fsr3\r\nsharpness=0,5\r\nshow_fps=0\r\nfov_scale=wide\r\n'
         ini.write_bytes(original)
         values, lines = L.load_ini({})
-        self.assertEqual((values['sharpness'], values['show_fps'], values['fov'], values['upscaler']),
-                         ('0.50', '0', '43', 'fsr3'))
+        self.assertEqual((values['sharpness'], values['show_fps'], values['fov_scale'], values['upscaler']),
+                         ('0.50', '0', '100', 'fsr3'))
         text = ini.read_bytes().decode('utf-8')  # UTF-8 now
         self.assertIn('# Sch?rfe: 0,5 ist gut', text)  # the comment stays, the unreadable letter as ?
         self.assertIn('sharpness=0.50', text)

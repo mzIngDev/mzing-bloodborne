@@ -854,10 +854,13 @@ void Menu() {
     if (s.model_lod == -2) {
         ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.3f, 1.0f), "Highest can break armor and capes");
     }
-    int fov = s.fov;
-    Store(s.fov, fov, ImGui::SliderInt("Field of view", &fov, BbSettings::FovMin, BbSettings::FovMax,
-                                       fov == BbSettings::FovDefault ? "%d (game)" : "%d"));
-    Hint("Vertical field of view in degrees; the game's camera has 43. Every camera is scaled by the same amount (scripts/fov.py).");
+    int fov_step = (s.fov - BbSettings::FovMin) / BbSettings::FovStep;
+    if (ImGui::SliderInt("Field of view", &fov_step, 0, (BbSettings::FovMax - BbSettings::FovMin) / BbSettings::FovStep,
+                         fov_step == 0 ? "%d (game)" : "%d")) {
+        int fov = BbSettings::FovMin + fov_step * BbSettings::FovStep;
+        Store(s.fov, fov, true);
+    }
+    Hint("The camera's field of view: 0 the game's, 10 widest (half again). Applies at once.");
     for (int e = 0; e < BbSettings::EffectCount; ++e) {
         Checkbox(BbSettings::Effects[e].label, s.effects[e]);
     }
@@ -865,7 +868,7 @@ void Menu() {
     Hint("Free camera: hold Cross and press L3 (keyboard: Space + Z). Debug menu: left touchpad / Tab. Requires DbgFont14h.ccm and DbgFont14h.tpf in dvdroot_ps4/font from the debug-font mod. Right touchpad: Backspace.");
 
     bool restart = BbSettings::FsrSettingsNeedRestart() || s.object_motion != s.startup_object_motion ||
-                   s.model_lod != s.startup_model_lod || s.fov != s.startup_fov ||
+                   s.model_lod != s.startup_model_lod ||
                    s.live_resolution != s.startup_live_resolution ||
                    s.fps_mode != s.startup_fps_mode || s.frame_cap != s.startup_frame_cap ||
                    BbSettings::ResolutionNeedsRestart();

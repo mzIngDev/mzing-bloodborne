@@ -34,6 +34,8 @@ uintptr_t bbgpu_resolve(const char *scoped_nid);
  * see it). Up to 4. And a line of text over the game, near the bottom, until called with NULL (any thread). */
 typedef int (*BbGpuEventFilter)(const void *sdl_event, void *sdl_window);
 void bbgpu_add_event_filter(BbGpuEventFilter filter);
+/* bbport-pc: the live field of view's hooks in the game's camera (bbport_live_fov.cpp), image mapped. */
+int bbgpu_live_fov_install(unsigned char *image);
 void bbgpu_overlay_banner(const char *utf8);
 /* Called first by the loader's SIGSEGV handler: 1 when a GPU page-tracking fault was handled. */
 int bbgpu_handle_fault(void *ucontext, void *address);

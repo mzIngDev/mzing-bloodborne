@@ -111,8 +111,8 @@ void Set(Values& v, const std::string& key, const std::string& value) {
         v.hud_position = std::clamp(i, 0, 100);
     } else if (key == "sharp_ui") {
         v.sharp_ui = i != 0;
-    } else if (key == "fov") {
-        v.fov = std::clamp(i, FovMin, FovMax);
+    } else if (key == "fov_scale") { // bbport-pc: the old "fov" (degrees, fov.py) is not read any more
+        v.fov = FovMin + (std::clamp(i, FovMin, FovMax) - FovMin) / FovStep * FovStep;
     } else if (key == "fps_mode") {
         for (int m = 0; m < FpsModeCount; ++m) {
             if (value == FpsModeNames[m]) v.fps_mode = m;
@@ -225,7 +225,6 @@ void Load() {
     v.startup_model_lod = v.model_lod;
     v.startup_output_res = v.output_res;
     v.startup_hud_position = v.hud_position;
-    v.startup_fov = v.fov;
     v.startup_fps_mode = v.fps_mode;
     v.startup_frame_cap = v.frame_cap;
     v.startup_live_resolution = v.live_resolution;
@@ -412,8 +411,8 @@ void Save() {
     std::fprintf(file, "hud_position=%d\n", v.hud_position.load());
     // Read by run.py and patches.py at start (ui_viewport).
     std::fprintf(file, "sharp_ui=%d\n", int(v.sharp_ui.load()));
-    // Read by run.py at start (fov.py).
-    std::fprintf(file, "fov=%d\n", v.fov.load());
+    // Live (bbport_live_fov.cpp); the launcher shows it as 0..10.
+    std::fprintf(file, "fov_scale=%d\n", v.fov.load());
     // Read by run.py at start (patches.py FPS preset, BB_FPS_LIMIT); the launcher shares them.
     std::fprintf(file, "fps_mode=%s\n", FpsModeNames[std::clamp(v.fps_mode.load(), 0, FpsModeCount - 1)]);
     if (v.frame_cap < 0) {

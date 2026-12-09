@@ -102,7 +102,8 @@ constexpr EffectLine EffectLines[] = {
 constexpr float SharpnessSteps[] = {0.0f, 0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f, 0.7f, 0.8f,
                                     0.9f, 1.0f, 1.5f, 2.0f};
 constexpr int SharpnessCount = int(sizeof(SharpnessSteps) / sizeof(*SharpnessSteps));
-constexpr int FovSteps[] = {30, 35, 40, 43, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90};
+// bbport-pc: the field of view in percent of the game's (bbport_live_fov.cpp), shown 0..10; applies at once.
+constexpr int FovSteps[] = {100, 105, 110, 115, 120, 125, 130, 135, 140, 145, 150};
 constexpr int FovCount = int(sizeof(FovSteps) / sizeof(*FovSteps));
 
 unsigned char* image;

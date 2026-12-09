@@ -94,8 +94,9 @@ inline constexpr int FrameCapAuto = -1;
 inline constexpr int FrameCaps[] = {FrameCapAuto, 60, 90, 120, 144, 165, 240, 0};
 inline constexpr int FrameCapCount = int(sizeof(FrameCaps) / sizeof(FrameCaps[0]));
 
-/// Field of view (fov.py): the game's camera has 43 degrees.
-inline constexpr int FovDefault = 43, FovMin = 30, FovMax = 90;
+/// bbport-pc: field of view (bbport.ini fov_scale, bbport_live_fov.cpp): percent of the game's (the tangent of
+/// its half angle), live; the menus show it as 0..10, one step 5 percent.
+inline constexpr int FovMin = 100, FovMax = 150, FovStep = 5, FovDefault = FovMin;
 
 struct Values {
     std::atomic<int> upscaler{UpscalerFsr3};
@@ -165,7 +166,7 @@ struct Values {
     /// Sharp UI: menus and HUD drawn at the output's size (patches.py ui_viewport at start). Set in
     /// the launcher; kept here so the menu's Save does not drop it.
     std::atomic<bool> sharp_ui{false};
-    /// Vertical field of view in degrees, 43 the game's (run.py, fov.py at start).
+    /// Field of view, percent of the game's (FovMin..FovMax), applied at once (bbport_live_fov.cpp).
     std::atomic<int> fov{FovDefault};
     /// FpsMode and frame cap (run.py at start; the launcher passes the same).
     std::atomic<int> fps_mode{FpsUncap};
@@ -243,7 +244,6 @@ struct Values {
     int startup_model_lod = 0;
     int startup_output_res = OutputDefault;
     int startup_hud_position = 100;
-    int startup_fov = FovDefault;
     int startup_fps_mode = FpsUncap;
     int startup_frame_cap = FrameCapAuto;
     int startup_live_resolution = 0;

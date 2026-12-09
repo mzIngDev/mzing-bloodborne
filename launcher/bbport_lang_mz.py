@@ -16,6 +16,10 @@ KEYS = (
     'bbregister.mzing.dev.',
     'Seamless co-op (BBSC)',
     "Hunters stay together through deaths, lamps and areas (BBSC 0.0.2). It plays your usual character; started without it, the character gets the game's own bells back.",
+    'Field of view',
+    "The camera's: 0 the game's, 10 widest (half again). Also in the game's menus; applies at once.",
+    "0 (the game's)",
+    '10 (widest)',
 )
 TEXTS = {
     'es': (
@@ -33,6 +37,10 @@ TEXTS = {
         'bbregister.mzing.dev.',
         'Co-op continuo (BBSC)',
         'Los cazadores siguen juntos tras muertes, lámparas y zonas (BBSC 0.0.2). Usa tu personaje de siempre; al jugar sin él, el personaje recupera las campanas originales del juego.',
+        'Campo de visión',
+        'El de la cámara: 0 el del juego, 10 el más amplio (la mitad más). También en los menús del juego; se aplica al instante.',
+        '0 (el del juego)',
+        '10 (el más amplio)',
     ),
     'pt': (
         'Servidor Mz',
@@ -48,6 +56,10 @@ TEXTS = {
         'bbregister.mzing.dev.',
         'Co-op contínuo (BBSC)',
         'Os caçadores continuam juntos após mortes, lâmpadas e áreas (BBSC 0.0.2). Usa o seu personagem de sempre; ao jogar sem ele, o personagem recebe de volta os sinos originais do jogo.',
+        'Campo de visão',
+        'O da câmera: 0 o do jogo, 10 o mais amplo (metade a mais). Também nos menus do jogo; aplica-se na hora.',
+        '0 (o do jogo)',
+        '10 (o mais amplo)',
     ),
     'ru': (
         'Сервер Mz',
@@ -64,6 +76,10 @@ TEXTS = {
         'bbregister.mzing.dev.',
         'Бесшовный кооператив (BBSC)',
         'Охотники остаются вместе после смертей, фонарей и смены локаций (BBSC 0.0.2). Играет ваш обычный персонаж; без него персонаж получает обратно колокольчики самой игры.',
+        'Поле зрения',
+        'Камеры: 0 как в игре, 10 шире всего (в полтора раза). Есть и в меню игры; применяется сразу.',
+        '0 (как в игре)',
+        '10 (шире всего)',
     ),
     'ar': (
         'خادم Mz',
@@ -79,6 +95,10 @@ TEXTS = {
         'bbregister.mzing.dev.',
         'لعب تعاوني متواصل (BBSC)',
         'يبقى الصيادون معًا رغم الموت والفوانيس والمناطق (BBSC 0.0.2). يستخدم شخصيتك المعتادة؛ وعند اللعب بدونه تستعيد الشخصية أجراس اللعبة الأصلية.',
+        'مجال الرؤية',
+        'مجال رؤية الكاميرا: 0 كما في اللعبة، 10 الأوسع (أوسع بمرة ونصف). متاح أيضًا في قوائم اللعبة ويُطبَّق فورًا.',
+        '0 (كما في اللعبة)',
+        '10 (الأوسع)',
     ),
     'fr': (
         'Serveur Mz',
@@ -95,6 +115,10 @@ TEXTS = {
         'créez-le sur bbregister.mzing.dev.',
         'Coop continue (BBSC)',
         "Les chasseurs restent ensemble malgré les morts, les lanternes et les zones (BBSC 0.0.2). Votre personnage habituel est utilisé ; sans lui, le personnage récupère les cloches d'origine du jeu.",
+        'Champ de vision',
+        "Celui de la caméra : 0 celui du jeu, 10 le plus large (moitié plus). Aussi dans les menus du jeu ; s'applique tout de suite.",
+        '0 (celui du jeu)',
+        '10 (le plus large)',
     ),
     'de': (
         'Mz-Server',
@@ -111,6 +135,10 @@ TEXTS = {
         'auf bbregister.mzing.dev.',
         'Nahtloser Koop (BBSC)',
         'Jäger bleiben über Tode, Laternen und Gebiete hinweg zusammen (BBSC 0.0.2). Gespielt wird dein üblicher Charakter; ohne BBSC bekommt er die Glocken des Spiels zurück.',
+        'Sichtfeld',
+        'Das der Kamera: 0 wie im Spiel, 10 am weitesten (anderthalbfach). Auch in den Menüs des Spiels; gilt sofort.',
+        '0 (wie im Spiel)',
+        '10 (am weitesten)',
     ),
     'it': (
         'Server Mz',
@@ -126,6 +154,10 @@ TEXTS = {
         'bbregister.mzing.dev.',
         'Coop continua (BBSC)',
         'I cacciatori restano insieme dopo morti, lanterne e aree (BBSC 0.0.2). Usa il tuo solito personaggio; giocando senza, il personaggio riavrà le campane originali del gioco.',
+        'Campo visivo',
+        'Quello della telecamera: 0 quello del gioco, 10 il più ampio (metà in più). Anche nei menu del gioco; si applica subito.',
+        '0 (quello del gioco)',
+        '10 (il più ampio)',
     ),
     'pl': (
         'Serwer Mz',
@@ -141,6 +173,10 @@ TEXTS = {
         'bbregister.mzing.dev.',
         'Ciągła kooperacja (BBSC)',
         'Łowcy pozostają razem mimo śmierci, latarni i zmian obszarów (BBSC 0.0.2). Grasz swoją zwykłą postacią; bez BBSC postać odzyskuje oryginalne dzwonki gry.',
+        'Pole widzenia',
+        'Kamery: 0 jak w grze, 10 najszersze (półtora raza). Także w menu gry; działa od razu.',
+        '0 (jak w grze)',
+        '10 (najszersze)',
     ),
     'tr': (
         'Mz Sunucusu',
@@ -157,6 +193,10 @@ TEXTS = {
         'üzerinde aç.',
         'Kesintisiz ortak oyun (BBSC)',
         'Avcılar ölümlere, fenerlere ve bölgelere rağmen birlikte kalır (BBSC 0.0.2). Her zamanki karakterin oynar; onsuz oynandığında karakter oyunun kendi çanlarını geri alır.',
+        'Görüş alanı',
+        'Kameranın: 0 oyunun kendi değeri, 10 en geniş (yarısı kadar fazla). Oyunun menülerinde de var; hemen uygulanır.',
+        '0 (oyunun)',
+        '10 (en geniş)',
     ),
     'zh': (
         'Mz 服务器',
@@ -171,6 +211,10 @@ TEXTS = {
         '使用 Mz 服务器：一个免费账号。用 Online ID 和密码登录，或在 bbregister.mzing.dev 上注册。',
         '无缝合作 (BBSC)',
         '猎人在死亡、提灯和区域切换后仍保持在一起（BBSC 0.0.2）。使用你平常的角色；不使用它时，角色会取回游戏原本的铃。',
+        '视野',
+        '摄像机的视野：0 为游戏默认，10 最宽（增加一半）。游戏菜单中也可调整；立即生效。',
+        '0（游戏默认）',
+        '10（最宽）',
     ),
     'ja': (
         'Mzサーバー',
@@ -185,6 +229,10 @@ TEXTS = {
         'Mzサーバー：無料アカウントが1つ必要です。Online IDとパスワードでサインインするか、bbregister.mzing.dev で作成してください。',
         'シームレス協力 (BBSC)',
         '死亡、灯り、エリア移動の後も狩人たちは一緒にいられます（BBSC 0.0.2）。いつものキャラクターで遊べます。BBSCなしで遊ぶと、キャラクターはゲーム本来の鐘を取り戻します。',
+        '視野',
+        'カメラの視野：0 はゲーム標準、10 が最も広い（1.5倍）。ゲーム内メニューでも変更でき、すぐに反映されます。',
+        '0（ゲーム標準）',
+        '10（最も広い）',
     ),
     'ko': (
         'Mz 서버',
@@ -199,6 +247,10 @@ TEXTS = {
         'Mz 서버: 무료 계정 하나. Online ID와 비밀번호로 로그인하거나 bbregister.mzing.dev에서 만드세요.',
         '끊김 없는 협동 (BBSC)',
         '사냥꾼들이 죽음, 등불, 지역 이동 후에도 함께합니다(BBSC 0.0.2). 평소 캐릭터로 플레이하며, BBSC 없이 플레이하면 캐릭터가 게임 본래의 종을 돌려받습니다.',
+        '시야',
+        '카메라 시야: 0은 게임 기본, 10은 가장 넓음(1.5배). 게임 메뉴에서도 바꿀 수 있으며 즉시 적용됩니다.',
+        '0(게임 기본)',
+        '10(가장 넓음)',
     ),
 }
 TRANSLATIONS = {language: dict(zip(KEYS, texts, strict=True)) for language, texts in TEXTS.items()}

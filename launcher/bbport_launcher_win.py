@@ -424,7 +424,7 @@ INI_DEFAULTS = {'upscaler': 'fsr3', 'preset': '1', 'sharpen': '1', 'sharpness': 
                 'object_motion': '1', **{key: '0' for key, _t in READOUTS}, 'show_fps': '1', 'counter_colors': '1',
                 'output_res': '1920x1080', 'model_lod': '0',
                 'fsr411_backend': 'vk', 'fsr41_version': 'fsr412', 'object_motion_cache': '0', 'fsr_compatibility_options': '0',
-                'live_resolution': 'auto', 'hud_position': '100', 'sharp_ui': '0', 'fov': '43', 'mute_unfocused': '0',
+                'live_resolution': 'auto', 'hud_position': '100', 'sharp_ui': '0', 'fov_scale': '100', 'mute_unfocused': '0',
                 'button_prompts': 'auto',
                 'frame_gen': 'off', 'frame_gen_multiplier': '2', 'frame_gen_fit_display': '0',
                 **{key: '1' if on else '0' for key, _t, on in EFFECTS + EXTRAS + CHEATS + TWEAKS}}
@@ -531,8 +531,10 @@ OUTPUTS = [('1280x720', ('1280 × 720 (Steam Deck)',)), ('1920x1080', ('1920 × 
            ('2560x1080', ('2560 × 1080 (21:9)',)), ('3440x1440', ('3440 × 1440 (21:9)',)),
            ('3840x1600', ('3840 × 1600 (21:9)',)), ('5120x2160', ('5120 × 2160 (21:9)',)),
            ('3840x1080', ('3840 × 1080 (32:9)',)), ('5120x1440', ('5120 × 1440 (32:9)',))]
-# No field of view here: bbport.ini fov (scripts/fov.py) scales the camera table LockCamParam, but
-# measured in the game 90 degrees gives about 48 (2026-10-20). Back once it works.
+# bbport-pc: the field of view, live in the game (bbport.ini fov_scale: percent of the game's, gpu/shim/bbport_live_fov.cpp),
+# shown 0..10 as in the game's menus. Supermedo's degrees (scripts/fov.py) gave about 48 for 90 and are gone.
+FOV_SCALES = [(str(100 + 5 * step), ((f'{step}',) if 0 < step < 10 else
+                                     ("0 (the game's)",) if step == 0 else ('10 (widest)',))) for step in range(11)]
 # The game's button icons (gpu/shim/bbport_prompts.cpp): with the device in use, or always one kind.
 PROMPT_MODES = [('auto', ('Follow the device in use', 'По используемому устройству')),
                 ('playstation', ('PlayStation', 'PlayStation')),
@@ -710,7 +712,7 @@ def ini_repairs(values):
                 good = value if ',' not in value and 0 <= number <= 2 else f'{min(2.0, max(0.0, number)):.2f}'
             except ValueError:
                 good = INI_DEFAULTS[key]
-        elif key in ('preset', 'model_lod', 'hud_position', 'fov', 'frame_gen_multiplier'):
+        elif key in ('preset', 'model_lod', 'hud_position', 'fov_scale', 'frame_gen_multiplier'):
             good = value if re.fullmatch(r'-?\d+', value) else INI_DEFAULTS[key]
         elif key == 'output_res':
             good = value if re.fullmatch(r'\d+x\d+', value) else INI_DEFAULTS[key]
@@ -2926,6 +2928,8 @@ class Launcher(bbport_setup.SetupMixin, bbport_help.HelpMixin, bbport_search.Sea
                    '16:9 area as on a 16:9 screen.',
                    'Для 21:9: здоровье, предметы и Отголоски крови у краёв экрана или в центральной '
                    'области 16:9, как на обычном экране.'))
+        self.row(f, _('Field of view'), self.choice(f, 'fov_scale', 'ini', FOV_SCALES),
+                 _("The camera's: 0 the game's, 10 widest (half again). Also in the game's menus; applies at once."))
         # Sharp UI: Awaken's idea from the Lantern Engine (patches.py ui_viewport, UiComposition).
         self.check(f, 'sharp_ui', 'ini', _('Sharp UI', 'Чёткий интерфейс'),
                    _('Menus, HUD and text drawn at the output resolution instead of 1080p stretched up: much '
