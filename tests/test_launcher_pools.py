@@ -55,6 +55,16 @@ class PoolTests(unittest.TestCase):
         shadnet = L.game_environment({**L.APP_DEFAULTS, 'online': True, 'online_pool': 'shadnet'})
         self.assertNotIn('BB_BBSC', shadnet)
 
+    def test_bbsc_options_the_player_changed_reach_the_game(self):
+        settings = {**L.APP_DEFAULTS, 'online': True, 'online_pool': 'supermedo',
+                    'bbsc_options': {'five_hunters': False, 'scale_boss_hp': 500, 'relay': ' 1.2.3.4:20444 '}}
+        env = L.game_environment(settings)
+        self.assertEqual((env.get('SHADPS4_BBSC_FIVE_HUNTERS'), env.get('BBSC_SCALE_BOSS_HP'), env.get('BBSC_RELAY')),
+                         ('0', '300', '1.2.3.4:20444'))  # the boss HP within its range
+        self.assertNotIn('SHADPS4_BBSC_SCALING', env)  # unchanged: BBSC's own default
+        off = L.game_environment({**settings, 'online_bbsc': False})
+        self.assertNotIn('SHADPS4_BBSC_FIVE_HUNTERS', off)
+
     def test_a_start_moves_dead_ends_to_supermedo_server(self):
         """Beta 8 testers could not play online: an earlier launcher left them on shadNet without own servers,
         shadPS4's public server, which refuses the port. Unknown pools too."""

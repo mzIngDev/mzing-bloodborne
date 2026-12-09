@@ -265,6 +265,8 @@ import bbport_lang  # noqa: E402
 import bbport_fg401  # noqa: E402
 import bbport_fsr411  # noqa: E402
 import bbport_fsr412  # noqa: E402
+import bbsc  # noqa: E402  (scripts/: BBSC's options)
+BBSC_OPTIONS = PORT_DIR / 'scripts' / 'bbsc_options.json'
 import bbport_fsr41
 import bbport_fsr41_ui
 import bbport_character as character  # noqa: E402
@@ -417,7 +419,7 @@ READOUTS = [('show_fps', ('FPS',)), ('show_frame_times', ('Frame time',)), ('sho
 COUNTER_COLORS = [('1', ('Colour-coded (green, orange, red)',)), ('0', ('Plain (grey)',))]
 # Effects that are taste, not performance: on Picture & performance (the others on All graphics).
 TASTE_EFFECTS = ('effect_chromatic_aberration', 'effect_dof', 'effect_motion_blur')
-INI_FLAGS = {'sharpen', 'object_motion', 'object_motion_cache', 'fsr_compatibility_options', 'show_fps', 'mute_unfocused', 'frame_gen_fit_display',
+INI_FLAGS = {'sharpen', 'camera_fade', 'object_motion', 'object_motion_cache', 'fsr_compatibility_options', 'show_fps', 'mute_unfocused', 'frame_gen_fit_display',
              'sharp_ui', *(key for key, _t in READOUTS),
              *(k for k, _t, _o in EFFECTS + EXTRAS + CHEATS + TWEAKS)}
 INI_DEFAULTS = {'upscaler': 'fsr3', 'preset': '1', 'sharpen': '1', 'sharpness': '0.50',
@@ -442,7 +444,7 @@ APP_DEFAULTS = {'ui_language': '', 'game_dir': str(PORT_DIR.parent / 'CUSA03173'
                 'discord_stats': True,
                 'menu_key': 'Insert', 'menu_pad': 'l3+r3',
                 'check_updates': True, 'save_backups': False, 'online': False, 'online_server': 'srv.shadps4.net:31313',
-                'online_webapi': '', 'online_npid': '', 'online_password': '', 'online_upnp': True, 'online_bbsc': True, 'online_relay': False,
+                'online_webapi': '', 'online_npid': '', 'online_password': '', 'online_upnp': True, 'online_bbsc': True, 'bbsc_options': {}, 'online_relay': False,
                 'online_custom_servers': False, 'supermedo_npid': '', 'supermedo_pass': '', 'party_key': '',
                 'online_community': COMMUNITY_SERVER, 'online_pool': 'supermedo',
                 # The setup guide ran (or the launcher was set up before it existed); a graphics card
@@ -535,6 +537,66 @@ OUTPUTS = [('1280x720', ('1280 × 720 (Steam Deck)',)), ('1920x1080', ('1920 × 
 # shown 0..10 as in the game's menus. Supermedo's degrees (scripts/fov.py) gave about 48 for 90 and are gone.
 FOV_SCALES = [(str(100 + 5 * step), ((f'{step}',) if 0 < step < 10 else
                                      ("0 (the game's)",) if step == 0 else ('10 (widest)',))) for step in range(11)]
+# Seamless co-op (BBSC, scripts/bbsc.py): its options' names and descriptions by id (scripts/bbsc_options.json),
+# in English, the key of bbport_lang_mz. From the Linux port.
+BBSC_OPTION_TEXTS = {
+    'connect_first': ('Cross-map summon',
+                       "Join first, then one load into the host's map"),
+    'warp_together': ('Warp together',
+                       'The guest follows the host through lamp warps'),
+    'world_sync': ('World sync',
+                    "The guest sees the host's world state (doors, bosses, lifts)"),
+    'dream': ("Hunter's Dream together",
+               'The guest uses the Doll, the workshop and the messengers'),
+    'no_fog_walls': ('No co-op fog walls',
+                      'Leaving the area is allowed'),
+    'lamp': ('Lamps in co-op',
+              'The host can use lamps during a session'),
+    'host_dead': ('Stay when the host dies',
+                   'The guest keeps the session if the host dies'),
+    'spectate': ('Respawn in place',
+                  'A dead player respawns or spectates instead of leaving'),
+    'full_echoes': ('Full echoes',
+                     "A guest is paid the host's rate, not half"),
+    'no_hp_penalty': ('No guest HP cut',
+                       "Removes the summoned guest's 30 % max HP cut"),
+    'guest_items': ('Guest items',
+                     'A guest picks up and keeps items'),
+    'solid_npcs': ('Solid NPCs',
+                    'A guest sees NPCs solid, not as grey ghosts'),
+    'death_penalty': ('Bloodstain on death',
+                       'A kept death still drops a bloodstain and echoes'),
+    'free_bell': ('Free Beckoning Bell',
+                   'The bell costs no Insight'),
+    'bells_anywhere': ('Bells anywhere',
+                        "BBSC's bells ring anywhere, the Hunter's Dream included (your role, Insight and being online still count)"),
+    'five_hunters': ('Five hunters',
+                      'The host may summon up to 4 guests'),
+    'messages': ('Co-op texts',
+                  'Texts that fit seamless play (no "Returning to your world")'),
+    'load_cover': ('Black fade on joins',
+                    "The guest's loads happen behind a black fade"),
+    'floor_guard': ('Floor guard',
+                     "No crash when a character's floor was unloaded"),
+    'scaling': ('Enemy scaling',
+                 "Enemies and bosses get stronger for every guest (replaces the game's own boss buff)"),
+    'scale_npc_hunters': ('Scale NPC hunters',
+                           'Henryk, Djura and the other hostile hunters get the scaling too'),
+    'scale_enemy_hp': ('Enemy HP per guest (%)',
+                        'Extra health for normal enemies, per guest'),
+    'scale_boss_hp': ('Boss HP per guest (%)',
+                       'Extra health for bosses, per guest'),
+    'scale_damage': ('Enemy damage per guest (%)',
+                      'Extra damage for enemies and bosses, per guest'),
+    'scale_enemy_stagger': ('Enemy stagger resistance per guest (%)',
+                             'Normal enemies are harder to stagger, per guest'),
+    'scale_boss_stagger': ('Boss stagger resistance per guest (%)',
+                            'Bosses are harder to stagger, per guest'),
+    'shared_progress': ('Shared progress',
+                         "When a guest goes home, the bosses, shortcuts, doors and lamps the host has done are added to the guest's world (adds only; saves are backed up first)"),
+    'relay': ('Relay address',
+               "host:20444; empty: the game server's address"),
+}
 # bbport-pc: bbport.ini display (gpu/shadps4/video_core/host_shaders/post_process.frag), live; from the Linux port.
 DISPLAYS = [('tv', ('TV',)), ('monitor', ('PC monitor',)), ('dark', ('Dark monitor',))]
 # The game's button icons (gpu/shim/bbport_prompts.cpp): with the device in use, or always one kind.
@@ -1440,6 +1502,8 @@ def game_environment(s, graphics=None):
             env['BB_SHADNET_PASSWORD'] = str(s.get('supermedo_pass', ''))
             if s.get('online_bbsc', True):  # BBSC 0.0.2 in the online module (bbnet20.dll), the usual characters
                 env['BB_BBSC'] = '1'
+                # BBSC's own options the player changed (scripts/bbsc.py): its variables.
+                env.update(bbsc.environment({'bbsc_options': s.get('bbsc_options')}, bbsc.options(BBSC_OPTIONS)))
             if routes := relay_routes(s):  # the Russia route: the relay's address, the hosts' names
                 env['BB_SHADNET_SERVER'] = f'{RUSSIA_RELAY}:31313'
                 env['BB_SHADNET_WEBAPI'] = f'http://{RUSSIA_RELAY}:31315'
@@ -2029,6 +2093,60 @@ class Launcher(bbport_setup.SetupMixin, bbport_help.HelpMixin, bbport_search.Sea
     def note(self, parent, text, top=12):
         self.wrap_within(self.ttk.Label(parent, text=text, style='Muted.TLabel', justify='left', anchor='w'), 680).grid(
             row=self.next_row(parent), column=0, columnspan=2, sticky='we', pady=(top, 0))
+
+    def bbsc_options_rows(self, parent):
+        """BBSC's own options (scripts/bbsc.py), folded away under a gold link; settings.json keeps only the
+        ones the player changed (bbsc_options), so BBSC's defaults stay its own."""
+        listed = bbsc.options(BBSC_OPTIONS)
+        self.bbsc_vars = {}
+        if not listed:
+            return
+        ttk, tk = self.ttk, self.tk
+        title = _('BBSC settings')
+        link = tk.Label(parent, text=title + '  ›', bg=PANEL, fg=GOLD, cursor='hand2', font=(theme.BODY_MEDIUM, 9))
+        link.grid(row=self.next_row(parent), column=0, columnspan=2, sticky='w', pady=(6, 0))
+        box = ttk.Frame(parent)
+        box.grid(row=self.next_row(parent), column=0, columnspan=2, sticky='we', padx=(18, 0))
+        box.columnconfigure(1, weight=1)
+        ttk.Label(box, text=_('Applies when the game starts'), style='Muted.TLabel').grid(
+            row=0, column=0, columnspan=2, sticky='w', pady=(4, 2))
+        chosen = self.app.get('bbsc_options') or {}
+        for row, option in enumerate(listed, start=1):
+            name, about = BBSC_OPTION_TEXTS.get(option['id'], (option.get('name', ''), option.get('description', '')))
+            value = bbsc.value_of(option, chosen)
+            if option['type'] == 'bool':
+                var = tk.BooleanVar(value=value)
+                widget = ttk.Checkbutton(box, text=_(name), variable=var)
+                widget.grid(row=row, column=0, columnspan=2, sticky='w', pady=(3, 0))
+            else:
+                var = tk.StringVar(value=str(value))
+                ttk.Label(box, text=_(name)).grid(row=row, column=0, sticky='w', pady=(3, 0), padx=(0, 12))
+                widget = (ttk.Spinbox(box, from_=option.get('min', 0), to=option.get('max', 1000), increment=5,
+                                      textvariable=var, width=7) if option['type'] == 'int' else
+                          ttk.Entry(box, textvariable=var, width=30))
+                widget.grid(row=row, column=1, sticky='w', pady=(3, 0))
+            self.index_entry(widget, _(name), _(about), 'bbsc_options')
+            self.bbsc_vars[option['id']] = (var, option)
+        box.grid_remove()
+
+        def toggle(_e=None):
+            shown = bool(box.winfo_manager())
+            box.grid_remove() if shown else box.grid()
+            link.configure(text=title + ('  ›' if shown else '  ⌄'))
+        link.bind('<Button-1>', toggle)
+
+    def bbsc_options_changed(self):
+        """BBSC's options that differ from their defaults (scripts/bbsc.py), by id."""
+        changed = {}
+        for key, (var, option) in self.bbsc_vars.items():
+            try:
+                raw = var.get()
+            except self.tk.TclError:  # an unfinished number
+                continue
+            value = bbsc.value_of(option, {key: raw})
+            if value != bbsc.value_of(option, {}):
+                changed[key] = value
+        return changed
 
     def fold(self, parent, title, texts, top=10):
         """Details most players never need: a gold link that shows or hides the notes `texts`."""
@@ -3634,6 +3752,7 @@ class Launcher(bbport_setup.SetupMixin, bbport_help.HelpMixin, bbport_search.Sea
         self.check(f, 'online_bbsc', 'app', _('Seamless co-op (BBSC)'),
                    _("Hunters stay together through deaths, lamps and areas (BBSC 0.0.2). It plays your usual character; "
                      "started without it, the character gets the game's own bells back."))
+        self.bbsc_options_rows(f)
         group('bbsc')
         self.check(f, 'online_relay', 'app', _('Russia route (through a relay in Kazakhstan)',
                                                'Маршрут для России (через ретранслятор в Казахстане)'),
@@ -5824,6 +5943,8 @@ class Launcher(bbport_setup.SetupMixin, bbport_help.HelpMixin, bbport_search.Sea
             textfile.REPAIRS.append(f"Output: {own}, the player's own size, set again (the game's menu had "
                                     f"written {INI_DEFAULTS['output_res']})")
         self.app['output_custom'] = custom_output(self.ini.get('output_res'), self.app)
+        if getattr(self, 'bbsc_vars', None):
+            self.app['bbsc_options'] = self.bbsc_options_changed()
         write_settings(self.app)
         self.online_written = {key: self.app.get(key) for key in SHADNET_KEYS + OWN_ONLINE_KEYS}
         save_ini({**{key: self.ini[key] for key in INI_DEFAULTS},
