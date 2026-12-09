@@ -237,6 +237,7 @@ uintptr_t runtime_resolve(const char *name, int is_data) {
     if (save) return save;
     uintptr_t file = runtime_file_resolve(name);
     if (file) return file;
+    if (runtime_net_module_active() && runtime_net_symbol(runtime_symbol(name))) return 0; /* not the built-in online's */
     return bbgpu_resolve(name);
 }
 static const struct { const char *nid, *symbol; } import_names[]={

@@ -562,6 +562,7 @@ int main(int argc, char **argv) {
         sfo_value(sfo,"TITLE",title,sizeof(title),NULL);
         sfo_value(sfo,"APP_VER",version,sizeof(version),NULL);
         bbnet_configure(app0,serial,title,version);
+        runtime_net_configure(app0,serial,title,version);
     }
     bbgpu_register_kernel();
 #ifdef _WIN32
@@ -737,6 +738,7 @@ int main(int argc, char **argv) {
     }
     /* The hang check reads the game's code before the patches change it. */
     bbgpu_hang_set_image(image, size);
+    runtime_net_image_mapped(image, size); /* online modules that read the original code */
     if (patch_file) apply_patches(patch_file, segments, ns, relocs, nr);
     bbgpu_frame_rate_patch(image, size); /* after the frame rate patches */
     bbgpu_pc_menu_prepare(image);
@@ -772,6 +774,7 @@ int main(int argc, char **argv) {
     }
     free(page_flags);
     if (!executable_entry) fail("entry is not executable");
+    runtime_net_image_ready((uintptr_t)image, size); /* the online module's hooks (BBSC) go in now */
     printf("Mapped %" PRIu64 " bytes, %" PRIu64 " segments; applied %" PRIu64 " relocations\n", size, ns, nr);
     if (native_libc) {
         for (uint64_t m=0;m<module_count;++m) {
@@ -794,7 +797,9 @@ int main(int argc, char **argv) {
             if (result) fail("module initializer failed");
         }
     }
-    bbnet_initialize(); /* the online session starts with the game */
+    /* The online session starts with the game: the online module's, else the built-in one's. */
+    if (runtime_net_module_active()) runtime_net_start();
+    else bbnet_initialize();
     printf("Entering original x86-64 code at guest offset 0x%" PRIx64 "\n", entry);
     entered_game=1;
     struct { uint64_t argc; const char *argv[2]; } params = {1, {"/app0/eboot.bin", NULL}};

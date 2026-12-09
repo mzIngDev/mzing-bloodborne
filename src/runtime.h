@@ -58,6 +58,15 @@ void runtime_content_report(void);
 typedef struct { const char *name; void *function; } RuntimeExport;
 #define RUNTIME_LOOKUP(table, nid) runtime_lookup(table, sizeof(table)/sizeof(*(table)), nid)
 const char *runtime_symbol(const char *nid);
+/* bbport-pc, online play (runtime_net.c): the online module (bbnet20.dll) answers the network and PSN
+ * imports (runtime_net_symbol says which) when it is in use; else the engine's built-in online. */
+void runtime_net_configure(const char *app0, const char *serial, const char *title, const char *version);
+int runtime_net_symbol(const char *symbol);
+uintptr_t runtime_net_resolve(const char *name);
+int runtime_net_module_active(void);
+void runtime_net_image_mapped(uint8_t *image, uint64_t size);
+void runtime_net_image_ready(uintptr_t base, uint64_t size);
+void runtime_net_start(void);
 uintptr_t runtime_lookup(const RuntimeExport *table, size_t count, const char *nid);
 uintptr_t runtime_kernel_resolve(const char *name);
 uintptr_t runtime_file_resolve(const char *name);

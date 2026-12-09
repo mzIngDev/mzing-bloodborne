@@ -22,11 +22,11 @@ done
 cmake -S gpu -B out/gpu -G Ninja -DCMAKE_TOOLCHAIN_FILE=/opt/toolchain.cmake \
     -DCMAKE_BUILD_TYPE=RelWithDebInfo -DBB_PGO=off -DBB_LTO="${BB_LTO:-OFF}" > out/gpu-cmake.log
 echo "GPU library and loader: LTO ${BB_LTO:-OFF}"
-if ! ninja -C out/gpu bb-probe bb-gpu-capabilities bb-fg401-capabilities bb-play > out/gpu-build.log 2>&1; then
+if ! ninja -C out/gpu bb-probe bbnet20 bb-gpu-capabilities bb-fg401-capabilities bb-play > out/gpu-build.log 2>&1; then
     grep -v '^\[' out/gpu-build.log | tail -40 >&2
     echo 'Build failed (full log: out/gpu-build.log)' >&2; exit 1
 fi
-cp out/gpu/bb-probe.exe out/gpu/bb-gpu-capabilities.exe out/gpu/bb-fg401-capabilities.exe out/gpu/bb-play.exe out/
+cp out/gpu/bb-probe.exe out/gpu/bbnet20.dll out/gpu/bb-gpu-capabilities.exe out/gpu/bb-fg401-capabilities.exe out/gpu/bb-play.exe out/
 echo "Built out/bb-probe.exe"
 
 # --- the package (packaging/windows/package.sh) ---------------------------------------------------
@@ -74,14 +74,14 @@ mkdir -p "$dest/bin" "$dest/launcher"
 cp -r out/pyi-dist/Bloodborne/. "$dest/"
 llvm-strip -o "$dest/Play Bloodborne.exe" out/bb-play.exe
 cp launcher/bloodborne.ico launcher/bloodborne.png "$dest/launcher/"
-for exe in bb-probe.exe bb-gpu-capabilities.exe bb-fg401-capabilities.exe; do
+for exe in bb-probe.exe bbnet20.dll bb-gpu-capabilities.exe bb-fg401-capabilities.exe; do  # bbnet20.dll: the online module (src/runtime_net.c)
     llvm-strip --strip-debug -o "$dest/bin/$exe" "out/$exe"
 done
 # The DLLs they load (ldd on Windows): from the sysroot first, then llvm-mingw; Windows' own are not
 # found there and stay out. MSYS2's libc++.dll, not llvm-mingw's: MSYS2's DLLs import _Unwind_Resume
 # from it (with llvm-mingw's a real Windows 10 stopped at start, 0xC0000139; bloodborne-windows-mejoras).
 search=("$sysroot/bin" /opt/llvm-mingw/x86_64-w64-mingw32/bin)
-queue=("$dest/bin/bb-probe.exe" "$dest/bin/bb-gpu-capabilities.exe" "$dest/bin/bb-fg401-capabilities.exe")
+queue=("$dest/bin/bb-probe.exe" "$dest/bin/bbnet20.dll" "$dest/bin/bb-gpu-capabilities.exe" "$dest/bin/bb-fg401-capabilities.exe")
 declare -A seen
 while ((${#queue[@]})); do
     file=${queue[0]}; queue=("${queue[@]:1}")

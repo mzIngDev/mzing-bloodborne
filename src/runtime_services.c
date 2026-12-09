@@ -608,7 +608,8 @@ static const RuntimeExport exports[]={
 };
 /* Co-op (BB_ONLINE=1): network and PSN calls go to the shadNet libraries in bbgpu when they
  * implement them. Trophies, voice and the store/profile dialogs stay here. */
-static int online_symbol(const char *symbol) {
+int runtime_net_symbol(const char *symbol) {
+    if (!symbol) return 0;
     static const char *const online[]={"sceNet","sceNp","sceHttp","sceSsl"};
     static const char *const local[]={"sceNpTrophy","sceNpCommerce","sceNpProfileDialog"};
     int match=0;
@@ -623,8 +624,11 @@ uintptr_t runtime_services_resolve(const char *name) {
     if (online<0) { const char *v=getenv("BB_ONLINE"); online=v && v[0]=='1'; }
     if (online) {
         const char *symbol=runtime_symbol(name);
-        if (symbol && online_symbol(symbol)) {
-            uintptr_t address=bbgpu_resolve(name);
+        if (runtime_net_symbol(symbol)) {
+            /* bbport-pc: the online module (bbnet20.dll, runtime_net.c) first; with it in use the
+               built-in online is not asked, even for what the module lacks. */
+            uintptr_t address=runtime_net_resolve(name);
+            if (!address && !runtime_net_module_active()) address=bbgpu_resolve(name);
             if (address) return address;
             printf("Co-op: %s has no online version; using the offline one\n",symbol);
         }
