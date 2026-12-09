@@ -18,11 +18,21 @@ class ServerChoiceTests(unittest.TestCase):
         self.assertEqual(online.stored_kind({'online_server': ''}), 'public')
         self.assertEqual(online.server_kind({'online_server': '100.64.0.7:31313'}), 'own')
 
-    def test_shadps4_s_public_server_is_seamless_hunt_now(self):
+    def test_shadps4_s_public_server_is_mz_s_now(self):
         for settings in ({}, {'online_server': online.SHADNET_SERVER},
                          {'online_server_kind': 'public', 'online_server': '100.64.0.7:31313'}):
-            self.assertEqual(online.server_kind(settings), 'seamlesshunt')
+            self.assertEqual(online.server_kind(settings), 'mz')
         self.assertEqual(online.server_kind({'online_server_kind': 'thd'}), 'thd')
+        self.assertEqual(online.server_kind({'online_server_kind': 'seamlesshunt'}), 'seamlesshunt')
+
+    def test_mz_s_server_with_bbsc(self):
+        settings = {'online_server_kind': 'mz', 'online_server': '100.64.0.7',
+                    'online_webapi': 'http://100.64.0.7:9999', 'online_community': ''}
+        self.assertEqual(online.addresses(settings), ('bb.mzing.dev:31313', 'http://bb.mzing.dev:31315',
+                                                      'http://bb.mzing.dev'))
+        env = online.environment(settings)
+        self.assertEqual((env['BB_SHADNET_SERVER'], env['BB_COMMUNITY_SERVER'], env['BB_BBSC']),
+                         ('bb.mzing.dev:31313', 'http://bb.mzing.dev', '1'))
 
     def test_one_account_for_each_kind_of_server(self):
         settings = {'online_server_kind': 'own', 'online_npid': 'me', 'online_password': 'pw',
@@ -40,9 +50,8 @@ class ServerChoiceTests(unittest.TestCase):
         server, webapi, community = online.addresses({
             'online_server_kind': 'public', 'online_server': '100.64.0.7',
             'online_webapi': 'http://100.64.0.7:9999', 'online_community': ''})
-        self.assertEqual((server, webapi, community), (online.SEAMLESSHUNT_SERVER,
-                                                       online.SEAMLESSHUNT_WEBAPI,
-                                                       online.SEAMLESSHUNT_GAME))
+        self.assertEqual((server, webapi, community), (online.MZ_SERVER, online.MZ_WEBAPI,
+                                                       online.MZ_GAME))
 
     def test_own_server_gets_the_default_ports(self):
         settings = {'online_server_kind': 'own', 'online_server': '100.64.0.7'}
@@ -133,7 +142,7 @@ class ServerChoiceTests(unittest.TestCase):
                                'BB_THD_ONLINE_ID': 'Hunter', 'BB_THD_TOKEN': 'token'})
 
     def test_shadps4_s_old_default_server_is_not_an_own_server(self):
-        self.assertEqual(online.server_kind({'online_server': 'srv.shadps4.net:31313'}), 'seamlesshunt')
+        self.assertEqual(online.server_kind({'online_server': 'srv.shadps4.net:31313'}), 'mz')
 
 
 class StunTests(unittest.TestCase):

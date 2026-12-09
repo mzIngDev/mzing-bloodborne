@@ -8,6 +8,10 @@ the launcher has no translation for it).
 import os
 
 EN = {
+    'Сервер Mz': "Mz's server",
+    'bb.mzing.dev: сервер Mz с бесшовным кооперативом BBSC': "bb.mzing.dev: Mz's server with BBSC seamless co-op",
+    'Сервер Mz даёт всё: сообщения, пятна крови, призраков, колокола и призывы. Нужны версия игры 1.09 и тот же сервер': "Mz's server brings everything: messages, bloodstains, ghosts, bells and summons. Everyone needs game version 1.09 and the same server",
+    'На странице регистрации сервера': "On the server's registration page",
     'Движение с клавиатуры: из двух противоположных клавиш побеждает нажатая последней': 'Keyboard movement: of two opposite keys, the one pressed last wins',
     'Проекты, на которых он основан': 'Projects it builds on',
     'Сервер для своего кооператива и бесшовный призыв BBSC':
@@ -1067,6 +1071,10 @@ EN = {
 }
 
 PT_BR = {
+    'Сервер Mz': 'Servidor Mz',
+    'bb.mzing.dev: сервер Mz с бесшовным кооперативом BBSC': 'bb.mzing.dev: servidor Mz com o co-op sem cortes do BBSC',
+    'Сервер Mz даёт всё: сообщения, пятна крови, призраков, колокола и призывы. Нужны версия игры 1.09 и тот же сервер': 'O servidor Mz traz tudo: mensagens, manchas de sangue, fantasmas, sinos e invocações. Todos precisam da versão 1.09 do jogo e do mesmo servidor',
+    'На странице регистрации сервера': 'Na página de registro do servidor',
     'Движение с клавиатуры: из двух противоположных клавиш побеждает нажатая последней': 'Movimento pelo teclado: de duas teclas opostas, vence a última pressionada',
     'Проекты, на которых он основан': 'Projetos em que se baseia',
     'Сервер для своего кооператива и бесшовный призыв BBSC':
@@ -2185,6 +2193,10 @@ PT_BR = {
 
 # Spanish (Spain).
 ES = {
+    'Сервер Mz': 'Servidor Mz',
+    'bb.mzing.dev: сервер Mz с бесшовным кооперативом BBSC': 'bb.mzing.dev: servidor Mz con el cooperativo sin cortes de BBSC',
+    'Сервер Mz даёт всё: сообщения, пятна крови, призраков, колокола и призывы. Нужны версия игры 1.09 и тот же сервер': 'El servidor Mz lo trae todo: mensajes, manchas de sangre, fantasmas, campanas e invocaciones. Todos necesitan la versión 1.09 del juego y el mismo servidor',
+    'На странице регистрации сервера': 'En la página de registro del servidor',
     'Движение с клавиатуры: из двух противоположных клавиш побеждает нажатая последней': 'Movimiento con teclado: de dos teclas opuestas, gana la última pulsada',
     'Проекты, на которых он основан': 'Proyectos en los que se basa',
     'Сервер для своего кооператива и бесшовный призыв BBSC':
@@ -3216,6 +3228,10 @@ ES = {
 
 # Italian.
 IT = {
+    'Сервер Mz': 'Server Mz',
+    'bb.mzing.dev: сервер Mz с бесшовным кооперативом BBSC': 'bb.mzing.dev: server Mz con la cooperativa senza interruzioni di BBSC',
+    'Сервер Mz даёт всё: сообщения, пятна крови, призраков, колокола и призывы. Нужны версия игры 1.09 и тот же сервер': 'Il server Mz offre tutto: messaggi, macchie di sangue, fantasmi, campane ed evocazioni. Tutti hanno bisogno della versione 1.09 del gioco e dello stesso server',
+    'На странице регистрации сервера': 'Nella pagina di registrazione del server',
     'Движение с клавиатуры: из двух противоположных клавиш побеждает нажатая последней': "Movimento da tastiera: di due tasti opposti vince l'ultimo premuto",
     'Проекты, на которых он основан': 'Progetti su cui si basa',
     'Сервер для своего кооператива и бесшовный призыв BBSC':
@@ -4247,6 +4263,10 @@ IT = {
 
 # French.
 FR = {
+    'Сервер Mz': 'Serveur Mz',
+    'bb.mzing.dev: сервер Mz с бесшовным кооперативом BBSC': 'bb.mzing.dev : serveur Mz avec la coop sans coupure de BBSC',
+    'Сервер Mz даёт всё: сообщения, пятна крови, призраков, колокола и призывы. Нужны версия игры 1.09 и тот же сервер': 'Le serveur Mz offre tout : messages, taches de sang, fantômes, cloches et invocations. Tout le monde a besoin de la version 1.09 du jeu et du même serveur',
+    'На странице регистрации сервера': "Sur la page d'inscription du serveur",
     'Движение с клавиатуры: из двух противоположных клавиш побеждает нажатая последней': 'Déplacement au clavier : de deux touches opposées, la dernière enfoncée l’emporte',
     'Проекты, на которых он основан': "Projets sur lesquels il s'appuie",
     'Сервер для своего кооператива и бесшовный призыв BBSC':
@@ -5278,6 +5298,10 @@ FR = {
 
 # German.
 DE = {
+    'Сервер Mz': 'Mz-Server',
+    'bb.mzing.dev: сервер Mz с бесшовным кооперативом BBSC': 'bb.mzing.dev: Mz-Server mit dem nahtlosen Koop von BBSC',
+    'Сервер Mz даёт всё: сообщения, пятна крови, призраков, колокола и призывы. Нужны версия игры 1.09 и тот же сервер': 'Der Mz-Server bietet alles: Nachrichten, Blutflecken, Geister, Glocken und Beschwörungen. Alle brauchen Spielversion 1.09 und denselben Server',
+    'На странице регистрации сервера': 'Auf der Registrierungsseite des Servers',
     'Движение с клавиатуры: из двух противоположных клавиш побеждает нажатая последней': 'Tastaturbewegung: von zwei gegenüberliegenden Tasten gewinnt die zuletzt gedrückte',
     'Проекты, на которых он основан': 'Projekte, auf denen es aufbaut',
     'Сервер для своего кооператива и бесшовный призыв BBSC':
@@ -6309,6 +6333,10 @@ DE = {
 
 # Simplified Chinese.
 ZH_CN = {
+    'Сервер Mz': 'Mz 服务器',
+    'bb.mzing.dev: сервер Mz с бесшовным кооперативом BBSC': 'bb.mzing.dev：带 BBSC 无缝合作的 Mz 服务器',
+    'Сервер Mz даёт всё: сообщения, пятна крови, призраков, колокола и призывы. Нужны версия игры 1.09 и тот же сервер': 'Mz 服务器提供全部内容：讯息、血迹、幽灵、钟声和召唤。所有人都需要游戏版本 1.09 和同一服务器',
+    'На странице регистрации сервера': '在服务器的注册页面',
     'Движение с клавиатуры: из двух противоположных клавиш побеждает нажатая последней': '键盘移动：两个相反方向键同时按下时，以最后按下的为准',
     'Проекты, на которых он основан': '所基于的项目',
     'Сервер для своего кооператива и бесшовный призыв BBSC':

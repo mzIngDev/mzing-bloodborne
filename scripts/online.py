@@ -65,6 +65,12 @@ SEAMLESSHUNT_WEBAPI = WEBAPI_SERVER
 SEAMLESSHUNT_GAME = COMMUNITY_SERVER
 SEAMLESSHUNT_TOMBS = '/tomb_messenger/message_area'
 NOWHERE = 'http://127.0.0.1:9'
+# Mz's server (online_server_kind "mz", the default): shadNet, the WebAPI and the game server on one
+# host, BBSC on; accounts are made on its registration page.
+MZ_SERVER = 'bb.mzing.dev:31313'
+MZ_WEBAPI = 'http://bb.mzing.dev:31315'
+MZ_GAME = 'http://bb.mzing.dev'
+MZ_REGISTER_URL = 'https://bbregister.mzing.dev'
 
 
 # The shadNet server's UDP port (shadnet.cfg MatchingUdpPort): the game pings it to learn its public
@@ -124,21 +130,21 @@ def webapi_setting(webapi, server, community):
 
 
 def stored_kind(settings):
-    """The kind of server the settings name: 'public' (shadPS4's server), 'own', 'seamlesshunt' or
-    'thd'; settings from before the choice existed are 'own' when they name another server."""
+    """The kind of server the settings name: 'public' (shadPS4's server), 'own', 'seamlesshunt', 'mz'
+    or 'thd'; settings from before the choice existed are 'own' when they name another server."""
     kind = settings.get('online_server_kind')
-    if kind in ('public', 'own', 'seamlesshunt', 'thd'):
+    if kind in ('public', 'own', 'seamlesshunt', 'mz', 'thd'):
         return kind
     server = str(settings.get('online_server') or '').strip()
     return 'own' if server and server not in (SHADNET_SERVER, *OLD_DEFAULTS['online_server']) else 'public'
 
 
 def server_kind(settings):
-    """The kind of server the game uses: 'own', 'seamlesshunt' or 'thd'. shadPS4's public server
-    signs this port's builds out since 2026-10-12 (upstream docs/BBSC.md), so settings that chose
-    it, or chose nothing yet, get Seamless Hunt."""
+    """The kind of server the game uses: 'own', 'seamlesshunt', 'mz' or 'thd'. shadPS4's public
+    server signs this port's builds out since 2026-10-12 (upstream docs/BBSC.md), so settings that
+    chose it, or chose nothing yet, get Mz's server."""
     kind = stored_kind(settings)
-    return 'seamlesshunt' if kind == 'public' else kind
+    return 'mz' if kind == 'public' else kind
 
 
 def account(settings, kind):
@@ -158,6 +164,8 @@ def addresses(settings):
     gets shadNet's 31313; an own server without an address is Seamless Hunt (the launcher does not
     start the game with one)."""
     server = str(settings.get('online_server') or '').strip()
+    if server_kind(settings) == 'mz':
+        return MZ_SERVER, MZ_WEBAPI, MZ_GAME
     if server_kind(settings) == 'seamlesshunt' or not server:
         return SEAMLESSHUNT_SERVER, SEAMLESSHUNT_WEBAPI, SEAMLESSHUNT_GAME
     community = community_address(settings.get('online_community'), probe=True)

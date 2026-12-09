@@ -275,8 +275,8 @@ DEFAULTS = {
     # The PS4's trophy key (shadPS4's TrophyKey): the trophies' names (scripts/trophies.py).
     "trophy_key": "",
     # Co-op (Multiplayer, Online tab): off by default; Seamless Hunt's server and The Hunter's Dream.
-    # online_server_kind: "own", "seamlesshunt" or "thd" (docs/SERVER.md); unset or the old "public"
-    # (shadPS4's server, which signs this port out), online.server_kind gives Seamless Hunt.
+    # online_server_kind: "mz", "own", "seamlesshunt" or "thd" (docs/SERVER.md); unset or the old
+    # "public" (shadPS4's server, which signs this port out), online.server_kind gives Mz's server.
     "online": False,
     "online_community": online.COMMUNITY_SERVER,
     "online_server_kind": None,
@@ -637,6 +637,8 @@ BBSC_OPTION_TEXTS = {
 # The Online tab's shadNet server choice (online.server_kind). shadPS4's public server is not one:
 # it signs this port out since 2026-10-12.
 SERVER_KINDS = [
+    # Mz's server, the default (online.MZ_*): accounts on its registration page.
+    ("Сервер Mz", "mz", "bb.mzing.dev: сервер Mz с бесшовным кооперативом BBSC"),
     # Seamless Hunt's servers, as its guide sets them up (online.SEAMLESSHUNT_*).
     ("Seamless Hunt", "seamlesshunt", "play.seamlesshunt.com: сервер сообщества BBSC, с игроками на Windows"),
     ("Свой сервер", "own", "shadnet-p2p: на вашем ПК или VPS"),
@@ -2908,7 +2910,7 @@ class LauncherWindow(Adw.ApplicationWindow):
         kinds = SERVER_KINDS + [THD_KIND]
         kind = online.server_kind(s)
         self.server_kind_row = combo_row(tr("Сервер shadNet"), None, kinds,
-                                         kind if kind in (k[1] for k in kinds) else "seamlesshunt")
+                                         kind if kind in (k[1] for k in kinds) else "mz")
         coop.add(self.server_kind_row)
         # The address of an own server, also when it is the default's (0.7's default is Seamless
         # Hunt's, which the Linux fork's guide had players enter as their own server): left out,
@@ -2992,7 +2994,7 @@ class LauncherWindow(Adw.ApplicationWindow):
                            "вместе с настройками лаунчера"))
         self.account_kind = combo_value(self.server_kind_row)
         self.online_accounts = {kind: dict(zip(("npid", "password"), online.account(s, kind)))
-                                for kind in ("public", "own", "seamlesshunt", "thd")}  # "public": kept, unused
+                                for kind in ("public", "own", "seamlesshunt", "mz", "thd")}  # "public": kept, unused
         npid, password = online.account(s, self.account_kind)
         self.npid_row = Adw.EntryRow(title=tr("Online ID (NPID)"), text=npid)
         self.password_row = Adw.PasswordEntryRow(title=tr("Пароль"), text=password)
@@ -3161,9 +3163,11 @@ class LauncherWindow(Adw.ApplicationWindow):
         # The Hunter's Dream's game server comes with it too: only an own server's is typed.
         self.community_row.set_visible(kind == "own")
         self.tombs_row.set_visible(kind == "seamlesshunt")
-        self.game_group.set_visible(kind in ("own", "seamlesshunt"))
+        self.game_group.set_visible(kind in ("own", "seamlesshunt"))  # Mz's: comes with the choice
         self.bbsc_group.set_visible(kind != "thd")  # The Hunter's Dream has no BBSC
         self.play_group.set_description({
+            "mz": tr("Сервер Mz даёт всё: сообщения, пятна крови, призраков, колокола и призывы. "
+                     "Нужны версия игры 1.09 и тот же сервер"),
             "seamlesshunt": tr("Seamless Hunt даёт всё: сообщения, пятна крови, призраков, колокола и "
                                "призывы. С игроками на Windows: нужны версия игры 1.09 и тот же сервер"),
             "thd": tr("Всё идёт через The Hunter's Dream: сообщения, пятна крови, призраки и "
@@ -3175,7 +3179,9 @@ class LauncherWindow(Adw.ApplicationWindow):
             self.test_group.remove(row)
         self.test_rows = []
         self.test_group.set_visible(False)
-        self.register_row.set_visible(kind in ("own", "seamlesshunt"))
+        self.register_row.set_visible(kind in ("own", "seamlesshunt", "mz"))
+        self.register_row.set_subtitle(tr("На странице регистрации сервера") if kind == "mz" else
+                                       tr("На этом сервере, с именем и паролем выше"))
         # The Hunter's Dream: its own account (the Discord sign-in), no shadNet one.
         thd = kind == "thd"
         self.thd_group.set_visible(thd)
@@ -3323,6 +3329,9 @@ class LauncherWindow(Adw.ApplicationWindow):
         threading.Thread(target=work, daemon=True).start()
 
     def on_register(self, _button):
+        if combo_value(self.server_kind_row) == "mz":  # Mz's server makes accounts on its web page
+            self.open_uri(online.MZ_REGISTER_URL)
+            return
         if self.own_server_missing():
             self.toasts.add_toast(Adw.Toast(title=tr("Введите адрес своего сервера или выберите Seamless Hunt")))
             return
