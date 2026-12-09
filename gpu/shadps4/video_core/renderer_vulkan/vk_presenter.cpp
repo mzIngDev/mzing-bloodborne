@@ -597,6 +597,7 @@ Frame* Presenter::PrepareFrame(const Libraries::VideoOut::BufferAttributeGroup& 
     // bbport: Bloodborne is an SDR game, so with HDR on in Windows the desktop decodes the
     // swapchain as sRGB; the pass corrects that to gamma 2.2 (BB_HDR_GAMMA=0 turns it off).
     pp_settings.sdr_on_hdr = window.IsOnHdrDisplay() && EmulatorSettings.IsHdrGammaEnabled();
+    pp_settings.display = u32(std::clamp(BbSettings::Get().display_type.load(), 0, BbSettings::DisplayCount - 1));
     pp_pass.Render(cmdbuf, image_view, image_size, *frame, pp_settings);
 
     // bbport: frame generation: the frames between the previous frame and this one.

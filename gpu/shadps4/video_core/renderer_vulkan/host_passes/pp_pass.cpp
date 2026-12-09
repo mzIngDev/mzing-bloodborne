@@ -12,6 +12,9 @@
 #include "video_core/renderer_vulkan/vk_shader_util.h"
 
 #include <boost/container/static_vector.hpp>
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
 
 namespace Vulkan::HostPasses {
 
@@ -251,8 +254,17 @@ void PostProcessingPass::Render(vk::CommandBuffer cmdbuf, vk::ImageView input,
                          });
 
     cmdbuf.pushDescriptorSetKHR(vk::PipelineBindPoint::eGraphics, *pipeline_layout, 0, set_writes);
+    // bbport-pc, from the Linux port: BB_GAMMA scales the gamma the game asks for (its brightness setting);
+    // the game is graded for a TV, so on a monitor even its lowest can look washed out. Above 1 darker.
+    static const float user_gamma = [] {
+        const char* value = std::getenv("BB_GAMMA");
+        const float scale = value ? std::strtof(value, nullptr) : 1.0f;
+        return std::isfinite(scale) ? std::clamp(scale, 0.5f, 2.0f) : 1.0f;
+    }();
+    Settings pushed = settings;
+    pushed.gamma = std::clamp(settings.gamma * user_gamma, 0.1f, 2.0f);
     cmdbuf.pushConstants(*pipeline_layout, vk::ShaderStageFlagBits::eFragment, 0, sizeof(Settings),
-                         &settings);
+                         &pushed);
 
     cmdbuf.beginRendering(rendering_info);
     cmdbuf.draw(3, 1, 0, 0);

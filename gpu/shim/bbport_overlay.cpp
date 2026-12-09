@@ -861,6 +861,16 @@ void Menu() {
         Store(s.fov, fov, true);
     }
     Hint("The camera's field of view: 0 the game's, 10 widest (half again). Applies at once.");
+    Checkbox("Camera fade", s.camera_fade);
+    Hint("Characters the camera comes close to turn see-through, as in Sekiro, so a wall or an enemy does not hide yours. Applies at once.");
+    {
+        const char* displays[] = {"TV", "PC monitor", "Dark monitor"};
+        int display = std::clamp(s.display_type.load(), 0, BbSettings::DisplayCount - 1);
+        if (ImGui::Combo("Display", &display, displays, BbSettings::DisplayCount)) {
+            Store(s.display_type, display, true);
+        }
+        Hint("The game is graded for a TV. PC monitor: the picture a TV would show (darker shadows, less washed out); TV: the signal as the PS4 sends it; Dark monitor: brighter mid tones, for monitors that show everything too dark. Applies at once.");
+    }
     for (int e = 0; e < BbSettings::EffectCount; ++e) {
         Checkbox(BbSettings::Effects[e].label, s.effects[e]);
     }

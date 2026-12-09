@@ -97,6 +97,11 @@ inline constexpr int FrameCapCount = int(sizeof(FrameCaps) / sizeof(FrameCaps[0]
 /// bbport-pc: field of view (bbport.ini fov_scale, bbport_live_fov.cpp): percent of the game's (the tangent of
 /// its half angle), live; the menus show it as 0..10, one step 5 percent.
 inline constexpr int FovMin = 100, FovMax = 150, FovStep = 5, FovDefault = FovMin;
+/// bbport-pc: bbport.ini display, live (post_process.frag). The game is graded for a TV: tv the signal as the
+/// PS4 sends it (as before), monitor the picture a TV makes of it re-encoded for an sRGB monitor (darker
+/// shadows), dark lighter mid tones for a monitor that shows everything too dark. From the Linux port.
+enum DisplayType : int { DisplayTv, DisplayMonitor, DisplayDark, DisplayCount };
+inline constexpr const char* DisplayNames[DisplayCount] = {"tv", "monitor", "dark"};
 
 struct Values {
     std::atomic<int> upscaler{UpscalerFsr3};
@@ -168,6 +173,9 @@ struct Values {
     std::atomic<bool> sharp_ui{false};
     /// Field of view, percent of the game's (FovMin..FovMax), applied at once (bbport_live_fov.cpp).
     std::atomic<int> fov{FovDefault};
+    std::atomic<int> display_type{DisplayTv};
+    /// bbport-pc: camera_fade, characters the camera comes close to turn see-through (bbport_live_fov.cpp).
+    std::atomic<bool> camera_fade{true};
     /// FpsMode and frame cap (run.py at start; the launcher passes the same).
     std::atomic<int> fps_mode{FpsUncap};
     std::atomic<int> frame_cap{FrameCapAuto};

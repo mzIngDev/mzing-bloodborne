@@ -19,6 +19,7 @@ public:
         u32 hdr = 0;
         u32 srgb_input = 0;
         u32 sdr_on_hdr = 0; // bbport: SDR swapchain on a display Windows runs in HDR
+        u32 display = 0;    // bbport-pc: bbport.ini display, 0 tv, 1 monitor, 2 dark
     };
 
     void Create(vk::Device device, vk::Format surface_format);

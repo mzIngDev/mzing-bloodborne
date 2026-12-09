@@ -111,6 +111,12 @@ void Set(Values& v, const std::string& key, const std::string& value) {
         v.hud_position = std::clamp(i, 0, 100);
     } else if (key == "sharp_ui") {
         v.sharp_ui = i != 0;
+    } else if (key == "display") {
+        for (int d = 0; d < DisplayCount; ++d) {
+            if (value == DisplayNames[d]) v.display_type = d;
+        }
+    } else if (key == "camera_fade") {
+        v.camera_fade = i != 0;
     } else if (key == "fov_scale") { // bbport-pc: the old "fov" (degrees, fov.py) is not read any more
         v.fov = FovMin + (std::clamp(i, FovMin, FovMax) - FovMin) / FovStep * FovStep;
     } else if (key == "fps_mode") {
@@ -413,6 +419,8 @@ void Save() {
     std::fprintf(file, "sharp_ui=%d\n", int(v.sharp_ui.load()));
     // Live (bbport_live_fov.cpp); the launcher shows it as 0..10.
     std::fprintf(file, "fov_scale=%d\n", v.fov.load());
+    std::fprintf(file, "display=%s\n", DisplayNames[std::clamp(v.display_type.load(), 0, DisplayCount - 1)]);
+    std::fprintf(file, "camera_fade=%d\n", int(v.camera_fade.load()));
     // Read by run.py at start (patches.py FPS preset, BB_FPS_LIMIT); the launcher shares them.
     std::fprintf(file, "fps_mode=%s\n", FpsModeNames[std::clamp(v.fps_mode.load(), 0, FpsModeCount - 1)]);
     if (v.frame_cap < 0) {
