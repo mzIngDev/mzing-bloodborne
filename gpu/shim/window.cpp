@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <array>
+#include <atomic>
 #include <SDL3/SDL.h>
 #include "common/assert.h"
 #include "common/logging/log.h"
@@ -13,10 +14,33 @@
 #include "bbport_overlay.h"
 #include "bbport_prompts.h"
 #include "bloodborne_cam.h"
+#include "../bbgpu.h"
 
 namespace Frontend {
 
 /// The buttons a controller has, for its prompts: SDL's type, by vendor and product.
+// bbport-pc: the online module's event filters (bbgpu_add_event_filter: BBSC's keys).
+static std::array<std::atomic<BbGpuEventFilter>, 4> event_filters{};
+
+static bool FilteredByModule(const SDL_Event* event, SDL_Window* window) {
+    for (const auto& slot : event_filters) {
+        const BbGpuEventFilter filter = slot.load(std::memory_order_acquire);
+        if (filter && filter(event, window)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+extern "C" void bbgpu_add_event_filter(BbGpuEventFilter filter) {
+    for (auto& slot : event_filters) {
+        BbGpuEventFilter expected = nullptr;
+        if (slot.compare_exchange_strong(expected, filter)) {
+            return;
+        }
+    }
+}
+
 static BbPrompts::Device PadDevice(SDL_JoystickID id) {
     switch (SDL_GetGamepadTypeForID(id)) {
     case SDL_GAMEPAD_TYPE_PS3:
@@ -209,6 +233,9 @@ bool WindowSDL::PollEvents() {
     // the controller's in the same batch.
     bool mouse_seen = false, pad_busy = pads.InUse(), pad_turning = pads.SticksPushed(BbPadUse::Turning);
     while (SDL_PollEvent(&event)) {
+        if (FilteredByModule(&event, window)) {
+            continue; // the online module's (BBSC's keys)
+        }
         // Button prompts follow the device that was used last: a key, a click, the wheel or a
         // real mouse movement, or a controller button or a stick or trigger pushed past half.
         switch (event.type) {

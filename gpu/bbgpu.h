@@ -29,6 +29,12 @@ void bbgpu_frame_rate_patch(unsigned char *image, uint64_t size);
 int bbgpu_init(const BbGpuConfig *config);
 /* Function for an imported NID ("NID#lib#mod"), or 0 when the GPU library does not provide it. */
 uintptr_t bbgpu_resolve(const char *scoped_nid);
+/* bbport-pc, for the online module (gpu/bbnet20: BBSC): a module's look at the window's events first (an
+ * SDL_Event and the SDL_Window, on the window thread): nonzero takes the event (the port and the game do not
+ * see it). Up to 4. And a line of text over the game, near the bottom, until called with NULL (any thread). */
+typedef int (*BbGpuEventFilter)(const void *sdl_event, void *sdl_window);
+void bbgpu_add_event_filter(BbGpuEventFilter filter);
+void bbgpu_overlay_banner(const char *utf8);
 /* Called first by the loader's SIGSEGV handler: 1 when a GPU page-tracking fault was handled. */
 int bbgpu_handle_fault(void *ucontext, void *address);
 /* BB_WRITE_LOG=1: prints the logged GPU-side writes to guest memory near the fault. */

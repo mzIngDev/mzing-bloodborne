@@ -349,6 +349,11 @@ if (WIN32)
     endif()
     target_include_directories(bb-probe PRIVATE .. ../src)
     target_link_libraries(bb-probe PRIVATE bbgpu atrac9 onecore bcrypt ws2_32 -pthread)
+    # bbport-pc: the guest code hooks and the BBSC kit journal are only called by the online module
+    # (online/bbnet20.dll, gpu/bbnet20): kept in the executable for it to import.
+    target_link_options(bb-probe PRIVATE -Wl,-u,_ZN4Core21KeepGuestCodeWritableEv -Wl,-u,bbport_kit_journal_reset)
+    # The online module of the Linux port (gpu/bbnet20, online/bbnet20.dll): BBSC 0.0.2's co-op for Mz Server.
+    add_subdirectory(bbnet20)
     add_executable(fsr411-compare EXCLUDE_FROM_ALL ../tests/test_fsr411_compare.cpp ${BB_RUNTIME} ../src/compat_win.c)
     target_include_directories(fsr411-compare PRIVATE .. ../src shim shadps4 third_party/gcn/include)
     target_link_libraries(fsr411-compare PRIVATE bbgpu atrac9 onecore bcrypt ws2_32 -pthread)

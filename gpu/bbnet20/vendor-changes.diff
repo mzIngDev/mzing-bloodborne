@@ -1,0 +1,673 @@
+diff --git a/a/core/libraries/network/http.cpp b/b/core/libraries/network/http.cpp
+index a78e1eb..db1a8e8 100644
+--- a/a/core/libraries/network/http.cpp
++++ b/b/core/libraries/network/http.cpp
+@@ -365,6 +365,10 @@ static const HostOverrideState& GetHostOverrideState() {
+     return s;
+ }
+ 
++// bbport: The Hunter's Dream backend (gpu/bbnet/thd).
++extern "C" bool bbthd_enabled();
++extern "C" void bbthd_add_game_headers(std::vector<std::pair<std::string, std::string>>* headers);
++
+ bool ApplyHostOverride(std::string& scheme, std::string& host, u16& port, bool& is_secure) {
+     const auto& state = GetHostOverrideState();
+     if (state.entries.empty()) {
+@@ -385,6 +389,17 @@ bool ApplyHostOverride(std::string& scheme, std::string& host, u16& port, bool&
+     if (it == state.entries.end()) {
+         it = state.entries.find(host);
+     }
++    if (it == state.entries.end()) {
++        // bbport: "*.example.com" matches every host under it.
++        for (auto e = state.entries.begin(); e != state.entries.end(); ++e) {
++            const std::string& key = e->first;
++            if (key.size() > 2 && key[0] == '*' && key[1] == '.' && host.size() > key.size() - 1 &&
++                host.compare(host.size() - (key.size() - 1), key.size() - 1, key, 1) == 0) {
++                it = e;
++                break;
++            }
++        }
++    }
+     if (it == state.entries.end()) {
+         it = state.entries.find("*");
+     }
+@@ -1745,6 +1760,10 @@ int PS4_SYSV_ABI sceHttpSendRequest(int reqId, const void* postData, u64 size) {
+                                                         ? tmpl_user_agent
+                                                         : BuildLibhttpUserAgent(""));
+         }
++        // bbport: The Hunter's Dream binds the game's requests to the account and its ruleset.
++        if (bbthd_enabled()) {
++            bbthd_add_game_headers(&plan.headers);
++        }
+         // Pull Content-Type out of headers
+         for (const auto& [k, v] : plan.headers) {
+             if (HeaderNameMatches(k, "Content-Type")) {
+diff --git a/a/core/libraries/np/np_manager.cpp b/b/core/libraries/np/np_manager.cpp
+index 4591814..0759787 100644
+--- a/a/core/libraries/np/np_manager.cpp
++++ b/b/core/libraries/np/np_manager.cpp
+@@ -1208,7 +1208,7 @@ void DeregisterNpCallback(std::string key) {
+     g_np_callbacks.erase(key);
+ }
+ 
+-void RegisterLib(Core::Loader::SymbolsResolver* sym) {
++void InitializeRuntime() {
+     ASSERT_MSG(Libraries::Kernel::sceKernelGetCompiledSdkVersion(&g_firmware_version) == ORBIS_OK,
+                "Failed to get compiled SDK version.");
+     g_shadnet_enabled = EmulatorSettings.IsShadNetEnabled();
+@@ -1222,7 +1222,9 @@ void RegisterLib(Core::Loader::SymbolsResolver* sym) {
+         },
+         nullptr);
+     Libraries::Np::NpHandler::GetInstance().Initialize();
++}
+ 
++void RegisterLib(Core::Loader::SymbolsResolver* sym) {
+     LIB_FUNCTION("GpLQDNKICac", "libSceNpManager", 1, "libSceNpManager", sceNpCreateRequest);
+     LIB_FUNCTION("eiqMCt9UshI", "libSceNpManager", 1, "libSceNpManager", sceNpCreateAsyncRequest);
+     LIB_FUNCTION("2rsFmlGWleQ", "libSceNpManager", 1, "libSceNpManager", sceNpCheckNpAvailability);
+diff --git a/a/core/libraries/np/np_manager.h b/b/core/libraries/np/np_manager.h
+index a87556c..e3ba25a 100644
+--- a/a/core/libraries/np/np_manager.h
++++ b/b/core/libraries/np/np_manager.h
+@@ -124,4 +124,5 @@ s32 PS4_SYSV_ABI
+ sceNpGetParentalControlInfoA(s32 req_id, Libraries::UserService::OrbisUserServiceUserId user_id,
+                              s8* age, OrbisNpParentalControlInfo* info);
+ void RegisterLib(Core::Loader::SymbolsResolver* sym);
++void InitializeRuntime();
+ } // namespace Libraries::Np::NpManager
+diff --git a/a/shadnet/client.cpp b/b/shadnet/client.cpp
+index 1d8b958..19b851c 100644
+--- a/a/shadnet/client.cpp
++++ b/b/shadnet/client.cpp
+@@ -470,9 +470,16 @@ bool ShadNetClient::SendAll(const std::vector<u8>& data) {
+     std::lock_guard lock(m_mutex_send_direct);
+     int sent = 0;
+     const int total = static_cast<int>(data.size());
++    // bbport: a server that went away mid-send raised SIGPIPE on Linux, which ends the game
++    // instead of the reconnect.
++#ifdef MSG_NOSIGNAL
++    constexpr int send_flags = MSG_NOSIGNAL;
++#else
++    constexpr int send_flags = 0;
++#endif
+     while (sent < total) {
+-        const int r = static_cast<int>(
+-            ::send(m_sock, reinterpret_cast<const char*>(data.data() + sent), total - sent, 0));
++        const int r = static_cast<int>(::send(m_sock, reinterpret_cast<const char*>(data.data() + sent),
++                                              total - sent, send_flags));
+         if (r < 0) {
+             LOG_ERROR(ShadNet, "send() failed");
+             return false;
+@@ -558,18 +565,8 @@ static std::vector<u8> MakeComIdPayload(const std::string& com_id, const std::st
+ }
+ 
+ std::string ShadNetClient::BuildVersionString() {
+-    const std::string remote_url(Common::g_scm_remote_url);
+-    const std::string remote_host = Common::GetRemoteNameFromLink();
+-    const bool official = (remote_host == "shadps4-emu" || remote_url.empty());
+-
+-    if (Common::g_is_release) {
+-        return official ? fmt::format("shadPS4 v{}", Common::g_version)
+-                        : fmt::format("shadPS4 {}/v{}", remote_host, Common::g_version);
+-    }
+-    return official ? fmt::format("shadPS4 v{} {} {}", Common::g_version, Common::g_scm_branch,
+-                                  Common::g_scm_desc)
+-                    : fmt::format("shadPS4 v{} {}/{} {}", Common::g_version, remote_host,
+-                                  Common::g_scm_branch, Common::g_scm_desc);
++    const char* env = std::getenv("BB_CLIENT_VERSION");
++    return env && *env ? env : "bbport " BBNET_PORT_VERSION;
+ }
+ 
+ u64 ShadNetClient::ReportClientVersion() {
+diff --git a/a/core/libraries/net/net_upnp.cpp b/b/core/libraries/net/net_upnp.cpp
+index 7c093ab..adf7dad 100644
+--- a/a/core/libraries/net/net_upnp.cpp
++++ b/b/core/libraries/net/net_upnp.cpp
+@@ -3,6 +3,8 @@
+ 
+ #include <chrono>
+ #include <cstring>
++#include <string>
++#include <vector>
+ #include <upnperrors.h>
+ #include "common/logging/log.h"
+ #include "net_upnp.h"
+@@ -23,11 +25,13 @@ UPnPClient& UPnPClient::Instance() {
+ }
+ 
+ UPnPClient::~UPnPClient() {
++    m_map_cancel = true;
+     if (m_thread.joinable())
+         m_thread.join();
+     if (m_map_thread.joinable())
+         m_map_thread.join();
+-    // Mappings have no lease time: leave nothing behind on the router.
++    // Leave nothing behind on the router (the lease ends the mapping too when the game ends
++    // without this destructor: _Exit, a crash).
+     if (const u16 port = m_mapped_port.exchange(0); port != 0)
+         RemoveMapping(port);
+     if (m_available.load())
+@@ -119,6 +123,42 @@ void UPnPClient::DiscoverThread() {
+     m_cv.notify_all();
+ }
+ 
++// bbport: the router's port mapping lasts MappingLease seconds and is renewed while the game
++// runs (the game usually ends without removing it: _Exit, a crash). Mappings this PC's earlier
++// sessions left (same description and address, another port) are removed first, so they do not
++// pile up.
++namespace {
++constexpr const char* MappingDescription = "bbport";
++constexpr const char* MappingLease = "7200";
++constexpr auto MappingRenewal = std::chrono::hours(1);
++constexpr int OnlyPermanentLeasesSupported = 725;
++} // namespace
++
++void UPnPClient::RemoveStaleMappings(u16 port) {
++    std::vector<std::string> stale;
++    for (int index = 0; index < 256; ++index) {
++        char ext_port[6]{}, int_client[16]{}, int_port[6]{}, protocol[4]{}, desc[80]{}, enabled[4]{},
++            remote_host[64]{}, duration[16]{};
++        const std::string index_str = std::to_string(index);
++        if (UPNP_GetGenericPortMappingEntry(m_urls.controlURL, m_data.first.servicetype,
++                                            index_str.c_str(), ext_port, int_client, int_port,
++                                            protocol, desc, enabled, remote_host,
++                                            duration) != UPNPCOMMAND_SUCCESS) {
++            break; // the end of the list (or a router that does not list its mappings)
++        }
++        if (std::strcmp(desc, MappingDescription) == 0 && std::strcmp(protocol, "UDP") == 0 &&
++            std::strcmp(int_client, m_lan_addr) == 0 && std::to_string(port) != ext_port) {
++            stale.emplace_back(ext_port);
++        }
++    }
++    for (const std::string& old_port : stale) {
++        const int ret = UPNP_DeletePortMapping(m_urls.controlURL, m_data.first.servicetype,
++                                               old_port.c_str(), "UDP", nullptr);
++        LOG_INFO(Lib_Net, "UPNP: removed an earlier session's UDP port mapping {} ({})", old_port,
++                 ret == UPNPCOMMAND_SUCCESS ? "done" : strupnperror(ret));
++    }
++}
++
+ void UPnPClient::AddMapping(u16 port) {
+     if (!m_p2p_features_enabled.load())
+         return;
+@@ -126,14 +166,23 @@ void UPnPClient::AddMapping(u16 port) {
+     if (!m_available.load())
+         return;
+ 
++    RemoveStaleMappings(port);
+     const std::string port_str = std::to_string(port);
+-    const int ret =
+-        UPNP_AddPortMapping(m_urls.controlURL, m_data.first.servicetype, port_str.c_str(),
+-                            port_str.c_str(), m_lan_addr, "shadPS4", "UDP", nullptr, "0");
++    int ret = UPNP_AddPortMapping(m_urls.controlURL, m_data.first.servicetype, port_str.c_str(),
++                                  port_str.c_str(), m_lan_addr, MappingDescription, "UDP", nullptr,
++                                  MappingLease);
++    const bool permanent = ret == OnlyPermanentLeasesSupported;
++    if (permanent) {
++        ret = UPNP_AddPortMapping(m_urls.controlURL, m_data.first.servicetype, port_str.c_str(),
++                                  port_str.c_str(), m_lan_addr, MappingDescription, "UDP", nullptr,
++                                  "0");
++    }
+ 
+     if (ret == UPNPCOMMAND_SUCCESS) {
+         m_external_port.store(port);
+-        LOG_INFO(Lib_Net, "UPNP: mapped UDP port {}", port);
++        LOG_INFO(Lib_Net, "UPNP: mapped UDP port {} ({})", port,
++                 permanent ? "this router keeps it until the next session removes it"
++                           : "for 2 hours, renewed while the game runs");
+     } else {
+         // Store the requested port as best-guess even on failure so callers still get a value.
+         m_external_port.store(port);
+@@ -143,8 +192,10 @@ void UPnPClient::AddMapping(u16 port) {
+ 
+ void UPnPClient::MapPortAsync(u16 port) {
+     std::scoped_lock lock{m_map_mutex};
++    m_map_cancel = true;
+     if (m_map_thread.joinable())
+         m_map_thread.join();
++    m_map_cancel = false;
+     m_map_thread = std::thread([this, port] {
+         if (!WaitReady(10'000)) {
+             LOG_INFO(Lib_Net, "UPNP: no IGD, UDP port {} is not forwarded", port);
+@@ -154,11 +205,22 @@ void UPnPClient::MapPortAsync(u16 port) {
+         if (previous != 0 && previous != port)
+             RemoveMapping(previous);
+         AddMapping(port);
++        // bbport: the lease renewed every hour until another request or UnmapPort (a second's
++        // wait for them at most).
++        auto renew = std::chrono::steady_clock::now() + MappingRenewal;
++        while (!m_map_cancel.load()) {
++            std::this_thread::sleep_for(std::chrono::seconds(1));
++            if (!m_map_cancel.load() && std::chrono::steady_clock::now() >= renew) {
++                AddMapping(port);
++                renew = std::chrono::steady_clock::now() + MappingRenewal;
++            }
++        }
+     });
+ }
+ 
+ void UPnPClient::UnmapPort(u16 port) {
+     std::scoped_lock lock{m_map_mutex};
++    m_map_cancel = true;
+     if (m_map_thread.joinable())
+         m_map_thread.join();
+     u16 expected = port;
+diff --git a/a/core/libraries/net/net_upnp.h b/b/core/libraries/net/net_upnp.h
+index 6d9fcc7..7c762cf 100644
+--- a/a/core/libraries/net/net_upnp.h
++++ b/b/core/libraries/net/net_upnp.h
+@@ -42,6 +42,7 @@ public:
+ 
+     // Forwards `port` once discovery has finished (waiting up to 10 s for it), on a background
+     // thread so the caller never waits for the router. Replaces an earlier request's mapping.
++    // bbport: the mapping has a lease, which that thread renews while it is this port's.
+     void MapPortAsync(u16 port);
+     // Removes what MapPortAsync forwarded, if it is `port`.
+     void UnmapPort(u16 port);
+@@ -53,6 +54,7 @@ private:
+     UPnPClient& operator=(const UPnPClient&) = delete;
+ 
+     void DiscoverThread();
++    void RemoveStaleMappings(u16 port);
+ 
+     std::atomic<bool> m_started{false};
+     std::atomic<bool> m_p2p_features_enabled{true};
+@@ -72,6 +74,7 @@ private:
+     std::thread m_thread;
+     std::mutex m_map_mutex; // serializes MapPortAsync / UnmapPort
+     std::thread m_map_thread;
++    std::atomic<bool> m_map_cancel{false}; // bbport: ends m_map_thread's lease renewals
+ };
+ 
+ } // namespace Libraries::Net
+diff --git a/a/core/libraries/network/http.cpp b/b/core/libraries/network/http.cpp
+index 66a9886..19625bc 100644
+--- a/a/core/libraries/network/http.cpp
++++ b/b/core/libraries/network/http.cpp
+@@ -1107,8 +1107,23 @@ static bool HeaderNameMatches(std::string_view a, std::string_view b) {
+ }
+ 
+ static bool IsCredentialHeader(std::string_view name) {
+-    return HeaderNameMatches(name, "Authorization") ||
+-           HeaderNameMatches(name, "Proxy-Authorization") || HeaderNameMatches(name, "Cookie");
++    if (HeaderNameMatches(name, "Authorization") ||
++        HeaderNameMatches(name, "Proxy-Authorization") || HeaderNameMatches(name, "Cookie")) {
++        return true;
++    }
++    // bbport: any other header that can carry an account's secret (tokens, session ids, keys)
++    // never reaches a log either.
++    std::string lower(name);
++    for (char& c : lower) {
++        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
++    }
++    for (const std::string_view secret :
++         {"cookie", "token", "password", "secret", "session", "ticket", "key"}) {
++        if (lower.find(secret) != std::string::npos) {
++            return true;
++        }
++    }
++    return false;
+ }
+ 
+ static std::string GetLibhttpSystemVersionString() {
+diff --git a/a/core/libraries/np/np_handler/np_handler.cpp b/b/core/libraries/np/np_handler/np_handler.cpp
+index 56a8ab9..1730bdf 100644
+--- a/a/core/libraries/np/np_handler/np_handler.cpp
++++ b/b/core/libraries/np/np_handler/np_handler.cpp
+@@ -3,6 +3,7 @@
+ // SPDX-License-Identifier: GPL-2.0-or-later
+ 
+ #include <algorithm>
++#include <atomic>
+ #include <chrono>
+ #include <cstring>
+ #include <fmt/format.h>
+@@ -23,12 +24,74 @@
+ 
+ namespace Libraries::Np {
+ 
++namespace {
++// bbport: why the account could not sign in, in plain words for the player (the game itself only
++// says that it is not signed in to PlayStation Network). Each reason is told once, not on every
++// reconnect attempt.
++std::atomic<int> told_login_failure{-1};
++// bbport: that it signed in (the log's line for it is below the default level): once, and again
++// after a failure was told.
++std::atomic<bool> told_signed_in{false};
++
++std::string ServerName(const std::string& host) {
++    return host.find("seamlesshunt") != std::string::npos ? std::string("Seamless Hunt") : host;
++}
++
++void TellSignedIn(const std::string& host, const std::string& npid) {
++    if (told_signed_in.exchange(true)) {
++        return;
++    }
++    // The console and the log only (Kind::Online has no overlay line): one line a launcher
++    // can look for.
++    ImGui::ShadNetNotify::Push(ImGui::ShadNetNotify::Kind::Online,
++                               fmt::format("{}: signed in as {}. Online play is on.",
++                                           ServerName(host), npid));
++}
++
++void TellLoginFailure(ShadNet::ShadNetState state, const std::string& host) {
++    using S = ShadNet::ShadNetState;
++    if (state == S::Ok || state == S::FailureProtocol) {
++        return; // told by the protocol handler
++    }
++    if (told_login_failure.exchange(static_cast<int>(state)) == static_cast<int>(state)) {
++        return;
++    }
++    told_signed_in = false;
++    const std::string server = ServerName(host);
++    std::string reason;
++    switch (state) {
++    case S::FailureUsername:
++    case S::FailurePassword:
++    case S::FailureToken:
++    case S::FailureAuth:
++        reason = "login failed - check the username and password";
++        break;
++    case S::FailureAlreadyIn:
++        reason = "this account is logged in already (another copy of the game?) - close it, wait "
++                 "a minute and start again";
++        break;
++    default:
++        reason = "no connection to the server - check the network, or the server is down";
++        break;
++    }
++    ImGui::ShadNetNotify::Push(ImGui::ShadNetNotify::Kind::Info,
++                               fmt::format("{}: {}. Online play is off.", server, reason));
++}
++} // namespace
++
+ NpHandler::NpHandler()
+     : m_matching2_contexts(
+           std::unique_ptr<NpMatching2::ContextManager>(new NpMatching2::ContextManager())),
+       m_matching2_state(std::make_unique<NpMatching2::NpMatching2State>()) {}
+ 
+-NpHandler::~NpHandler() = default;
++// bbport: Shutdown() is never called; at exit() (an error stop, a test) a joinable worker made
++// std::thread's destructor abort the process and hid the exit code. The worker is told to stop and
++// let go.
++NpHandler::~NpHandler() {
++    m_worker_running = false;
++    if (m_worker_thread.joinable())
++        m_worker_thread.detach();
++}
+ 
+ NpHandler& NpHandler::GetInstance() {
+     static NpHandler s_instance;
+@@ -142,6 +205,26 @@ void NpHandler::Initialize() {
+     {
+         const auto [host, port] = ParseServerAddress();
+         const ShadNet::ProbeInfo probe = ShadNet::ProbeServer(host, port);
++        if (probe.result == ShadNet::ProbeResult::Unreachable) {
++            // bbport: a server that does not answer yet (still starting, Tailscale not up, a
++            // short outage) is tried again in the background, as after a dropped connection,
++            // instead of leaving the game offline for the whole run.
++            LOG_WARNING(NpHandler,
++                        "shadNet server {}:{} is offline/unreachable; retrying in the background",
++                        host, port);
++            ImGui::ShadNetNotify::Push(
++                ImGui::ShadNetNotify::Kind::Info,
++                fmt::format("shadNet server ({}:{}) is offline. Retrying in the background.",
++                            host, port));
++            const auto logged_in = UserManagement.GetLoggedInUsers();
++            for (int i = 0; i < Libraries::UserService::ORBIS_USER_SERVICE_MAX_LOGIN_USERS; ++i) {
++                if (logged_in[i]) {
++                    MarkForReconnect(logged_in[i]->user_id);
++                }
++            }
++            StartWorker();
++            return;
++        }
+         if (probe.result != ShadNet::ProbeResult::Ok) {
+             EmulatorSettings.SetShadNetSessionDisabled(true);
+             switch (probe.result) {
+@@ -168,16 +251,7 @@ void NpHandler::Initialize() {
+                                 "features are disabled for this session.",
+                                 host, port));
+                 break;
+-            default: // Unreachable
+-                LOG_WARNING(NpHandler,
+-                            "shadNet server {}:{} is offline/unreachable; disabling shadNet for "
+-                            "this run (saved setting unchanged)",
+-                            host, port);
+-                ImGui::ShadNetNotify::Push(
+-                    ImGui::ShadNetNotify::Kind::Info,
+-                    fmt::format("shadNet server ({}:{}) is offline. Online features are disabled "
+-                                "for this session.",
+-                                host, port));
++            default:
+                 break;
+             }
+             return;
+@@ -186,15 +260,24 @@ void NpHandler::Initialize() {
+ 
+     const auto logged_in = UserManagement.GetLoggedInUsers(); // get all login users
+     int connected_count = 0;
++    int retrying_count = 0;
+     for (int i = 0; i < Libraries::UserService::ORBIS_USER_SERVICE_MAX_LOGIN_USERS; ++i) {
+         const User* u = logged_in[i];
+         if (!u)
+             continue;
+-        if (ConnectUserById(u->user_id))
++        if (ConnectUserById(u->user_id)) {
+             ++connected_count;
++        } else if (RetryableFailure(u->user_id)) {
++            // bbport: the server answered the probe but not the sign-in: retried in the
++            // background, as after a drop.
++            LOG_WARNING(NpHandler, "user_id={} could not reach shadNet at start; will retry",
++                        u->user_id);
++            MarkForReconnect(u->user_id);
++            ++retrying_count;
++        }
+     }
+ 
+-    if (connected_count == 0) {
++    if (connected_count == 0 && retrying_count == 0) {
+         LOG_WARNING(NpHandler, "no users connected to shadNet");
+         return;
+     }
+@@ -304,26 +387,36 @@ bool NpHandler::ConnectUser(s32 user_id, const std::string& host, u16 port, cons
+         }
+     };
+ 
++    const auto note_state = [this, user_id](ShadNet::ShadNetState st) {
++        std::lock_guard lock(m_mutex_clients);
++        m_last_connect_state[user_id] = st;
++    };
+     const ShadNet::ShadNetState conn_state = client->WaitForConnection();
++    note_state(conn_state);
+     if (conn_state != ShadNet::ShadNetState::Ok) {
+         LOG_ERROR(NpHandler, "user_id={} connection failed (state={})", user_id,
+                   static_cast<int>(conn_state));
+         handle_protocol_mismatch(conn_state);
++        TellLoginFailure(conn_state, host);
+         client->Stop();
+         return false;
+     }
+ 
+     const ShadNet::ShadNetState auth_state = client->WaitForAuthenticated();
++    note_state(auth_state);
+     if (auth_state != ShadNet::ShadNetState::Ok) {
+         LOG_ERROR(NpHandler, "user_id={} authentication failed (state={})", user_id,
+                   static_cast<int>(auth_state));
+         handle_protocol_mismatch(auth_state);
++        TellLoginFailure(auth_state, host);
+         client->Stop();
+         return false;
+     }
+ 
++    told_login_failure = -1;
+     LOG_INFO(NpHandler, "user_id={} signed in npid='{}' accountId={}", user_id, npid,
+              client->GetUserId());
++    TellSignedIn(host, npid);
+ 
+     Net::UPnPClient::Instance().SetP2PFeaturesEnabled(client->IsMatching2Enabled());
+     if (client->IsMatching2Enabled() && EmulatorSettings.IsUPnPEnabled()) {
+@@ -427,8 +520,36 @@ void NpHandler::DisconnectUser(s32 user_id) {
+ }
+ 
+ void NpHandler::OnUserLoggedIn(s32 user_id) {
+-    if (ConnectUserById(user_id))
++    if (ConnectUserById(user_id)) {
+         StartWorker();
++        return;
++    }
++    // bbport: a server that does not answer at start (still starting, Tailscale not up yet, a
++    // short outage) left the game offline for the whole run: the worker that retries dropped
++    // connections only ran after a first success. It now keeps trying in the background, as
++    // after a drop, unless retrying cannot help.
++    if (RetryableFailure(user_id)) {
++        LOG_WARNING(NpHandler, "user_id={} could not reach shadNet at start; will retry", user_id);
++        MarkForReconnect(user_id);
++        StartWorker();
++    }
++}
++
++bool NpHandler::RetryableFailure(s32 user_id) const {
++    std::lock_guard lock(m_mutex_clients);
++    const auto it = m_last_connect_state.find(user_id);
++    if (it == m_last_connect_state.end()) {
++        return false; // no attempt made: shadNet off, or no account
++    }
++    switch (it->second) {
++    case ShadNet::ShadNetState::FailureResolve:
++    case ShadNet::ShadNetState::FailureConnect:
++    case ShadNet::ShadNetState::FailureServerInfo:
++    case ShadNet::ShadNetState::FailureOther:
++        return true;
++    default:
++        return false;
++    }
+ }
+ 
+ void NpHandler::OnUserLoggedOut(s32 user_id) {
+@@ -462,6 +583,7 @@ void NpHandler::WorkerThread() {
+         }
+ 
+         TryReconnect();
++        NpSignaling::PublishPresence(); // bbport: Discord Rich Presence's co-op partners
+     }
+ }
+ 
+@@ -498,10 +620,16 @@ void NpHandler::TryReconnect() {
+         }
+         // ConnectUserById locks m_mutex_clients internally; call it unlocked.
+         const bool ok = ConnectUserById(uid);
++        const bool retryable = ok || RetryableFailure(uid);
+         std::lock_guard lock(m_mutex_clients);
+         if (ok || m_clients.count(uid)) {
+             m_reconnect.erase(uid);
+             LOG_INFO(NpHandler, "user_id={} reconnected to shadNet", uid);
++        } else if (!retryable) {
++            // bbport: the server answered and refused (a password changed meanwhile, another
++            // protocol): retrying cannot help.
++            m_reconnect.erase(uid);
++            LOG_WARNING(NpHandler, "user_id={} shadNet refused the sign-in; no more retries", uid);
+         } else if (auto it = m_reconnect.find(uid); it != m_reconnect.end()) {
+             it->second.backoff = std::min(it->second.backoff * 2, kMaxBackoff);
+             it->second.next_attempt = std::chrono::steady_clock::now() + it->second.backoff;
+diff --git a/a/core/libraries/np/np_handler/np_handler.h b/b/core/libraries/np/np_handler/np_handler.h
+index 6f06402..49e5789 100644
+--- a/a/core/libraries/np/np_handler/np_handler.h
++++ b/b/core/libraries/np/np_handler/np_handler.h
+@@ -516,6 +516,10 @@ private:
+         std::chrono::milliseconds backoff{0};
+     };
+     std::unordered_map<s32, ReconnectState> m_reconnect;
++    // bbport: how each user's latest connection attempt ended (ConnectUser), so a failure
++    // retrying cannot fix (wrong name or password, an incompatible server) is not retried.
++    std::unordered_map<s32, ShadNet::ShadNetState> m_last_connect_state;
++    bool RetryableFailure(s32 user_id) const;
+ 
+     mutable std::mutex m_mutex_pending_invites;
+     std::unordered_map<s32, std::vector<PendingInvitation>> m_pending_invites;
+diff --git a/a/core/libraries/np/np_web_api2/np_web_api2.cpp b/b/core/libraries/np/np_web_api2/np_web_api2.cpp
+index fc64e82..8e05874 100644
+--- a/a/core/libraries/np/np_web_api2/np_web_api2.cpp
++++ b/b/core/libraries/np/np_web_api2/np_web_api2.cpp
+@@ -25,8 +25,9 @@ s32 PS4_SYSV_ABI sceNpWebApi2AddHttpRequestHeader(s64 request_id, const char* fi
+         LOG_ERROR(Lib_NpWebApi2, "Invalid parameters");
+         return ORBIS_NP_WEBAPI2_ERROR_INVALID_ARGUMENT;
+     }
+-    LOG_INFO(Lib_NpWebApi2, "called, request_id = {:#x}, field_name = {}, field_value = {}",
+-             request_id, field_name, field_value);
++    // bbport: the value can be the shadNet bearer token: never in a log.
++    LOG_INFO(Lib_NpWebApi2, "called, request_id = {:#x}, field_name = {}, field_value = (hidden)",
++             request_id, field_name);
+     return addHttpRequestHeader(request_id, field_name, field_value);
+ }
+ 
+diff --git a/a/core/libraries/np/np_signaling/np_signaling_state.cpp b/b/core/libraries/np/np_signaling/np_signaling_state.cpp
+index 05d318d..f4e9731 100644
+--- a/a/core/libraries/np/np_signaling/np_signaling_state.cpp
++++ b/b/core/libraries/np/np_signaling/np_signaling_state.cpp
+@@ -5,7 +5,10 @@
+ #include <cctype>
+ #include <cstring>
+ #include <mutex>
++#include <cstdio>
++#include <cstdlib>
+ #include <random>
++#include <set>
+ #include <string>
+ #include <string_view>
+ 
+@@ -664,4 +667,40 @@ bool GetPeerAddress(std::string_view online_id, u32* out_addr, u16* out_port) {
+     return false;
+ }
+ 
++void PublishPresence() {
++    static const char* dir = std::getenv("BB_PRESENCE_DIR");
++    if (dir == nullptr || dir[0] == '\0') {
++        return;
++    }
++    std::set<std::string> peers;
++    {
++        SignalingMutexGuard lock;
++        for (const auto& [conn_id, ci] : NpHandler::GetInstance().GetSignalingState().connections) {
++            if (ci.status == ORBIS_NP_SIGNALING_CONN_STATUS_ACTIVE && !ci.dead_fired) {
++                peers.insert(OnlineIdToString(ci.online_id));
++            }
++        }
++    }
++    std::string text;
++    for (const auto& peer : peers) {
++        text += peer + "\n";
++    }
++    static std::string published = "\n";
++    if (text == published) {
++        return;
++    }
++    published = text;
++    const std::string path = std::string(dir) + "/coop";
++    const std::string temp = path + ".tmp";
++    std::FILE* file = std::fopen(temp.c_str(), "w");
++    if (file == nullptr) {
++        return;
++    }
++    std::fwrite(text.data(), 1, text.size(), file);
++    if (std::fclose(file) == 0) {
++        std::rename(temp.c_str(), path.c_str());
++    }
++    LOG_INFO(Lib_NpSignaling, "Presence: connected with {} player(s)", peers.size());
++}
++
+ } // namespace Libraries::Np::NpSignaling
+diff --git a/a/core/libraries/np/np_signaling/np_signaling_state.h b/b/core/libraries/np/np_signaling/np_signaling_state.h
+index 208ac31..3bae09d 100644
+--- a/a/core/libraries/np/np_signaling/np_signaling_state.h
++++ b/b/core/libraries/np/np_signaling/np_signaling_state.h
+@@ -380,4 +380,9 @@ void DispatchPeerActivatedEvent(OrbisNpSignalingConnectionId conn_id);
+ const char* SignalingEventName(u32 event_type);
+ bool ConsumeActivationBudgetLocked(NpSignalingContext& ctx);
+ 
++// bbport: Discord Rich Presence (BB_PRESENCE_DIR, scripts/discord_presence.py): the online IDs of
++// the players this one is connected with, one per line in BB_PRESENCE_DIR/coop, written when they
++// change. Called by NpHandler's worker.
++void PublishPresence();
++
+ } // namespace Libraries::Np::NpSignaling

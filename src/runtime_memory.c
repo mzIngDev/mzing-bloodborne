@@ -938,6 +938,42 @@ int runtime_memory_region(uintptr_t address, uintptr_t *start, uintptr_t *end, i
     read_unlock();
     return found;
 }
+/* bbport (from the Linux port, for the online module's BBSC: gpu/bbnet20/include/core/memory.h): the guest
+ * mapping holding address, with its PS4 protection bits, memory type (-1 when not direct memory) and end. */
+int runtime_memory_vma_info(uintptr_t address, int *prot, int *type, uintptr_t *end) {
+    read_lock();
+    const size_t i=vma_index(address);
+    const int ok = i<vma_count && vmas[i].start<=address && vmas[i].kind!=KIND_RESERVED;
+    if (ok) {
+        *prot=vmas[i].prot;
+        *type=vmas[i].kind==KIND_DIRECT ? vmas[i].type : -1;
+        *end=vmas[i].end;
+    }
+    read_unlock();
+    return ok;
+}
+#define LOW_INFO_MIN UINT64_C(0x0800000000) /* runtime_low_map's region (LOW_MIN below) */
+/* The low region's mapping holding address (the game's image, runtime_low_map's): 1 with its protection
+ * (PS4 bits: 1 read, 2 write, 4 execute) and end. Windows asks the system; elsewhere 0 (none known). */
+int runtime_memory_low_info(uintptr_t address, int *prot, uintptr_t *end) {
+    if (address<LOW_INFO_MIN || address>=USER_MIN) return 0;
+#ifdef _WIN32
+    MEMORY_BASIC_INFORMATION mi;
+    if (!VirtualQuery((void *)address,&mi,sizeof(mi)) || mi.State!=MEM_COMMIT) return 0;
+    const DWORD p=mi.Protect & 0xff;
+    const int r = p & (PAGE_READONLY|PAGE_READWRITE|PAGE_WRITECOPY|PAGE_EXECUTE_READ|PAGE_EXECUTE_READWRITE|
+                       PAGE_EXECUTE_WRITECOPY);
+    const int w = p & (PAGE_READWRITE|PAGE_WRITECOPY|PAGE_EXECUTE_READWRITE|PAGE_EXECUTE_WRITECOPY);
+    const int x = p & (PAGE_EXECUTE|PAGE_EXECUTE_READ|PAGE_EXECUTE_READWRITE|PAGE_EXECUTE_WRITECOPY);
+    if (!r && !w && !x) return 0;
+    *prot=(r ? 1 : 0)|(w ? 2 : 0)|(x ? 4 : 0);
+    *end=(uintptr_t)mi.BaseAddress+mi.RegionSize;
+    return 1;
+#else
+    (void)prot; (void)end;
+    return 0; /* shortcut: no low-region table here; the Windows build is the one that ships */
+#endif
+}
 /* GPU page tracking: restrict host access, never beyond the guest's own protection. */
 void runtime_memory_gpu_protect(uintptr_t address, uint64_t size, int read, int write) {
     read_lock();

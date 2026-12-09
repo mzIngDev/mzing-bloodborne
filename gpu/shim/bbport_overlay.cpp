@@ -1273,6 +1273,32 @@ void FpsCounter() {
     ImGui::End();
 }
 
+// bbport-pc: the online module's line over the game (bbgpu_overlay_banner: BBSC's "joining the host" while it
+// loads), near the bottom, until it is taken away.
+std::mutex module_banner_mutex;
+std::string module_banner_text;
+std::atomic<bool> module_banner_active{false};
+
+void ModuleBanner() {
+    std::string text;
+    {
+        std::scoped_lock lock{module_banner_mutex};
+        text = module_banner_text;
+    }
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(ImVec2(viewport->WorkPos.x + viewport->WorkSize.x * 0.5f,
+                                   viewport->WorkPos.y + viewport->WorkSize.y - 48.0f * base_scale),
+                            ImGuiCond_Always, ImVec2(0.5f, 1.0f));
+    ImGui::SetNextWindowBgAlpha(0.80f);
+    if (ImGui::Begin("##module-banner", nullptr,
+                     ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
+                         ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoNav |
+                         ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing)) {
+        ImGui::TextUnformatted(text.c_str());
+    }
+    ImGui::End();
+}
+
 bool WarningActive() {
     std::scoped_lock lock{warn_mutex};
     return !warn_headline.empty() && std::chrono::steady_clock::now() < warn_until;
@@ -1885,7 +1911,8 @@ bool Visible() {
     // which an FPS counter that is on must not skip.
     const bool trophy = TrophyActive();
     return initialized &&
-           (trophy || menu_open || text_entry_active || WarningActive() || ReadoutsOn());
+           (trophy || menu_open || text_entry_active || WarningActive() || ReadoutsOn() ||
+            module_banner_active);
 }
 
 bool CapturesInput() {
@@ -2014,6 +2041,9 @@ void Render(vk::CommandBuffer cmdbuf, vk::ImageView view, vk::Extent2D extent) {
     if (WarningActive()) {
         WarningBanner();
     }
+    if (module_banner_active) {
+        ModuleBanner();
+    }
     TrophyPopup();
     ImGui::Render();
 
@@ -2038,3 +2068,11 @@ void Render(vk::CommandBuffer cmdbuf, vk::ImageView view, vk::Extent2D extent) {
 }
 
 } // namespace BbOverlay
+
+extern "C" void bbgpu_overlay_banner(const char* text) {
+    {
+        std::scoped_lock lock{BbOverlay::module_banner_mutex};
+        BbOverlay::module_banner_text = text ? text : "";
+    }
+    BbOverlay::module_banner_active = text != nullptr && text[0] != 0;
+}

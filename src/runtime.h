@@ -80,6 +80,9 @@ void runtime_thread_keys_cleanup(void);
 /* Guest-visible errno values are FreeBSD's. */
 int32_t runtime_guest_errno(int host_errno);
 void *runtime_low_map(size_t size, int prot);
+/* The guest mapping / the low region's mapping holding address (the online module's BBSC). */
+int runtime_memory_vma_info(uintptr_t address, int *prot, int *type, uintptr_t *end);
+int runtime_memory_low_info(uintptr_t address, int *prot, uintptr_t *end);
 /* Windows: reserves the PS4 user address range as a placeholder (no-op elsewhere). */
 void runtime_memory_reserve(void);
 uintptr_t runtime_ajm_resolve(const char *name);
@@ -90,6 +93,8 @@ uintptr_t runtime_pad_resolve(const char *name);
 void runtime_pad_report(void);
 uintptr_t runtime_rtc_resolve(const char *name);
 const char *runtime_file_user_dir(void);
+/* The character save the game uses: its slot (0-9) and folder, -1 before it opened one. */
+int runtime_savedata_active_slot(char *dir, size_t size);
 /* Rebirth at the Doll (runtime_rebirth.c): the loaded game image, the rebirth itself (1 done,
  * 0 refused) and whether the level-up screen gives `level` -> level + 1 for free. */
 void runtime_rebirth_set_image(unsigned char *base);
