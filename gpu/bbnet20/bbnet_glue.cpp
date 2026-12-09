@@ -57,6 +57,7 @@
 #include "core/libraries/np/np_partner.h"
 #include "core/libraries/np/np_party.h"
 #include "core/libraries/np/np_score/np_score.h"
+#include "core/libraries/net/net_kernel.h"
 #include "core/libraries/np/np_signaling/np_signaling.h"
 #include "core/libraries/np/np_tus/np_tus.h"
 #include "core/libraries/np/np_utility/np_utility.h"
@@ -733,6 +734,9 @@ BBNET_EXPORT int bbnet_init(const BbNetHost* host) {
         Libraries::Http2::RegisterLib(sym);
         Libraries::Ssl2::RegisterLib(sym);
     } else {
+        // The P2P transport's hooks (Supermedo 67f45e8): without them its UDP port was never forwarded by
+        // UPnP (a guest could not connect to a host behind a router) and the router's public address went unused.
+        Libraries::Net::InstallSystemHooks();
         Libraries::Net::RegisterLib(sym);
         Libraries::NetCtl::RegisterLib(sym);
         Libraries::Http::RegisterLib(sym);
