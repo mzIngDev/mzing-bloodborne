@@ -354,6 +354,7 @@ BB_ENV(BB_VRAM_LIMIT_MB, TUNING, "=N: the driver's VRAM budget taken as at most 
 BB_ENV(BB_VRAM_PRESSURE_IDLE_SECONDS, TUNING, "=N (default 10): under pressure, VRAM groups unused this long go")
 BB_ENV(BB_VRAM_PROMOTE_PERCENT, TUNING, "=N (default 90): no new VRAM copies past this share of the budget")
 BB_ENV(BB_VULKANINFO, TUNING, "path of vulkaninfo for the launcher")
+BB_ENV(BB_WINDOWS_TRUST, TUNING, "=0: Windows: no check of the server's certificate against the Windows store (the bundled ISRG roots only)")
 BB_ENV(BB_WORK_RETIRED, TUNING, "=0: the recording thread and fences do not wait for retired work")
 
 // Diagnostics: logs, dumps, traces, probes, experiments; for finding bugs, not for playing.

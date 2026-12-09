@@ -90,10 +90,9 @@ if [[ -z ${PYTHON:-} ]]; then echo 'Install Python 3 or set PYTHON.' >&2; exit 1
 game=${BB_GAME_DIR:-../CUSA03173}
 if [[ ! -f $game/eboot.bin ]]; then echo "No eboot.bin in $game (set BB_GAME_DIR)." >&2; exit 1; fi
 original_game=$game
-# Field of view (bbport.ini fov, degrees; unset or 43 the game's): the camera table with every
-# camera's field of view scaled, a layer under the mods (a mod's own camera table wins). Optional:
-# without it the game keeps its own (scripts/fov.py).
-ui_mods=$("$PYTHON" scripts/fov.py "$game" --out "$out/fov" --config "$BB_CONFIG") || ui_mods=
+# The field of view is live in the game (bbport.ini fov_scale, 0..10 in the menus; hooks_camera.cpp): the
+# camera table layer of scripts/fov.py (fov, degrees) is no longer made; an old one is just not used.
+ui_mods=
 # Seamless co-op's kit items (the Hunt, Kin, Bloodlust and Duel Bells, the Parting Blank) get their
 # names from BBSC while it runs; with Seamless co-op off (or The Hunter's Dream, which has no BBSC)
 # this layer names them in the game's item texts, in slots the game leaves empty, so a save made

@@ -343,7 +343,7 @@ INI_DEFAULTS = {
     "frame_generation": "off",
     "frame_generation_multiplier": "2",
     "low_latency": "on",
-    "fov": "43",
+    "fov_scale": "100",
     "mute_unfocused": "0",
     "game_text_language": "auto",
     "game_voice_language": "auto",
@@ -1513,15 +1513,16 @@ class LauncherWindow(Adw.ApplicationWindow):
                                     tr("Апскейлер дорисовывает кадр; Steam Deck — 1280×800 (16:10)"),
                                     outputs, output)
         screen.add(self.output_row)
-        # bbport.ini fov (scripts/fov.py): every camera of the game's table scaled; 43 is the game's.
-        self.fov_row = Adw.SpinRow.new_with_range(30, 90, 1)
+        # bbport.ini fov_scale: the live field of view, percent of the game's (100..150), shown 0..10 as in
+        # the game's menu (gpu/games/bloodborne/hooks_camera.cpp). The old fov (degrees, fov.py) is gone.
+        self.fov_row = Adw.SpinRow.new_with_range(0, 10, 1)
         self.fov_row.set_title(tr("Поле зрения"))
-        self.fov_row.set_subtitle(tr("Градусы по вертикали; в игре 43"))
+        self.fov_row.set_subtitle(tr("0 — как в игре, 10 — шире всего (в полтора раза); применяется сразу, и в меню игры"))
         try:
-            fov = min(max(number(self.ini.get("fov", "43"), "43", key="fov"), 30.0), 90.0)
+            scale = min(max(number(self.ini.get("fov_scale", "100"), "100", key="fov_scale"), 100.0), 150.0)
         except ValueError:
-            fov = 43.0
-        self.fov_row.set_value(fov)
+            scale = 100.0
+        self.fov_row.set_value(round((scale - 100.0) / 5.0))
         screen.add(self.fov_row)
         self.fullscreen_row = Adw.SwitchRow(title=tr("Полноэкранный режим"),
                                             active=self.settings["fullscreen"])
@@ -2594,7 +2595,7 @@ class LauncherWindow(Adw.ApplicationWindow):
             "model_lod": combo_value(self.lod_row),
             **frame_gen_ini(combo_value(self.frame_gen_row)),
             "low_latency": combo_value(self.low_latency_row),
-            "fov": str(int(self.fov_row.get_value())),
+            "fov_scale": str(100 + 5 * int(self.fov_row.get_value())),
             "mute_unfocused": "1" if self.mute_row.get_active() else "0",
             "game_text_language": combo_value(self.text_language_row),
             "game_voice_language": combo_value(self.voice_language_row),

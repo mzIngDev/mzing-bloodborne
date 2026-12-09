@@ -181,7 +181,7 @@ struct Values {
     enum DisplayType : int { DisplayTv, DisplayMonitor, DisplayDark, DisplayCount };
     std::atomic<int> display_type{DisplayTv};
     /// fov_scale: the camera's field of view, percent of the game's (the tangent of its half angle),
-    /// live, on top of the launcher's fov (degrees: scripts/fov.py, read at start).
+    /// live; the menus and the launcher show it as 0..10 (the old fov in degrees, scripts/fov.py, is gone).
     static constexpr int FovMin = 100, FovMax = 150, FovStep = 5;
     std::atomic<int> fov{FovMin};
     /// camera_fade: characters the camera comes close to turn see-through (Sekiro's camera dither fade).
