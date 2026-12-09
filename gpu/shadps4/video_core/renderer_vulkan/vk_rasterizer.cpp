@@ -3,6 +3,7 @@
 
 #include <xxhash.h>
 #include <cmath>
+#include <cstdlib>
 #include <mutex>
 #include <set>
 #include "video_core/renderer_vulkan/ui_composition.h"
@@ -1002,6 +1003,7 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
     }
     bind_prepared = used_prepared;
     motion_draw = pipeline->GetGraphicsKey().motion_vectors;
+    motion_unwritten = motion_draw;
     motion_geometry = 0;
 
     PrepareRenderState(pipeline);
@@ -1130,6 +1132,7 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
                 .vertices = range,
             });
         }
+        motion_unwritten = push_data.motion_param == 0;
     }
     // bbport: jitter geometry drawn with the scene depth, not full-screen passes (a shifted
     // full-screen quad leaves an edge column unwritten).
@@ -1232,6 +1235,7 @@ void Rasterizer::DrawIndirectRecord(const GraphicsPipeline* pipeline, bool is_in
 
     // Indirect arguments may be GPU-written: leave these draws on camera fallback.
     motion_draw = false;
+    motion_unwritten = pipeline->GetGraphicsKey().motion_vectors;
     motion_geometry = 0;
     PrepareRenderState(pipeline);
     if (SkipOutputlessDraw(pipeline)) {
@@ -3649,7 +3653,19 @@ void Rasterizer::UpdateColorBlendingState(const GraphicsPipeline* pipeline) cons
     const auto& regs = Regs();
     auto& dynamic_state = scheduler.GetDynamicState();
     dynamic_state.SetBlendConstants(regs.blend_constants);
-    dynamic_state.SetColorWriteMasks(pipeline->GetGraphicsKey().write_masks);
+    auto masks = pipeline->GetGraphicsKey().write_masks;
+    // bbport-pc, from the Linux port: a draw without an object vector writes only "no vector" there; the
+    // compose pass (camera_motion.comp) takes camera motion where none was written and drops an earlier
+    // object's vector whose depth is not the final one. Masked, the G-buffer passes skip 16 bytes a pixel.
+    // BB_MOTION_STILL_WRITES=1: written as before (A/B).
+    static const bool still_writes = [] {
+        const char* value = std::getenv("BB_MOTION_STILL_WRITES");
+        return value && *value && *value != '0';
+    }();
+    if (motion_unwritten && !still_writes) {
+        masks[Shader::MotionVectors::Output] = {};
+    }
+    dynamic_state.SetColorWriteMasks(masks);
     dynamic_state.SetAttachmentFeedbackLoopEnabled(attachment_feedback_loop);
 }
 

@@ -343,6 +343,9 @@ private:
     bool scene_started = false;
     std::unique_ptr<ObjectMotion> object_motion;
     bool motion_draw = false;
+    /// bbport-pc: a motion pipeline's draw without an object vector (still, skipped, camera fallback): its
+    /// motion target writes are masked off (UpdateColorBlendingState). From the Linux port.
+    bool motion_unwritten = false;
     u64 motion_geometry{};    ///< vertex-stream identity of the current direct draw
     bool gbuffer_draw = false;
     std::unique_ptr<TemporalUpscaler> upscaler; // bbport: FSR (docs/upscaler.md)

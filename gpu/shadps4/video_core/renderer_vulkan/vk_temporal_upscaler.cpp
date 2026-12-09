@@ -2124,7 +2124,15 @@ void TemporalUpscaler::RunScaled() {
     barrier(vk::Image(motion_image), vk::ImageAspectFlagBits::eColor, vk::ImageLayout::eUndefined,
             all, vk::AccessFlagBits2::eNone, vk::ImageLayout::eGeneral,
             vk::PipelineStageFlagBits2::eComputeShader, vk::AccessFlagBits2::eShaderWrite);
+    // bbport-pc, from the Linux port: RunScaled's time split (motion vectors, the upscale, what follows).
+    const auto mark = [](u64 key, const char* label) {
+        if (auto* profiler = GpuProfiler::Get()) {
+            profiler->Mark(key, [label] { return std::string{label}; });
+        }
+    };
+    mark(0xF5A1'0001ull, "upscaler: motion vectors (camera + objects)");
     camera_motion.RecordMotion(cmdbuf, depth_view, *motion_view, w, h);
+    mark(0xF5A1'0002ull, "upscaler: the upscale itself");
     barrier(vk::Image(motion_image), vk::ImageAspectFlagBits::eColor, vk::ImageLayout::eGeneral,
             vk::PipelineStageFlagBits2::eComputeShader, vk::AccessFlagBits2::eShaderWrite,
             vk::ImageLayout::eGeneral, all, vk::AccessFlagBits2::eShaderRead);
@@ -2292,6 +2300,7 @@ void TemporalUpscaler::RunScaled() {
         ok = true;
         reset = false;
         dispatched_last_frame = true;
+        mark(0xF5A1'0003ull, "upscaler: extra sharpening, frame generation capture");
         ExtraSharpen(cmdbuf, vk::Image(ui_image), true, ow, oh);
     }
     barrier(vk::Image(ui_image), vk::ImageAspectFlagBits::eColor, vk::ImageLayout::eGeneral, all,
