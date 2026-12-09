@@ -393,7 +393,7 @@ target_compile_options(upscaler-support-test PRIVATE -UNDEBUG)
 
 add_executable(fsr4-bench EXCLUDE_FROM_ALL tools/fsr4_bench.cpp
     upscale/fsr411/fsr411.cpp)
-target_include_directories(fsr4-bench PRIVATE upscale/fsr411)
+target_include_directories(fsr4-bench PRIVATE . upscale/fsr411)
 target_link_libraries(fsr4-bench PRIVATE ffx-vulkan::fsr4-v07-vulkan ffx-vulkan::fsr4-v07-assets Vulkan::Vulkan)
 
 # bbport online module (gpu/bbnet20, libbbnet20.so): built when its libraries are there (shell.nix);
