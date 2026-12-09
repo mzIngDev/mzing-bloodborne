@@ -118,7 +118,7 @@ PAGE_TITLES = {119001: 'PC Graphics', 119002: 'PC Effects', 119003: 'PC Options'
 RESTART = 119009                     # the Restart Game button: name (200), help (201), question (204)
 
 
-# The menu's texts in Korean, by the English text. Other languages show the English.
+# The menu's texts in Korean, by the English text. Other languages show the English (Spanish: SPANISH).
 KOREAN = {
     'PC Graphics': 'PC 그래픽',
     'PC Effects': 'PC 효과',
@@ -202,6 +202,97 @@ KOREAN = {
 }
 
 
+# bbport-pc: the menu's texts in Spanish (the game's spaes and spaar folders), by the English text.
+SPANISH = {
+    'PC Graphics': 'Gráficos de PC',
+    'PC Effects': 'Efectos de PC',
+    'PC Options': 'Opciones de PC',
+    'Restart Game': 'Reiniciar juego',
+    'Upscaler': 'Escalado',
+    'Upscaler Quality': 'Calidad del escalado',
+    'Sharpness': 'Nitidez',
+    'Frame Generation': 'Generación de fotogramas',
+    'Generated Frames': 'Fotogramas generados',
+    'Output Resolution': 'Resolución de salida',
+    'Frame Rate': 'Fotogramas por segundo',
+    'Frame Cap': 'Límite de FPS',
+    'Model Detail': 'Detalle de modelos',
+    'Ambient Occlusion': 'Oclusión ambiental',
+    'Dynamic Shadows': 'Sombras dinámicas',
+    'Reflections': 'Reflejos',
+    'Anti-Aliasing': 'Antialiasing',
+    'Motion Blur': 'Desenfoque de movimiento',
+    'Depth of Field': 'Profundidad de campo',
+    'Chromatic Aberration': 'Aberración cromática',
+    'Field of View': 'Campo de visión',
+    'Camera Distance': 'Distancia de cámara',
+    'Auto Camera Rotation': 'Rotación automática de cámara',
+    'HUD Position': 'Posición del HUD',
+    'FPS Counter': 'Contador de FPS',
+    'Button Prompts': 'Iconos de botones',
+    'Mute in Background': 'Silenciar en segundo plano',
+    'Skip Intro': 'Saltar introducción',
+    'Off': 'No',
+    'Native': 'Nativa',
+    'Quality': 'Calidad',
+    'Balanced': 'Equilibrado',
+    'Performance': 'Rendimiento',
+    'Ultra Performance': 'Rendimiento ultra',
+    'Unlocked': 'Sin bloquear',
+    'Auto (display, max 120)': 'Auto (pantalla, máx. 120)',
+    'No limit': 'Sin límite',
+    '0 (game)': '0 (juego)',
+    'Highest': 'Máximo',
+    'High': 'Alto',
+    'Default': 'Predeterminado',
+    'Low': 'Bajo',
+    'Lowest': 'Mínimo',
+    '0% (16:9)': '0 % (16:9)',
+    '10%': '10 %',
+    '20%': '20 %',
+    '30%': '30 %',
+    '40%': '40 %',
+    '50%': '50 %',
+    '60%': '60 %',
+    '70%': '70 %',
+    '80%': '80 %',
+    '90%': '90 %',
+    '100% (edges)': '100 % (bordes)',
+    'Keyboard & Mouse': 'Teclado y ratón',
+    'Restart Now': 'Reiniciar ahora',
+    'Upscaling, frame generation, resolution and frame rate.': 'Escalado, generación de fotogramas, resolución y FPS.',
+    'Model detail, shadows, reflections and post-processing effects.': 'Detalle de modelos, sombras, reflejos y posprocesado.',
+    'Camera, HUD, button prompts and other PC options.': 'Cámara, HUD, iconos de botones y otras opciones de PC.',
+    'Restarts the game to apply the changes marked for restart.': 'Reinicia el juego para aplicar los cambios que lo requieren.',
+    'Smooths edges and rebuilds detail at the output resolution.': 'Suaviza bordes y recupera detalle a la resolución de salida.',
+    'Scene resolution: Native is sharpest, Performance is fastest.': 'Resolución interna: Nativa es la más nítida; Rendimiento, la más rápida.',
+    'Sharpens the upscaled image.': 'Aumenta la nitidez de la imagen escalada.',
+    "Adds generated frames between the game's frames.": 'Añade fotogramas generados entre los del juego.',
+    'Frames shown per game frame (DLSS on RTX 50 up to 4x).': 'Fotogramas por cada uno del juego (DLSS en RTX 50: hasta 4x).',
+    'Final image size. Ultrawide sizes apply after restart.': 'Tamaño final de la imagen. Ultrapanorámicas: requiere reiniciar.',
+    "The game's frame rate. Applies after restart.": 'Fotogramas por segundo del juego. Requiere reiniciar.',
+    'Limit of the unlocked frame rate. Applies after restart.': 'Límite de los FPS sin bloquear. Requiere reiniciar.',
+    'Detail of distant models. Applies after restart.': 'Detalle de los modelos lejanos. Requiere reiniciar.',
+    'Contact shadows in corners. Applies after restart.': 'Sombras de contacto en esquinas. Requiere reiniciar.',
+    'Shadows of moving lights. Applies after restart.': 'Sombras de luces en movimiento. Requiere reiniciar.',
+    'Screen-space reflections on wet ground. Applies after restart.': 'Reflejos en el suelo mojado. Requiere reiniciar.',
+    "The game's own edge smoothing. Applies after restart.": 'Suavizado de bordes propio del juego. Requiere reiniciar.',
+    'Blurs fast movement. Applies after restart.': 'Desenfoca el movimiento rápido. Requiere reiniciar.',
+    'Blurs what is out of focus. Applies after restart.': 'Desenfoca lo que está fuera de foco. Requiere reiniciar.',
+    'Colour fringes at the screen edges. Applies after restart.': 'Bordes de color en los lados de la pantalla. Requiere reiniciar.',
+    "Camera field of view: 0 the game's, 10 widest. Applies at once.": 'Campo de visión: 0 el del juego, 10 el más amplio. Al instante.',
+    'Places the camera further back. Applies after restart.': 'Aleja la cámara. Requiere reiniciar.',
+    'Camera turns by itself while moving. Applies after restart.': 'La cámara gira sola al moverte. Requiere reiniciar.',
+    'Ultrawide: moves the HUD toward the edges. Applies after restart.': 'Ultrapanorámica: lleva el HUD a los bordes. Requiere reiniciar.',
+    'Shows the frame rate in a corner of the screen.': 'Muestra los FPS en una esquina de la pantalla.',
+    'Which buttons the game shows.': 'Qué botones muestra el juego.',
+    'Silences the game while another window is active.': 'Silencia el juego mientras otra ventana está activa.',
+    'Skips the logos and opening movie. Applies after restart.': 'Salta los logotipos y el video inicial. Requiere reiniciar.',
+    'Restarts the game now to apply the changes marked for restart.': 'Reinicia ahora para aplicar los cambios que lo requieren.',
+    'Restart the game now\nto apply the changes?': '¿Reiniciar el juego ahora\npara aplicar los cambios?',
+}
+
+
 RETRY_UPSCALER_TEXT = 119109
 RETRY_UPSCALER = {
     'engus': 'Retry FSR', 'enggb': 'Retry FSR',
@@ -232,8 +323,9 @@ def texts(language=''):
         for i, label in enumerate(labels):
             names[first + i] = label
     table = {200: names, 201: help_texts, 204: questions}
-    if language.casefold() == 'korkr':
-        return {fmg: {i: KOREAN.get(text, text) for i, text in strings.items()} for fmg, strings in table.items()}
+    own = {'korkr': KOREAN, 'spaes': SPANISH, 'spaar': SPANISH}.get(language.casefold())
+    if own:
+        return {fmg: {i: own.get(text, text) for i, text in strings.items()} for fmg, strings in table.items()}
     return table
 
 

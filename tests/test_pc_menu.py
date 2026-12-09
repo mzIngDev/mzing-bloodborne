@@ -21,6 +21,17 @@ class PcMenuTests(unittest.TestCase):
         self.assertEqual(set(pc_menu.KOREAN) - used, set(), 'a Korean text no line uses any more')
         self.assertRegex(pc_menu.KOREAN['PC Graphics'], '[가-힣]')
 
+    def test_spanish_for_both_spanish_folders(self):
+        english = pc_menu.texts()
+        for folder in ('spaes', 'spaar'):
+            spanish = pc_menu.texts(folder)
+            self.assertEqual(spanish[200][pc_menu.RESTART], 'Reiniciar juego')
+            self.assertEqual(spanish[201][pc_menu.LINE_BASE], pc_menu.SPANISH[english[201][pc_menu.LINE_BASE]])
+        used = {text for strings in english.values() for text in strings.values()}
+        self.assertEqual(set(pc_menu.SPANISH) - used, set(), 'a Spanish text no line uses any more')
+        for text in used - set(pc_menu.SPANISH):  # left in English: names, numbers and sizes only
+            self.assertRegex(text, r'^(?:[-\d.x :()%]+|[-\d.x :()%]*(?:FPS|FSR|AMD ML|DLSS|TAA|Auto|PlayStation|Xbox|Switch|Retry FSR)[-\d.x :()%]*)$')
+
     def test_code_fits_its_page_and_leaves_the_other_menus_alone(self):
         writes = dict(pc_menu.code_writes())
         cave = writes[pc_menu.CAVE]
