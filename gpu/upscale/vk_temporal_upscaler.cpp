@@ -786,9 +786,16 @@ void TemporalUpscaler::RunScaled() {
             all, vk::AccessFlagBits2::eNone, vk::ImageLayout::eGeneral,
             vk::PipelineStageFlagBits2::eComputeShader, vk::AccessFlagBits2::eShaderWrite);
     const bool spatial = BbSettings::IsSpatial(BbSettings::Get().upscaler);
+    const auto mark = [](u64 key, const char* label) {
+        if (auto* profiler = GpuProfiler::Get()) {
+            profiler->Mark(key, [label] { return std::string{label}; });
+        }
+    };
     if (!spatial) { // FSR 1 takes no motion vectors
+        mark(0xF5A1'0001ull, "upscaler: motion vectors (camera + objects)");
         camera_motion.RecordMotion(depth_view, *motion_view, w, h);
     }
+    mark(0xF5A1'0002ull, "upscaler: the upscale itself");
     barrier(vk::Image(motion_image), vk::ImageAspectFlagBits::eColor, vk::ImageLayout::eGeneral,
             vk::PipelineStageFlagBits2::eComputeShader, vk::AccessFlagBits2::eShaderWrite,
             vk::ImageLayout::eGeneral, all, vk::AccessFlagBits2::eShaderRead);
@@ -1051,6 +1058,7 @@ void TemporalUpscaler::RunScaled() {
         ok = true;
         reset = false;
         dispatched_last_frame = true;
+        mark(0xF5A1'0003ull, "upscaler: extra sharpening, frame generation capture");
         ExtraSharpen(vk::Image(ui_image), true, ow, oh);
     }
     barrier(vk::Image(ui_image), vk::ImageAspectFlagBits::eColor, vk::ImageLayout::eGeneral, all,
