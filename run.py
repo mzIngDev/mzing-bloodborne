@@ -762,6 +762,13 @@ def main():
     shutil.rmtree(items_layer, ignore_errors=True)
     if not run_script('bbsc_items.py', game, '--out', items_layer, optional=True):
         shutil.rmtree(items_layer, ignore_errors=True)
+    # The English and Spanish texts corrected after the Japanese (game_texts.py): item and menu texts
+    # of msg/spaar, spaes, engus and enggb, built on the three layers above, a layer over them and
+    # below the mods. Kept between starts while those and the game files are the same.
+    texts_layer = out / 'game_texts'
+    if not run_script('game_texts.py', game, '--out', texts_layer, '--source', text_layer,
+                      '--source', rebirth_layer, '--source', items_layer, optional=True):
+        shutil.rmtree(texts_layer, ignore_errors=True)
     # The Discord status (src/runtime_discord.c): the game's own place, boss and level texts.
     if env.get('BB_DISCORD') != '0':
         names = out / 'discord-names.txt'
@@ -800,7 +807,7 @@ def main():
         # Seamless co-op (bbport_yharnam.environment): the game's -mods folder, the co-op events, over the mods.
         mod_args.append('--game-mods-last')
     view = run_script('mods.py', *mod_args, '--layer', text_layer, '--layer', rebirth_layer, '--layer', items_layer,
-                      '--layer', hud_layer,
+                      '--layer', texts_layer, '--layer', hud_layer,
                       '--layer', fov_layer, capture=True, optional=True, timeout=60)
     if view is None:
         # The game view could not be made with the port's own layers (Quit to Desktop's texts,
