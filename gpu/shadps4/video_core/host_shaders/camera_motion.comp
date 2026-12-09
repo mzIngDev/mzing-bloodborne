@@ -83,7 +83,10 @@ void main() {
     const vec3 mv_color = sky ? vec3(0.0, 0.0, 0.3) : vec3(0.5) + vec3(motion / 128.0, 0.0);
     imageStore(color_img, pixel, vec4(mix(current.rgb, mv_color, 0.75), current.a));
 #else
-    vec2 result = motion;
+    // bbport-pc, from the Linux port: a camera with NaN/Inf or a wild matrix gives no motion rather than
+    // poisoning the upscaler's history (found by Awaken, Lantern Engine 0.9.38).
+    vec2 result = any(isnan(motion)) || any(isinf(motion)) ? vec2(0.0)
+                                                           : clamp(motion, -4.0 * size, 4.0 * size);
     if (mode == 1) {
         const vec4 object_motion = texelFetch(object_tex, pixel, 0);
         // A later ordinary draw may have covered this pixel without touching the motion
@@ -91,9 +94,14 @@ void main() {
         // Both depths are full precision. Do not accept an old foreground vector merely
         // because perspective depth compresses distant surfaces into a small interval.
         float depth_threshold = max(2e-7, (proj.z - depth) * 0.01);
+        // bbport-pc, from the Linux port (0xCydral): an object vector far from the camera's at the same
+        // pixel read history that is not this object's (still bushes behind the Hunter's Dream workshop
+        // got 100-650 px a frame); real object motion beyond 5% of the frame width a frame is rarer.
+        const float max_object_delta = max(0.05 * size.x, 32.0);
         if (object_motion.b > 0.99 && abs(object_motion.a - depth) < depth_threshold &&
             !any(isnan(object_motion.rg)) &&
-            !any(isinf(object_motion.rg))) {
+            !any(isinf(object_motion.rg)) &&
+            distance(object_motion.rg, result) < max_object_delta) {
             result = object_motion.rg;
         }
     }
