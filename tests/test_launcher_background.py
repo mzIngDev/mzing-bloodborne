@@ -593,17 +593,18 @@ class SetupGuideTests(unittest.TestCase):
     def step(self, pool):
         self.app.var('online_pool', 'app').set(pool)
         self.guide.step_carry(self.body)
-        return button(self.body, 'Sign in with Discord')
+        return button(self.body, 'Sign in')
 
     def test_the_supermedo_sign_in_after_the_guide_closed(self):
-        def sign_in(_server, on_page):
-            on_page('https://example.net/discord')
-            return 'Hunter', 'secret'
+        # Mz Server: the Online ID and its password (no Discord there).
         sign = self.step('supermedo')
-        with mock.patch.object(L, 'discord_sign_in', side_effect=sign_in):
+        npid, password = [w for w in widgets(self.body) if w.winfo_class() == 'TEntry'][:2]
+        npid.insert(0, 'Hunter')
+        password.insert(0, 'secret')
+        with mock.patch.object(L.bbport_signin, 'password_problem', return_value=None):
             sign.invoke()
             self.body.destroy()
-            run_ui_calls(self.app, count=2)
+            run_ui_calls(self.app, count=1)
         self.assertEqual(self.app.var('supermedo_npid', 'app').get(), 'Hunter')
         self.app.collect.assert_called_once()
 

@@ -509,7 +509,7 @@ class HandEditedFileTests(unittest.TestCase):
         # game was signed out and said it couldn't connect. Now it starts offline and the log says why.
         env, log = self.start_without_window(online=True, online_pool='supermedo', supermedo_npid='', supermedo_pass='')
         self.assertFalse(env['online'])
-        self.assertIn("Online: not signed in to SuperMedo Server, so this start plays offline; sign in on the "
+        self.assertIn("Online: not signed in to Mz Server, so this start plays offline; sign in on the "
                       "launcher's Online play page to play online", log)
 
     def test_a_shortcut_start_with_an_account_stays_online(self):

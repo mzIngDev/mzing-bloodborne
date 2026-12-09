@@ -211,7 +211,7 @@ class LiveTests(unittest.TestCase):
         shown = texts(self.root)
         self.assertNotIn(self.L._("Own server (Seamless co-op, a friend's)"), shown)
         self.assertNotIn(self.L._('Server address'), shown)
-        self.assertTrue([t for t in shown if t.startswith(self.L._('SuperMedo Server'))])
+        self.assertTrue([t for t in shown if t.startswith(self.L._('Mz Server'))])
 
     def test_sign_out_only_while_signed_in(self):
         """The Online page's Sign out was clickable with nobody signed in to SuperMedo Server: greyed out then, and

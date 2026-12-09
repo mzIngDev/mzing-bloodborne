@@ -3,6 +3,7 @@
 for it (Discord alone before), the party on Seamless co-op too (its code brings the hunters together, no password
 in the game), and Help's topic on playing together."""
 from paths import ROOT
+import re
 import sys
 import tkinter
 import types
@@ -67,7 +68,7 @@ class SignInBoxTests(unittest.TestCase):
         with mock.patch.object(L, 'shadnet_check_login', side_effect=ConnectionRefusedError(10061, 'refused')):
             button(self.box, 'Sign in').invoke()
             run_ui_calls(self.app)
-        self.assertTrue(any(t.startswith('SuperMedo Server could not be reached') for t in texts(self.box)))
+        self.assertTrue(any(t.startswith('Mz Server could not be reached') for t in texts(self.box)))
         self.signed.assert_not_called()
 
     def test_a_new_account(self):
@@ -81,14 +82,18 @@ class SignInBoxTests(unittest.TestCase):
         self.assertEqual(self.account(), ('NewHunter', 'secret'))
         self.signed.assert_called_once()
 
-    def test_discord_after_the_box_is_gone_still_keeps_the_account(self):
-        with mock.patch.object(L, 'discord_sign_in', return_value=('Hunter', 'secret')), \
-                mock.patch('webbrowser.open'):
-            button(self.box, 'Sign in with Discord').invoke()
-            self.parent.destroy()
-            run_ui_calls(self.app)
-        self.assertEqual(self.account(), ('Hunter', 'secret'))
-        self.signed.assert_not_called()  # its window is gone
+    def test_mz_server_no_discord_and_the_account_page(self):
+        # Discord signs in through SuperMedo's game server: not offered with Mz Server. A new account is made on
+        # Mz Server's page.
+        self.assertFalse([w for w in widgets(self.box) if w.winfo_class() == 'TButton'
+                          and str(w.cget('text')) == 'Sign in with Discord'])
+        link, = [w for w in widgets(self.box) if w.winfo_class() == 'Label'
+                 and str(w.cget('text')).startswith('No account yet? Make one on bbregister.mzing.dev')]
+        # The click's callback as Tk would call it (the test window is never shown, so no real click arrives).
+        callback = re.search(r'\[(\S+)', link.bind('<Button-1>')).group(1)
+        with mock.patch('webbrowser.open') as browser:
+            link.tk.call(callback, *['0'] * len(link._subst_format))
+        browser.assert_called_once_with('https://bbregister.mzing.dev')
 
 
 class PlayWithoutAccountTests(unittest.TestCase):
@@ -145,10 +150,10 @@ class SeamlessPartyTests(unittest.TestCase):
                                        collect=mock.Mock())
         app.build_online()
         page = app.pages['online']
-        for pool in ('supermedo', 'seamless'):
+        for pool, shown_there in (('supermedo', False), ('seamless', True)):  # Mz Server: no SuperMedo party
             app.var('online_pool', 'app').set(pool)
             label, = [w for w in widgets(page) if w.winfo_class() == 'TLabel' and w.cget('text') == 'Your party']
-            self.assertTrue(label.grid_info(), pool)  # gridded, not removed
+            self.assertEqual(bool(label.grid_info()), shown_there, pool)  # gridded, or removed
         shown = [' '.join(t.split()) for t in texts(page)]  # wrapped lines joined again
         self.assertTrue(any("rings the Hunt Bell" in t and "party's host" in t for t in shown))
         # A new character rings them first in the Hunter's Dream, where BBSC hands its kit out.

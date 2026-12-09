@@ -2881,7 +2881,7 @@ class SetupGuide:
         played.pack_options = {'fill': 'x', 'pady': (0, px(14))}
         if origin != 'new':
             played.pack(fill='x', pady=(0, px(14)))
-        if not self.online_offered and self.first:  # on by default (SuperMedo Server), once
+        if not self.online_offered and self.first:  # on by default (Mz Server), once
             self.online_offered = True
             app.var('online', 'app').set(True)
             app.var('online_pool', 'app').set('supermedo')
@@ -2894,8 +2894,8 @@ class SetupGuide:
         if pool.get() in ('supermedo', 'seamless'):
             # The account's three ways in (bbport_signin): online on without an account stayed offline without a
             # word, and Discord alone left a player with an account of their own to find the Online page.
-            tk.Label(online, text=_('With SuperMedo Server or Seamless co-op: one free account. Sign in with '
-                                    'Discord or with your Online ID and password, or make one.'), bg=theme.CARD,
+            tk.Label(online, text=_('With Mz Server: one free account. Sign in with your Online ID and password, '
+                                    'or make one on bbregister.mzing.dev.'), bg=theme.CARD,
                      fg=theme.TEXT_SOFT, font=(theme.BODY, 9), justify='left',
                      wraplength=px(660)).pack(anchor='w', pady=(px(6), 0))
             status = tk.Label(online, text='', bg=theme.CARD, fg=theme.GOLD_LIGHT, font=(theme.BODY_SEMI, 10))

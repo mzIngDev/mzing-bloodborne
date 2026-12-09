@@ -6,6 +6,7 @@
 #include <condition_variable>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <map>
 #include <memory>
@@ -885,7 +886,11 @@ void SetMmShadNetClient(std::shared_ptr<ShadNet::ShadNetClient> client,
     NpSignaling::Transport::SetPeerResolver(matching2_enabled ? RequestSignalingInfos : nullptr);
     NpSignaling::Transport::SetMatching2Enabled(matching2_enabled);
     NpSignaling::Transport::SetMmServerEndpoint(server_addr, server_udp_port);
-    Net::SetP2PRelayServer(server_addr, server_udp_port);
+    // bbport: BB_SHADNET_RELAY=0 for a server without the SuperMedo relay ("SMRL" frames): its peers stay
+    // on the direct way instead of switching to a relay that drops everything after 4 s.
+    const char* relay = std::getenv("BB_SHADNET_RELAY");
+    const bool use_relay = !relay || std::strcmp(relay, "0") != 0;
+    Net::SetP2PRelayServer(use_relay ? server_addr : 0, use_relay ? server_udp_port : 0);
     if (!matching2_enabled) {
         StopMatching2SignalingRuntime();
     }

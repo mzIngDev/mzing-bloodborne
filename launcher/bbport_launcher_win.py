@@ -52,10 +52,13 @@ BETA_PAGE = 'https://github.com/Bloodborne-Port-supermedo/bbport-supermedo/relea
 # "bloodborne" is the picture). Empty: no Discord status, and its setting is not shown.
 DISCORD_APPLICATION_ID = '1563260197835907232'
 # Co-op: the community server that answers the game's own server requests.
-COMMUNITY_SERVER = 'https://game.supermedo.com'
+# Mz Server (bb.mzing.dev): the game server, its shadNet server and its account page. The pool keeps its old name
+# 'supermedo' in the settings, so the launcher's account, sign-in and checks work unchanged.
+COMMUNITY_SERVER = 'http://bb.mzing.dev'
+MZ_REGISTER_URL = 'https://bbregister.mzing.dev'
 # SuperMedo Server: the shadNet server (accounts, bells and summons) and the game server above,
 # both supermedo.com's own.
-SUPERMEDO_SERVER, SUPERMEDO_WEBAPI = 'np.supermedo.com:31313', 'http://np.supermedo.com:31315'
+SUPERMEDO_SERVER, SUPERMEDO_WEBAPI = 'bb.mzing.dev:31313', 'http://bb.mzing.dev:31315'
 # The Russia route (Online page, SuperMedo Server only): a relay in Almaty, Kazakhstan that forwards the SuperMedo
 # server's game ports (31313, 31314 UDP, 31315, 443, 18671, 20443) to it, for players whose network blocks the
 # server's own address (2026-11-08). Only the address the game and the launcher connect to changes: TLS still
@@ -65,8 +68,9 @@ RUSSIA_RELAY_HOSTS = ('np.supermedo.com', 'game.supermedo.com')
 
 
 def relay_routes(s):
-    """{host: relay address} while the Russia route is on with SuperMedo Server, else {}."""
-    if s.get('online_relay') and s.get('online_pool', 'supermedo') in ('supermedo', 'seamless'):
+    """{host: relay address} while the Russia route is on with SuperMedo Server, else {}. Never with Mz Server: the
+    relay forwards to SuperMedo's servers only."""
+    if False and s.get('online_relay') and s.get('online_pool', 'supermedo') in ('supermedo', 'seamless'):
         return {host: RUSSIA_RELAY for host in RUSSIA_RELAY_HOSTS}
     return {}
 # SuperMedo Seamless co-op (beta): BBSC's seamless co-op on supermedo.com's own seamless server, with the same
@@ -1033,7 +1037,7 @@ def signed_out_server(s):
     pool = chosen_pool(s)
     if not s.get('online') or pool != 'supermedo' or pool_account(s):
         return ''
-    return 'SuperMedo Server'
+    return 'Mz Server'
 
 
 # The Online page's settings in settings.json. A co-op tool (Seamless co-op) writes shadNet's there; the pool and
@@ -1424,9 +1428,10 @@ def game_environment(s, graphics=None):
         env['BB_SHADNET_PASSWORD'] = str(s['online_password'])
         env['BB_UPNP'] = '1' if s['online_upnp'] else '0'
         env['BB_COMMUNITY_SERVER'] = game_server(s)
-        if s.get('online_pool', 'supermedo') == 'supermedo':  # SuperMedo Server: its own addresses and account
+        if s.get('online_pool', 'supermedo') == 'supermedo':  # Mz Server: its own addresses and account
             env['BB_SHADNET_SERVER'] = SUPERMEDO_SERVER
             env['BB_SHADNET_WEBAPI'] = SUPERMEDO_WEBAPI
+            env['BB_SHADNET_RELAY'] = '0'  # no SuperMedo relay ("SMRL") there: peers stay on the direct way
             env['BB_SHADNET_NPID'] = str(s.get('supermedo_npid', '')).strip()
             env['BB_SHADNET_PASSWORD'] = str(s.get('supermedo_pass', ''))
             if routes := relay_routes(s):  # the Russia route: the relay's address, the hosts' names
@@ -3371,8 +3376,8 @@ class Launcher(bbport_setup.SetupMixin, bbport_help.HelpMixin, bbport_search.Sea
         bbsc = started_by_bbsc()
         if not bbsc and pool.get() == 'shadnet':
             pool.set('supermedo')
-        tabs.append(('supermedo', _('SuperMedo Server'),
-                     _("SuperMedo Server (recommended): supermedo.com's own servers, with a free account made below.")))
+        tabs.append(('supermedo', _('Mz Server'),
+                     _('Mz Server (recommended): bb.mzing.dev, with a free account made on its page.')))
         if BBSC_LAUNCH.exists():
             tabs.append(('seamless', _('SuperMedo Seamless co-op (beta)'),
                          _('SuperMedo Seamless co-op (beta): BBSC seamless co-op (up to 5 hunters through deaths, '
@@ -3445,8 +3450,8 @@ class Launcher(bbport_setup.SetupMixin, bbport_help.HelpMixin, bbport_search.Sea
         # another PC: the launcher had only Discord and sign-up), and a new account, folded until asked for.
         # Its own settings, not the shadNet boxes (a co-op tool writes those).
         npid_var, password_var = self.var('supermedo_npid', 'app'), self.var('supermedo_pass', 'app')
-        self.section(f, _('SuperMedo account'))
-        self.note(f, _('One account for SuperMedo Server and Seamless co-op.'), top=0)
+        self.section(f, _('Mz Server account'))
+        self.note(f, _('The account made on bbregister.mzing.dev.'), top=0)
         group('supermedo')
         # Sign out stays beside the name, greyed out while nobody is signed in: hidden, the search ranked it
         # behind other answers to "how do I sign out".
@@ -3474,7 +3479,7 @@ class Launcher(bbport_setup.SetupMixin, bbport_help.HelpMixin, bbport_search.Sea
         sign_out_button = ttk.Button(account, text=_('Sign out'), command=sign_out)
         sign_out_button.pack(side='left', padx=(px(14), 0))
         self.row(f, _('Account'), account, key='supermedo_npid')
-        self.index_entry(sign_out_button, _('Sign out'), _('SuperMedo account'), key='button:signout')
+        self.index_entry(sign_out_button, _('Sign out'), _('Mz Server account'), key='button:signout')
         group('supermedo')
         discord_line = self.wrap_within(ttk.Label(f, text='', style='Muted.TLabel', justify='left', anchor='w'), 560)
 
@@ -3500,9 +3505,10 @@ class Launcher(bbport_setup.SetupMixin, bbport_help.HelpMixin, bbport_search.Sea
         button.pack(side='left')
         hint = _('Discord makes your SuperMedo account the first time, named after your Discord name; nothing to '
                  'remember. Sign in again on any PC.')
-        self.index_entry(button, _('Sign in with Discord'), hint, key='button:signin_supermedo')
+        # Not in the search: hidden with Mz Server (the Online ID's Sign in holds the sign-in's key below).
         self.row(f, 'Discord', buttons, hint, key='supermedo_npid')
         discord_line.grid(row=self.next_row(f), column=1, sticky='we', pady=(6, 0))
+        group('discord')  # SuperMedo's own sign-in (game.supermedo.com): shown with no pool on Mz Server
         # The Online ID and its password: checked with the server's own login before they are kept, so a typo
         # never leaves the game to fail at the start (the game logs in with exactly these).
         login_npid, login_password = self.tk.StringVar(value=''), self.tk.StringVar(value='')
@@ -3532,7 +3538,7 @@ class Launcher(bbport_setup.SetupMixin, bbport_help.HelpMixin, bbport_search.Sea
         login_button.pack(side='left', padx=(px(8), 0))
         self.row(f, _('Password'), login_row,
                  _('An account made here, on another PC or before: its Online ID and password.'), key='supermedo_npid')
-        self.index_entry(login_button, _('Online ID and password'), _('Sign in'), key='button:signin_password')
+        self.index_entry(login_button, _('Online ID and password'), _('Sign in'), key='button:signin_supermedo')
         login_line.grid(row=self.next_row(f), column=1, sticky='we', pady=(4, 0))
         # A new account: a gold link opens its boxes (most players sign in with Discord).
         register_link = self.tk.Label(f, text='', bg=PANEL, fg=GOLD, cursor='hand2', font=(theme.BODY_MEDIUM, 9))
@@ -3543,7 +3549,7 @@ class Launcher(bbport_setup.SetupMixin, bbport_help.HelpMixin, bbport_search.Sea
         def toggle_register(_e=None, show=None):
             register_open[0] = (not register_open[0]) if show is None else show
             show_account()
-        register_link.bind('<Button-1>', toggle_register)
+        register_link.bind('<Button-1>', lambda _e: webbrowser.open(MZ_REGISTER_URL))  # Mz Server's own page
         sign_up = self.wrap_within(ttk.Label(f, text='', style='Muted.TLabel', justify='left', anchor='w'), 560)
         new_npid, new_password, email = (self.tk.StringVar(value='') for _n in range(3))
 
@@ -3589,7 +3595,7 @@ class Launcher(bbport_setup.SetupMixin, bbport_help.HelpMixin, bbport_search.Sea
             for name, wanted in (('supermedo_out', not signed_in), ('register', not signed_in and register_open[0])):
                 for widget in groups.get(name, []):
                     widget.grid() if wanted else widget.grid_remove()
-            register_link.configure(text=_('No account yet? Make one') + ('  ⌄' if register_open[0] else '  ›'))
+            register_link.configure(text=_('No account yet? Make one on bbregister.mzing.dev') + '  ›')
         show_signed()
         self.build_party(f, npid_var, password_var)
         group('party')
@@ -3645,7 +3651,7 @@ class Launcher(bbport_setup.SetupMixin, bbport_help.HelpMixin, bbport_search.Sea
                     text = server_check(address, webapi, game)
                     if pool_name in ('supermedo', 'seamless'):
                         text += '\n' + (_('Signed in as {}').format(supermedo_name) if supermedo_name else
-                                        _('Not signed in: sign in with Discord, or create an account below.'))
+                                        _('Not signed in: sign in below, or make an account on bbregister.mzing.dev.'))
                     if pool_name == 'shadnet' and own and values['online_webapi'].strip() \
                             and values['online_webapi'].strip() != webapi:
                         text += '\n' + _('The WebAPI box holds the game server address; it is ignored.')
@@ -3661,7 +3667,7 @@ class Launcher(bbport_setup.SetupMixin, bbport_help.HelpMixin, bbport_search.Sea
         self.note(f, _('Everyone in a session needs the same game version (1.09) and the same server.') + ' ' +
                   _('Cheats, debug features and third-party patches run offline only.'))
         shown = {'shadnet': {'account', 'shadnet', 'servers', 'upnp'},
-                 'supermedo': {'supermedo', 'supermedo_out', 'register', 'party', 'upnp', 'relay'},
+                 'supermedo': {'supermedo', 'supermedo_out', 'upnp'},  # Mz Server: no SuperMedo party or relay
                  'seamless': {'supermedo', 'supermedo_out', 'register', 'party', 'seamless', 'upnp'}}
 
         def show_state(*_args):
@@ -3697,7 +3703,7 @@ class Launcher(bbport_setup.SetupMixin, bbport_help.HelpMixin, bbport_search.Sea
         show_pool()
         # The other pools' rows stay findable ("sign in" while another pool is chosen): the search says
         # which pool they need and marks "Play with". An own server's only while it can be chosen.
-        only = {'supermedo': _('only with SuperMedo Server'),
+        only = {'supermedo': _('only with Mz Server'),
                 'shadnet': _('only with an own server') if bbsc else None,
                 'seamless': _('only with SuperMedo Seamless co-op')}
         for name, widgets in groups.items():

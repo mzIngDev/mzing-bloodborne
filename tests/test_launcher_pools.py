@@ -25,7 +25,7 @@ class PoolTests(unittest.TestCase):
         self.assertEqual(L.chosen_pool(old), 'supermedo')
         self.assertEqual(L.pool_account(old), '')
         self.assertTrue(L.needs_sign_in(old))
-        self.assertEqual(L.signed_out_server(old), 'SuperMedo Server')
+        self.assertEqual(L.signed_out_server(old), 'Mz Server')  # the pool plays on Mz Server now
         self.assertEqual(L.pool_account({**old, 'supermedo_npid': 'n', 'supermedo_pass': 'p'}), 'n')
 
     def test_supermedo_server_first(self):
@@ -39,8 +39,13 @@ class PoolTests(unittest.TestCase):
         self.assertEqual((env['BB_SHADNET_SERVER'], env['BB_COMMUNITY_SERVER']), (L.SUPERMEDO_SERVER, L.COMMUNITY_SERVER))
         self.assertTrue(env['BB_CLIENT_VERSION'].startswith('bbport/'))
 
-    def test_the_game_server_is_supermedo_servers(self):
-        self.assertIn('supermedo.com', L.COMMUNITY_SERVER)
+    def test_the_game_server_is_mz_servers(self):
+        self.assertEqual(L.COMMUNITY_SERVER, 'http://bb.mzing.dev')
+        self.assertEqual((L.SUPERMEDO_SERVER, L.SUPERMEDO_WEBAPI), ('bb.mzing.dev:31313', 'http://bb.mzing.dev:31315'))
+
+    def test_mz_server_without_the_supermedo_relay(self):
+        env = L.game_environment({**L.APP_DEFAULTS, 'online': True, 'online_pool': 'supermedo'})
+        self.assertEqual(env['BB_SHADNET_RELAY'], '0')
 
     def test_a_start_moves_dead_ends_to_supermedo_server(self):
         """Beta 8 testers could not play online: an earlier launcher left them on shadNet without own servers,

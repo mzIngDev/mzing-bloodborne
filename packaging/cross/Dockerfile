@@ -39,3 +39,6 @@ RUN mkdir /opt/wincase && for h in Windows.h Shlobj.h Ws2tcpip.h; do \
         printf '#include <%s>\n' "$(echo "$h" | tr A-Z a-z)" > "/opt/wincase/$h"; done
 ENV PATH=/opt/llvm-mingw/bin:/opt/protoc/bin:/usr/local/bin:/usr/bin WINEDEBUG=-all WINEDLLOVERRIDES="mscoree,mshtml="
 RUN install -d -m777 /home/builder
+# A virtual display for the launcher's tests under Wine (Tk windows): xvfb-run. Its own layer at the end, so that
+# the layers above stay cached.
+RUN pacman -Sy --noconfirm --needed xorg-server-xvfb xorg-xauth && pacman -Scc --noconfirm

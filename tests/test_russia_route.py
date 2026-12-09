@@ -1,4 +1,4 @@
-"""The Russia route (Online page, SuperMedo Server): the game and the launcher reach the SuperMedo hosts
+"""The Russia route (Online page, SuperMedo Server; off with Mz Server, which it does not reach): the game and the launcher reach the SuperMedo hosts
 through the relay's address, the hosts' names kept for TLS and HTTP (launcher/bbport_launcher_win.py
 relay_routes, launcher/bbport_tls.py set_routes)."""
 from paths import ROOT
@@ -29,13 +29,12 @@ class RussiaRouteEnvironmentTests(unittest.TestCase):
         self.assertNotIn('BB_HOST_ROUTES', env)
         self.assertEqual(env['BB_COMMUNITY_SERVER'], L.COMMUNITY_SERVER)
 
-    def test_on_the_relay_for_both_hosts(self):
+    def test_never_with_mz_server(self):
+        # The relay forwards to SuperMedo's servers only: Mz Server is reached directly, the box on or off.
         env = self.environment(online_relay=True)
-        self.assertEqual(env['BB_SHADNET_SERVER'], f'{L.RUSSIA_RELAY}:31313')
-        self.assertEqual(env['BB_SHADNET_WEBAPI'], f'http://{L.RUSSIA_RELAY}:31315')
-        self.assertEqual(env['BB_HOST_ROUTES'],
-                         f'np.supermedo.com={L.RUSSIA_RELAY},game.supermedo.com={L.RUSSIA_RELAY}')
-        self.assertEqual(env['BB_COMMUNITY_SERVER'], L.COMMUNITY_SERVER)  # the name, for its certificate
+        self.assertEqual((env['BB_SHADNET_SERVER'], env['BB_SHADNET_WEBAPI']),
+                         (L.SUPERMEDO_SERVER, L.SUPERMEDO_WEBAPI))
+        self.assertNotIn('BB_HOST_ROUTES', env)
 
     def test_only_with_supermedo_server(self):
         for pool in ('seamless', 'shadnet'):
@@ -52,7 +51,7 @@ class LauncherRoutesTests(unittest.TestCase):
         bbport_tls.set_routes({})
 
     def test_a_routed_host_connects_to_the_relay(self):
-        bbport_tls.set_routes(L.relay_routes({'online_relay': True, 'online_pool': 'supermedo'}))
+        bbport_tls.set_routes({host: L.RUSSIA_RELAY for host in L.RUSSIA_RELAY_HOSTS})
         self.assertEqual(bbport_tls.routed(('game.supermedo.com', 443)), (L.RUSSIA_RELAY, 443))
         self.assertEqual(bbport_tls.routed(('NP.supermedo.com', 31313)), (L.RUSSIA_RELAY, 31313))
         self.assertEqual(bbport_tls.routed(('github.com', 443)), ('github.com', 443))
@@ -88,9 +87,9 @@ class SeamlessRouteTests(unittest.TestCase):
             self.assertEqual(json.loads(Path(path).read_text(encoding='utf-8')),
                              {Y.GAME_SERVER: f'http://{L.RUSSIA_RELAY}:40443'})
 
-    def test_the_launcher_routes_with_the_seamless_pool_too(self):
-        self.assertTrue(L.relay_routes({'online_relay': True, 'online_pool': 'seamless'}))
-        self.assertFalse(L.relay_routes({'online_relay': True, 'online_pool': 'shadnet'}))
+    def test_the_launcher_never_routes(self):
+        for pool in ('supermedo', 'seamless', 'shadnet'):  # Mz Server and the others: never the relay
+            self.assertFalse(L.relay_routes({'online_relay': True, 'online_pool': pool}), pool)
 
 
 if __name__ == '__main__':

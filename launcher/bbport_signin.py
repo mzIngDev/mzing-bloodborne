@@ -27,7 +27,7 @@ def password_problem(npid, password):
     try:
         return L.shadnet_check_login(L.SUPERMEDO_SERVER, npid, password)
     except OSError as error:
-        return _('SuperMedo Server could not be reached: {}').format(L.error_text(error))
+        return _('Mz Server could not be reached: {}').format(L.error_text(error))
     except Exception as error:  # an answer that is not shadNet's
         return _('Sign-in failed: {}').format(L.error_text(error))
 
@@ -37,7 +37,7 @@ def register_problem(npid, password, mail):
     try:
         return L.shadnet_register(L.SUPERMEDO_SERVER, npid, password, mail)
     except OSError as error:
-        return _('SuperMedo Server could not be reached: {}').format(L.error_text(error))
+        return _('Mz Server could not be reached: {}').format(L.error_text(error))
     except Exception as error:  # an answer that is not shadNet's (struct.error)
         return _('The account could not be created: {}').format(L.error_text(error))
 
@@ -84,11 +84,11 @@ def build(app, parent, bg, on_signed, accent='Accent.TButton'):
                 return
             app.ui_calls.put(lambda: signed(npid, password))
         threading.Thread(target=work, daemon=True).start()
-    ttk.Button(box, text=_('Sign in with Discord'), style=accent, command=discord).pack(anchor='w')
+    # Mz Server: no Discord sign-in (it goes through SuperMedo's game server); discord() stays for the tests.
 
     # The Online ID and its password, checked with the server's own login before they are kept.
     login = tk.Frame(box, bg=bg)
-    login.pack(anchor='w', pady=(px(12), 0))
+    login.pack(anchor='w')
     login_npid, login_password = tk.StringVar(value=''), tk.StringVar(value='')
 
     def password_sign_in():
@@ -122,8 +122,9 @@ def build(app, parent, bg, on_signed, accent='Accent.TButton'):
         is_open[0] = not is_open[0]
         link.configure(text=_('No account yet? Make one') + ('  ⌄' if is_open[0] else '  ›'))
         new.pack(anchor='w', pady=(px(6), 0), after=link) if is_open[0] else new.pack_forget()
-    link.bind('<Button-1>', toggle)
-    link.configure(text=_('No account yet? Make one') + '  ›')
+    # Mz Server's accounts are made on its page (toggle and the boxes stay for the tests).
+    link.bind('<Button-1>', lambda _e: webbrowser.open(L.MZ_REGISTER_URL))
+    link.configure(text=_('No account yet? Make one on bbregister.mzing.dev') + '  ›')
 
     def create():
         npid, password, mail = new_npid.get().strip(), new_password.get(), email.get().strip()
@@ -162,8 +163,8 @@ def ask(app):
     win.resizable(False, False)
     body = tk.Frame(win, bg=bg, padx=px(22), pady=px(18))
     body.pack(fill='both', expand=True)
-    tk.Label(body, text=_('Online play needs a free SuperMedo account: one for SuperMedo Server and Seamless '
-                          'co-op. Sign in or make one here.'), bg=bg, fg=theme.TEXT_STRONG,
+    tk.Label(body, text=_('Online play needs a free Mz Server account. Sign in here, or make one on '
+                          'bbregister.mzing.dev.'), bg=bg, fg=theme.TEXT_STRONG,
              font=(theme.BODY_SEMI, 10), justify='left', wraplength=px(520)).pack(anchor='w', pady=(0, px(14)))
     answer = [None]
 

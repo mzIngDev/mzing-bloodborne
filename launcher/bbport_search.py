@@ -137,10 +137,10 @@ WORDS = {
     'supermedo_npid': 'konto account supermedo npid',
     # the Online page's buttons ("log in" is joined to "login" in query_words); "melde" and "logge" for "wie melde
     # ich mich an", whose "an" is a stop word ("melden" alone is a report)
-    'button:signin_supermedo': 'sign signin login einloggen anmelden anmeldung melde logge discord supermedo account '
-                               'konto connexion connecter iniciar sesion entrar accedi zaloguj войти вход',
-    'button:signin_password': 'sign signin login einloggen anmelden anmeldung passwort password kennwort online id '
-                              'npid supermedo account konto connexion mot de passe contrasena senha haslo пароль войти',
+    # Mz Server: the Online ID and password sign-in (no Discord there) under the sign-in's key.
+    'button:signin_supermedo': 'sign signin login einloggen anmelden anmeldung melde logge mz account konto connexion '
+                               'connecter iniciar sesion entrar accedi zaloguj войти вход passwort password kennwort '
+                               'online id npid mot de passe contrasena senha haslo пароль',
     'button:signout': 'logout signout abmelden ausloggen account konto wechseln switch deconnexion выйти',
     'button:create_account': 'account konto registrieren registrierung register signup erstellen anlegen neu new '
                              'create supermedo email compte cuenta conta аккаунт',
