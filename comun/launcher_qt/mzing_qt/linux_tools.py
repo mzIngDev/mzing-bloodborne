@@ -13,11 +13,12 @@ import threading
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QTimer, Signal
-from PySide6.QtWidgets import QFileDialog
+from PySide6.QtCore import QObject, QTimer, Qt, Signal
+from PySide6.QtGui import QColor
+from PySide6.QtWidgets import QColorDialog, QFileDialog, QHBoxLayout, QPushButton, QWidget
 
 from .i18n import tr
-from .widgets import Alert
+from .widgets import Alert, Row, Switch
 
 ATLAS_STEPS = {'uv': 'Downloading uv', 'python': 'Installing Python', 'packages': "Installing the generator's libraries",
                'maps': 'Making the maps', 'names': "Names in the game's language", 'art': "The map's art",
@@ -41,7 +42,7 @@ class LinuxTools:
         self.backend = window.backend
         self.port = window.backend.port
         self.signals = Signals()
-        self.signals.line.connect(window.log.appendPlainText)
+        self.signals.line.connect(lambda text: window.log.appendPlainText(text))  # the Log is made later
         self.signals.done.connect(lambda finish: finish())
         self.atlas = None  # the running preparation (subprocess.Popen)
 
@@ -341,6 +342,53 @@ class LinuxTools:
             self.alert("Map (Hunter's Atlas)", tr('Could not delete everything: the folder {} is left').format(left[0]))
         else:
             self.say('Maps deleted')
+
+    # ---- rows of their own (options.py: kind 'tool') --------------------------------------------
+    def ab_swap_row(self, o):
+        """Cross on the gamepad's b (east) button and circle on a (south): two bindings at once."""
+        ini = self.backend.ini
+        swapped = (ini.get('pad.cross') or '').casefold() == 'b' and (ini.get('pad.circle') or '').casefold() == 'a'
+        switch = Switch(swapped)
+
+        def toggled(on):
+            try:
+                self.backend.ini['pad.cross'] = 'b' if on else None  # None: back to the default
+                self.backend.set('ini', 'pad.circle', 'a' if on else None)
+            except OSError as error:
+                self.say(tr('Not saved: {}').format(error))
+        switch.toggled.connect(toggled)
+        return Row(o.label, o.help, switch)
+
+    def lightbar_row(self, o):
+        app = self.backend.app
+        holder = QWidget()
+        lay = QHBoxLayout(holder)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(12)
+        colour = QPushButton()
+        colour.setFixedSize(44, 28)
+        colour.setCursor(Qt.CursorShape.PointingHandCursor)
+        switch = Switch(bool(app.get('pad_lightbar')))
+
+        def paint(value):
+            colour.setStyleSheet(f'background: {value}; border-radius: 6px; border: 1px solid rgba(255,255,255,0.25);')
+        current = app.get('pad_lightbar_colour') or ''
+        paint(current if QColor.isValidColorName(current) else '#b00000')
+
+        def pick():
+            chosen = QColorDialog.getColor(QColor(app.get('pad_lightbar_colour') or '#b00000'), self.window,
+                                           tr(o.label))
+            if chosen.isValid():
+                paint(chosen.name())
+                self.window.store_app('pad_lightbar_colour', chosen.name())
+        colour.clicked.connect(pick)
+        switch.toggled.connect(lambda on: (colour.setEnabled(on), self.window.store_app('pad_lightbar', on)))
+        colour.setEnabled(switch.isChecked())
+        lay.addWidget(colour)
+        lay.addWidget(switch)
+        return Row(o.label, o.help, holder)
+
+    ROWS = {'ab_swap': ab_swap_row, 'lightbar': lightbar_row}
 
     ACTIONS = {'steam': add_to_steam, 'pkg': install_pkg, 'saves_export': export_saves,
                'saves_import_folder': import_saves_folder, 'saves_import_zip': import_saves_archive,

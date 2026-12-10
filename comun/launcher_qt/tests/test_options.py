@@ -46,7 +46,7 @@ class OptionsTest(unittest.TestCase):
                 for spec in specs:
                     for option in spec.options:
                         key = option.key_for(platform)
-                        if key is not None and not isinstance(option, O.Action):
+                        if key is not None and not isinstance(option, O.Action) and option.kind != 'tool':
                             with self.subTest(platform=platform, key=key):
                                 store = option.store_for(platform)
                                 self.assertIn(key, known[store], f'{platform}: {store} {key}')

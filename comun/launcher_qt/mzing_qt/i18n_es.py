@@ -456,3 +456,12 @@ ES.update({
     'Reaches the chosen server with these settings': 'Prueba el servidor elegido con estos ajustes',
     'The check stopped: {}': 'La prueba se detuvo: {}',
 })
+
+ES.update({
+    'Swap A and B': 'Intercambiar A y B',
+    'For Nintendo-style controllers: confirm on A, cancel on B. Applies when the game starts':
+        'Para mandos estilo Nintendo: confirmar con A, cancelar con B. Se aplica al iniciar el juego',
+    'Controller light bar colour': 'Color de la barra de luz del mando',
+    "DualShock 4 and DualSense; off: the player's colour. Applies when the game starts":
+        'DualShock 4 y DualSense; apagado: el color del jugador. Se aplica al iniciar el juego',
+})

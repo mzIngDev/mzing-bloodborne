@@ -74,6 +74,9 @@ class Window(QWidget):
         lay.addWidget(self.content, 1)
         self.toast = Toast(self.content)
 
+        if backend.platform == 'linux':  # before the pages: some of their rows are its own
+            from .linux_tools import LinuxTools
+            self.tools = LinuxTools(self)
         self.pages = {}
         for name in [n for n in self.names if n]:
             groups = O.PAGES.get(name)
@@ -112,9 +115,6 @@ class Window(QWidget):
         self.relay.line.connect(self.log.appendPlainText)
         self.relay.ended.connect(self.game_ended)
         self.relay.ui_2k.connect(self.ui_2k_done)
-        if backend.platform == 'linux':
-            from .linux_tools import LinuxTools
-            self.tools = LinuxTools(self)
         if backend.app.get('check_updates', True):
             QTimer.singleShot(1500, self.check_update)
         QTimer.singleShot(400, self.whats_new)
@@ -516,6 +516,8 @@ class Window(QWidget):
         key = o.key_for(platform)
         if key is None:
             return None
+        if getattr(o, 'kind', '') == 'tool':  # a row of the port's own tools (Linux: linux_tools.py)
+            return self.tools.ROWS[key](self.tools, o) if self.tools is not None else None
         if isinstance(o, O.Action):
             buttons = o.buttons.get(platform, []) if isinstance(o.buttons, dict) else o.buttons
             holder = QWidget()

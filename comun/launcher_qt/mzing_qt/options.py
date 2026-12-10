@@ -16,7 +16,7 @@ class Option:
     key: object                 # str, or {platform: key}
     label: str
     help: str = ''
-    kind: str = 'switch'        # switch, combo, spin, folder, text
+    kind: str = 'switch'        # switch, combo, spin, folder, text; tool: a row the port's tools make
     store: object = 'ini'      # 'ini' or 'app', or {platform: ...}
     choices: object = None      # [(value, text)], or {platform: [...]}; a str: a list the backend makes
                                 # at run time (Backend.listed: 'monitors', 'gpus', 'gamepads')
@@ -192,6 +192,10 @@ CONTROLS = [
         Option('button_prompts', 'Button prompts', '', 'combo',
                choices=[('auto', 'Automatic (by controller)'), ('playstation', 'PlayStation'), ('xbox', 'Xbox'),
                         ('switch', 'Nintendo Switch'), ('keyboard', 'Keyboard and mouse')]),
+        Option('ab_swap', 'Swap A and B', 'For Nintendo-style controllers: confirm on A, cancel on B. Applies when '
+               'the game starts', 'tool', platforms=LINUX),
+        Option('lightbar', "Controller light bar colour", "DualShock 4 and DualSense; off: the player's colour. "
+               'Applies when the game starts', 'tool', platforms=LINUX),
         Option('pad_swap_sticks', 'Swap the sticks', platforms=('linux',)),
         Option('pad_invert_look_x', 'Invert the controller camera horizontally', platforms=('linux',)),
         Option('pad_invert_look_y', 'Invert the controller camera vertically', platforms=('linux',)),
