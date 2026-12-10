@@ -33,16 +33,24 @@ class VersionTests(unittest.TestCase):
 
 class ReleaseTests(unittest.TestCase):
     def test_latest_release_and_its_appimage(self):
+        # mzing's repository holds both ports' releases: GitHub's newest may be the Windows one.
+        appimage = {'name': 'mzing-bloodborne-x86_64.AppImage', 'browser_download_url': 'https://example.invalid/a',
+                    'size': 9}
         with tempfile.TemporaryDirectory() as tmp:
-            reply = Path(tmp) / 'latest.json'
-            reply.write_text(json.dumps({
-                'tag_name': '0.5-linux.2', 'html_url': 'https://example.invalid/r',
-                'assets': [{'name': 'notes.txt', 'browser_download_url': 'x', 'size': 1},
-                           {'name': 'Bloodborne-bbport-x86_64.AppImage',
-                            'browser_download_url': 'https://example.invalid/a', 'size': 9}]}))
+            reply = Path(tmp) / 'releases.json'
+            reply.write_text(json.dumps([
+                {'tag_name': 'windows-v1.9.9.1', 'html_url': 'https://example.invalid/w',
+                 'assets': [{'name': 'mzing-bloodborne-windows-x64.zip', 'browser_download_url': 'z', 'size': 5}]},
+                {'tag_name': 'linux-v0.70-linux.12', 'html_url': 'https://example.invalid/r',
+                 'assets': [{'name': 'notes.txt', 'browser_download_url': 'x', 'size': 1}, appimage]},
+                {'tag_name': '0.70-linux.11', 'html_url': 'https://example.invalid/o', 'assets': [appimage]}]))
             latest = bbport_update.latest_release(reply.as_uri())
-        self.assertEqual(latest, {'tag': '0.5-linux.2', 'url': 'https://example.invalid/r',
+            reply.write_text('[]')
+            nothing = bbport_update.latest_release(reply.as_uri())
+        self.assertEqual(latest, {'tag': 'linux-v0.70-linux.12', 'url': 'https://example.invalid/r',
                                   'appimage': 'https://example.invalid/a', 'size': 9, 'date': ''})
+        self.assertFalse(bbport_update.is_newer(nothing['tag']))
+        self.assertTrue(bbport_update.is_newer('linux-v0.70-linux.12', '0.70-linux.11'))
 
     def test_releases_to_choose_from(self):
         # This fork's /releases reply of 2026-10-15, trimmed to the fields the launcher reads.

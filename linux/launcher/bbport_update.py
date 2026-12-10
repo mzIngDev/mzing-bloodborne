@@ -29,7 +29,8 @@ def _build():
 BUILD = _build()
 # The version as the About page shows it: a test build (a branch other than main) says which.
 VERSION_TEXT = f"{VERSION} (build {BUILD})" if BUILD else VERSION
-REPOSITORY = "ayozetr/bloodborne_linux"
+# mzing's repository: both ports' releases, the Linux ones tagged linux-v<VERSION> (linux-v0.70-linux.12).
+REPOSITORY = "mzIngDev/mzing-bloodborne"
 REPOSITORY_URL = f"https://github.com/{REPOSITORY}"
 UPSTREAM_URL = "https://github.com/deadinside28/bloodborne_pc"
 WINDOWS_URL = "https://github.com/Supermedo/bloodborne_pc"
@@ -38,7 +39,6 @@ LICENSE_URL = f"{REPOSITORY_URL}/blob/main/LICENSE"
 GUIDE_URL = "https://ayozetr.github.io/bloodborne_linux/"
 KOFI_URL = "https://ko-fi.com/ayozetr"
 RELEASES_URL = f"{REPOSITORY_URL}/releases"
-LATEST_API = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
 RELEASES_API = f"https://api.github.com/repos/{REPOSITORY}/releases?per_page=100"
 # The first release whose launcher updates itself: an older one (0.4-linux.1) could not come back.
 OLDEST_CHOICE = "0.5-linux.1"
@@ -46,7 +46,7 @@ OLDEST_CHOICE = "0.5-linux.1"
 
 def version_key(tag):
     """Comparable key of a tag (0.5-linux.1 -> (0, 5, 1)); None for another scheme."""
-    match = re.fullmatch(r"v?(\d+)\.(\d+)(?:\.(\d+))?-linux\.(\d+)", tag.strip())
+    match = re.fullmatch(r"(?:linux-)?v?(\d+)\.(\d+)(?:\.(\d+))?-linux\.(\d+)", tag.strip())
     if not match:
         return None
     major, minor, patch, build = match.groups()
@@ -73,9 +73,11 @@ def release_info(data):
             "size": asset and asset.get("size"), "date": (data.get("published_at") or "")[:10]}
 
 
-def latest_release(url=LATEST_API, timeout=10):
-    """The latest release (release_info)."""
-    return release_info(fetch_json(url, timeout))
+def latest_release(url=RELEASES_API, timeout=10):
+    """The newest Linux release (release_info), or {"tag": ""} without one. Not GitHub's "latest":
+    the repository's newest release may be the Windows port's."""
+    found = releases(url, timeout)
+    return found[0] if found else {"tag": "", "url": RELEASES_URL, "appimage": None, "size": None, "date": ""}
 
 
 def releases(url=RELEASES_API, timeout=10):
