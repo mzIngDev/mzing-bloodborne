@@ -532,6 +532,14 @@ NOTES['1.9.9'] = (
         'could hide the NVIDIA card ("no graphics card found").',
      ])])
 
+NOTES['0.1.5'] = (
+    None,
+    [('Seamless co-op', [
+        "The Kin and Bloodlust Bells can be rung in the Hunter's Dream again while signed in to the server "
+        "(Windows read the game's own check as unreadable and left them greyed).",
+        "Other Seamless co-op features that check where the game called them from work on Windows too.",
+        "The game's log says why a bell was left unusable.",
+     ])])
 NOTES['0.1.4'] = (
     None,
     [('Launcher', [
