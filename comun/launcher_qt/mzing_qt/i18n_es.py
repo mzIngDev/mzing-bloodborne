@@ -492,3 +492,12 @@ ES.update({
 })
 
 ES.update({"DLSS: NVIDIA's library": 'DLSS: biblioteca de NVIDIA', 'Choose file…': 'Elegir archivo…', 'Remove': 'Quitar'})
+
+ES.update({
+    'Gamepad buttons': 'Botones del mando', 'Which button does what; applies when the game starts':
+        'Qué hace cada botón; se aplica al iniciar el juego',
+    'Keys and mouse buttons': 'Teclas y botones del ratón', 'Which key does what; applies when the game starts':
+        'Qué hace cada tecla; se aplica al iniciar el juego',
+})
+ES.update({'Edit…': 'Editar…'})
+ES.update({'Close': 'Cerrar'})

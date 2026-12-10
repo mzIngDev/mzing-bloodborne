@@ -16,7 +16,8 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, QTimer, Qt, Signal
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QColorDialog, QFileDialog, QHBoxLayout, QPushButton, QWidget
+from PySide6.QtWidgets import (QColorDialog, QDialog, QFileDialog, QHBoxLayout, QPushButton, QScrollArea, QVBoxLayout,
+                               QWidget)
 
 from .i18n import tr
 from .widgets import Alert, Combo, Row, Switch
@@ -447,6 +448,7 @@ class LinuxTools:
         ini = self.backend.ini
         swapped = (ini.get('pad.cross') or '').casefold() == 'b' and (ini.get('pad.circle') or '').casefold() == 'a'
         switch = Switch(swapped)
+        self.ab_switch = switch  # the bindings' editor turns it as pad.cross and pad.circle change
 
         def toggled(on):
             try:
@@ -548,7 +550,125 @@ class LinuxTools:
         show()
         return row
 
-    ROWS = {'dlss_library': dlss_row, 'ab_swap': ab_swap_row, 'lightbar': lightbar_row, 'frame_generation': frame_gen_row}
+    # ---- key and button bindings (the GTK launcher's Assign / Add another / Reset) --------------
+    def binding_default(self, kind, name):
+        """An input's default binding: the keyboard's as the chosen layout has it."""
+        port = self.port
+        default = next(key if kind == 'key' else pad for n, _l, key, pad in port.CONTROLS if n == name)
+        if kind == 'key' and self.backend.ini.get('keyboard_layout') != 'classic':
+            default = port.KEY_DEFAULTS_07.get(name, default)
+        return default
+
+    def binding_text(self, kind, name):
+        ptr = self.port.tr
+        value = self.backend.ini.get(f'{kind}.{name}')
+        if value is None:
+            default = self.binding_default(kind, name)
+            return ptr("{} (по умолчанию)").format(default) if default else ptr("не назначено")
+        return value or ptr("не назначено")
+
+    def set_binding(self, kind, name, value):
+        """value: the binding, or None for the default."""
+        try:
+            self.backend.set('ini', f'{kind}.{name}', value)
+        except OSError as error:
+            self.say(tr('Not saved: {}').format(error))
+        if kind == 'pad' and name in ('cross', 'circle') and getattr(self, 'ab_switch', None) is not None:
+            ini = self.backend.ini
+            self.ab_switch.blockSignals(True)
+            self.ab_switch.setChecked((ini.get('pad.cross') or '').casefold() == 'b'
+                                      and (ini.get('pad.circle') or '').casefold() == 'a')
+            self.ab_switch.blockSignals(False)
+
+    def read_input(self, kind, done):
+        """Waits for a key or button (bb-gpu-capabilities --read-input) in a thread: done(name or None)."""
+        port = self.port
+        tool = port.PORT_DIR / ('bin' if port.PACKAGED else 'out') / 'bb-gpu-capabilities'
+
+        def work():
+            try:
+                out = subprocess.run([str(tool), '--read-input', kind], stdin=subprocess.DEVNULL,
+                                     capture_output=True, text=True, errors='replace').stdout
+            except OSError as error:
+                self.signals.done.emit(lambda: (self.say(port.tr("Не удалось запустить: {}").format(error)), done(None)))
+                return
+            words = out.strip().split(' ', 1)
+            self.signals.done.emit(lambda: done(words[1] if len(words) == 2 and words[0] == kind else None))
+        threading.Thread(target=work, daemon=True).start()
+
+    def bindings(self, kind, title):
+        """The bindings' editor: every input of `kind` ('key' or 'pad'), as the GTK launcher's expander."""
+        port, ptr = self.port, self.port.tr
+        dialog = QDialog(self.window)
+        dialog.setObjectName('alert')
+        dialog.setWindowTitle(title)
+        dialog.resize(640, 620)
+        outer = QVBoxLayout(dialog)
+        area = QScrollArea()
+        area.setWidgetResizable(True)
+        body = QWidget()
+        body.setObjectName('scrollBody')
+        lay = QVBoxLayout(body)
+        lay.setSpacing(6)
+        busy = []  # one key or button awaited at a time
+        for name, label, key_default, pad_default in port.CONTROLS:
+            if (key_default if kind == 'key' else pad_default) is None:
+                continue
+            holder = QWidget()
+            buttons = QHBoxLayout(holder)
+            buttons.setContentsMargins(0, 0, 0, 0)
+            row = Row(ptr(label), self.binding_text(kind, name), holder)
+
+            def assign(row=row, name=name, add=False):
+                if busy:
+                    return
+                busy.append(name)
+                row.subtitle.setText(ptr("Нажмите клавишу или кнопку… (Esc — отмена)"))
+
+                def got(new):
+                    busy.clear()
+                    if new is not None and add:
+                        current = self.backend.ini.get(f'{kind}.{name}')
+                        value = port.add_binding(self.binding_default(kind, name) if current is None else current, new)
+                        if value is None:
+                            self.say(ptr("Уже назначено, или достигнут предел ({}): сначала сбросьте")
+                                     .format(port.MAX_BINDINGS), 8)
+                        else:
+                            self.set_binding(kind, name, value)
+                    elif new is not None:
+                        self.set_binding(kind, name, new)
+                    row.subtitle.setText(self.binding_text(kind, name))
+                self.read_input(kind, got)
+
+            def reset(row=row, name=name):
+                self.set_binding(kind, name, None)
+                row.subtitle.setText(self.binding_text(kind, name))
+            for text, action in ((ptr("Назначить"), assign), (ptr("Добавить ещё"), lambda _c=False, a=assign: a(add=True)),
+                                 (ptr("Сбросить"), reset)):
+                button = QPushButton(text)
+                button.setCursor(Qt.CursorShape.PointingHandCursor)
+                button.setAccessibleName(f'{text}: {ptr(label)}')  # a screen reader says which input
+                button.clicked.connect(lambda _c=False, a=action: a())
+                buttons.addWidget(button)
+            lay.addWidget(row)
+        lay.addStretch(1)
+        area.setWidget(body)
+        outer.addWidget(area)
+        close = QPushButton(tr('Close'))
+        close.setObjectName('play')
+        close.clicked.connect(dialog.accept)
+        outer.addWidget(close, 0, Qt.AlignmentFlag.AlignRight)
+        dialog.exec()
+
+    def bindings_row(self, o):
+        kind = 'key' if o.key == 'key_bindings' else 'pad'
+        edit = QPushButton(tr('Edit…'))
+        edit.setObjectName('pill')
+        edit.setCursor(Qt.CursorShape.PointingHandCursor)
+        edit.clicked.connect(lambda: self.bindings(kind, tr(o.label)))
+        return Row(o.label, o.help, edit)
+
+    ROWS = {'key_bindings': bindings_row, 'pad_bindings': bindings_row, 'dlss_library': dlss_row, 'ab_swap': ab_swap_row, 'lightbar': lightbar_row, 'frame_generation': frame_gen_row}
 
     ACTIONS = {'steam': add_to_steam, 'pkg': install_pkg, 'saves_export': export_saves,
                'saves_import_folder': import_saves_folder, 'saves_import_zip': import_saves_archive,

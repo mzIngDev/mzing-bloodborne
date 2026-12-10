@@ -198,6 +198,8 @@ CONTROLS = [
         Option('button_prompts', 'Button prompts', '', 'combo',
                choices=[('auto', 'Automatic (by controller)'), ('playstation', 'PlayStation'), ('xbox', 'Xbox'),
                         ('switch', 'Nintendo Switch'), ('keyboard', 'Keyboard and mouse')]),
+        Option('pad_bindings', 'Gamepad buttons', 'Which button does what; applies when the game starts', 'tool',
+               platforms=LINUX),
         Option('ab_swap', 'Swap A and B', 'For Nintendo-style controllers: confirm on A, cancel on B. Applies when '
                'the game starts', 'tool', platforms=LINUX),
         Option('lightbar', "Controller light bar colour", "DualShock 4 and DualSense; off: the player's colour. "
@@ -225,6 +227,8 @@ CONTROLS = [
         app_combo('menu_key', 'In-game menu key', '', [(k, k) for k in ('Insert', 'Home', 'End', 'Delete')] +
                   [('PageUp', 'Page Up'), ('PageDown', 'Page Down')] +
                   [(f'F{n}', f'F{n}') for n in range(1, 13) if n not in (7, 8, 9)] + [('none', 'No key')], WINDOWS),
+        Option('key_bindings', 'Keys and mouse buttons', 'Which key does what; applies when the game starts', 'tool',
+               platforms=LINUX),
         Option('mouse_look', 'Mouse look', 'A click in the game window takes the mouse, F1 releases it',
                platforms=('linux',)),
         Option('mouse_sensitivity', 'Mouse sensitivity', '', 'spin', platforms=('linux',),
