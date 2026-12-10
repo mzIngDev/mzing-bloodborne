@@ -1,18 +1,12 @@
-# Bloodborne for Linux
-
-[![Total Download Count](https://img.shields.io/github/downloads/ayozetr/bloodborne_linux/total.svg?color=2ea44f)](https://github.com/ayozetr/bloodborne_linux/releases/latest)
-[![Latest Release](https://img.shields.io/github/v/release/ayozetr/bloodborne_linux.svg?color=8a2be2)](https://github.com/ayozetr/bloodborne_linux/releases/latest)
-[![License: GPL-3.0](https://img.shields.io/github/license/ayozetr/bloodborne_linux.svg?color=d73a49)](LICENSE)
-[![Platform: Linux | Steam Deck](https://img.shields.io/badge/platform-Linux%20%7C%20Steam%20Deck-blue.svg)](#features)
-[![Available on RecompLauncher](https://img.shields.io/badge/available%20on-RecompLauncher-26C6DA.svg)](https://recomplauncher.com/game/bloodborne-linux)
-[![Ko-fi](https://img.shields.io/badge/Ko--fi-support-FF5E5B.svg?logo=ko-fi&logoColor=white)](https://ko-fi.com/ayozetr)
+# mzing — Bloodborne for Linux
 
 The PlayStation 4 version of *Bloodborne* running natively on Linux. The game's own code runs
 directly on the CPU and its graphics are translated to Vulkan: it is not an emulator.
 
-This fork is built on [bbport](https://github.com/deadinside28/bloodborne_pc) by deadinside28. It
-adds improvements of its own, and others from the community, taken from pull requests and other
-projects ([credits](docs/CREDITS.md)).
+mzing is a fork of [ayozetr/bloodborne_linux](https://github.com/ayozetr/bloodborne_linux), built on
+[bbport](https://github.com/deadinside28/bloodborne_pc) by deadinside28, with improvements of its own
+(the Mz Server, bb.mzing.dev, by default) and others from the community, taken from pull requests and
+other projects ([credits](docs/CREDITS.md)). **[Download the latest version](../../releases/latest)**
 
 > **No game files are included.** You need your own decrypted dump of Bloodborne with update
 > 1.09, from a retail release ([which ones](docs/COMPATIBILITY.md)). Use a clean dump: one that

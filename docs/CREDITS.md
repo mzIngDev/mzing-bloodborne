@@ -1,12 +1,12 @@
 # Credits
 
-Everyone whose work is in this fork, and every project it took something from. Everyone listed
-under *People* and *Help and testing* also appears in the launcher's **About** section. Components and their licenses: [bbport's notes](../BBPORT.md#credits-and-licenses).
+Everyone whose work is in mzing, and every project it took something from. Components and their licenses: [bbport's notes](../BBPORT.md#credits-and-licenses).
 
 ## Projects
 
 | Project | What this fork takes from it |
 |---|---|
+| [ayozetr/bloodborne_linux](https://github.com/ayozetr/bloodborne_linux) | **Bloodborne for Linux**, the fork mzing for Linux continues: everything in it up to its 0.7 line. |
 | [deadinside28/bloodborne_pc](https://github.com/deadinside28/bloodborne_pc) | **bbport**, the native Linux port everything here is built on. Its README is [here](../BBPORT.md). |
 | [Supermedo/bloodborne_pc](https://github.com/Supermedo/bloodborne_pc) | The Windows port: online play, the cheats page, Add to Steam, the field of view, the game's audio at full level and many fixes. |
 | [Amanises-Yharnam-Together/BBSC-Yharnam-Together](https://github.com/Amanises-Yharnam-Together/BBSC-Yharnam-Together) | Yharnam Together, a seamless co-op for the Windows port: the fixes found in its copy of bbport and brought over here (Jin-Gu's game crash fixes by way of Supermedo, and others noted in the commits). |
