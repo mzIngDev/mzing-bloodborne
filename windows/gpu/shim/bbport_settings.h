@@ -173,7 +173,7 @@ struct Values {
     std::atomic<bool> sharp_ui{false};
     /// Field of view, percent of the game's (FovMin..FovMax), applied at once (bbport_live_fov.cpp).
     std::atomic<int> fov{FovDefault};
-    std::atomic<int> display_type{DisplayTv};
+    std::atomic<int> display_type{DisplayMonitor};  // mzing: made for PC; TV stays a choice
     /// bbport-pc: camera_fade, characters the camera comes close to turn see-through (bbport_live_fov.cpp).
     std::atomic<bool> camera_fade{true};
     /// FpsMode and frame cap (run.py at start; the launcher passes the same).

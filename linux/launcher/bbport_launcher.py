@@ -329,6 +329,8 @@ DEFAULTS = {
 # bbport.ini keys the launcher edits; the rest of the file is kept.
 INI_DEFAULTS = {
     "upscaler": "fsr4",
+    "display": "monitor",  # the game's defaults (gpu/shim/bbport_settings.h)
+    "camera_fade": "1",
     "preset": "4",
     "sharpen": "1",
     "sharpness": "0.50",

@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""mzing's shared launcher (Qt). Work in progress: Graphics and Controls read and write the port's
+settings; the other sections are still in the old launchers.
+
+    python3 mzing_launcher.py                # the window
+    python3 mzing_launcher.py --shots DIR    # a PNG of each page (QT_QPA_PLATFORM=offscreen)
+"""
+import subprocess
+import sys
+from pathlib import Path
+
+from PySide6.QtGui import QFont, QFontDatabase
+from PySide6.QtWidgets import QApplication
+
+from mzing_qt.backend import Backend
+from mzing_qt.widgets import QSS, HERE
+from mzing_qt.window import Window
+
+
+def launcher_font(app):
+    """Windows: Adwaita Sans (fonts/, OFL), GNOME's font. Linux: the desktop's font scaled by GNOME's text
+    scaling factor, as GTK draws it."""
+    if sys.platform == 'win32':
+        loaded = QFontDatabase.addApplicationFont(str(HERE / 'fonts' / 'AdwaitaSans-Regular.ttf'))
+        families = QFontDatabase.applicationFontFamilies(loaded) if loaded >= 0 else []
+        app.setFont(QFont(families[0] if families else 'Segoe UI Variable Text', 11))
+        return
+
+    def gsetting(key):
+        return subprocess.run(['gsettings', 'get', 'org.gnome.desktop.interface', key],
+                              capture_output=True, text=True, timeout=2).stdout.strip().strip("'")
+    try:
+        family, _, size = gsetting('font-name').rpartition(' ')
+        font = QFont(family)
+        font.setPointSizeF(float(size) * float(gsetting('text-scaling-factor') or 1))
+        app.setFont(font)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        pass
+
+
+def main(argv):
+    app = QApplication(argv[:1])
+    launcher_font(app)
+    app.setStyleSheet(QSS)
+    window = Window(Backend())
+    if '--shots' in argv:
+        out = Path(argv[argv.index('--shots') + 1])
+        out.mkdir(parents=True, exist_ok=True)
+        window.show()
+        for row, name in enumerate(window.names):
+            if name in ('graphics', 'controls'):
+                window.nav.setCurrentRow(row)
+                app.processEvents()
+                window.grab().save(str(out / f'{name}.png'))
+        return 0
+    window.show()
+    return app.exec()
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))

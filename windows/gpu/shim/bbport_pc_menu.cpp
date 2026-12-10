@@ -291,7 +291,7 @@ void DefaultSettings(int32_t* out) {
     out[ShowFps] = 0;
     out[Prompts] = BbSettings::PromptsAuto;
     out[Mute] = 0;
-    out[Display] = BbSettings::DisplayTv;
+    out[Display] = BbSettings::DisplayMonitor;
     out[CameraFade] = 1;
     out[Restart] = 0;
 }

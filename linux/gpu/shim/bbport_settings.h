@@ -179,7 +179,7 @@ struct Values {
     /// signal as the PS4 sends it (the default, as before); dark: lighter mid tones than tv, for
     /// monitors that show everything too dark.
     enum DisplayType : int { DisplayTv, DisplayMonitor, DisplayDark, DisplayCount };
-    std::atomic<int> display_type{DisplayTv};
+    std::atomic<int> display_type{DisplayMonitor};  // mzing: made for PC; TV stays a choice
     /// fov_scale: the camera's field of view, percent of the game's (the tangent of its half angle),
     /// live; the menus and the launcher show it as 0..10 (the old fov in degrees, scripts/fov.py, is gone).
     static constexpr int FovMin = 100, FovMax = 150, FovStep = 5;
