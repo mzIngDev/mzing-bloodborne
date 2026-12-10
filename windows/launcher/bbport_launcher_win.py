@@ -43,7 +43,7 @@ MAX_LOG_LINES = 6000
 NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 # mzing's version, shared with the Linux port (0.1.0); a change for Windows alone adds -windows.<N>
 # (0.1.0-windows.1). GitHub release tags are windows-v<VERSION>.
-VERSION = '0.1.5'
+VERSION = '0.1.4-windows.1'
 # A beta of VERSION (its number), or 0: shown as 'v1.9.5 beta 1', and the release of VERSION itself is
 # offered as its update.
 BETA = 0

@@ -532,7 +532,7 @@ NOTES['1.9.9'] = (
         'could hide the NVIDIA card ("no graphics card found").',
      ])])
 
-NOTES['0.1.5'] = (
+NOTES['0.1.4-windows.1'] = (
     None,
     [('Seamless co-op', [
         "The Kin and Bloodlust Bells can be rung in the Hunter's Dream again while signed in to the server "
