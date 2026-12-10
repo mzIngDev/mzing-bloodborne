@@ -44,6 +44,7 @@ class Window(QWidget):
         super().__init__()
         self.backend = backend
         self.switches = {}  # key: Switch, for options that turn one another off
+        self.tools = None   # the port's tools (Linux: linux_tools), once the Log exists
         self.setObjectName('window')
         self.setWindowTitle('Bloodborne')
         self.setWindowIcon(QIcon(str(art_path(backend).parent.parent / 'bloodborne.png')))
@@ -111,6 +112,9 @@ class Window(QWidget):
         self.relay.line.connect(self.log.appendPlainText)
         self.relay.ended.connect(self.game_ended)
         self.relay.ui_2k.connect(self.ui_2k_done)
+        if backend.platform == 'linux':
+            from .linux_tools import LinuxTools
+            self.tools = LinuxTools(self)
         if backend.app.get('check_updates', True):
             QTimer.singleShot(1500, self.check_update)
         QTimer.singleShot(400, self.whats_new)
@@ -590,6 +594,9 @@ class Window(QWidget):
             self.play.setEnabled(self.process is None and self.backend.game_found())
 
     def act(self, name):
+        if self.tools is not None and name in self.tools.ACTIONS:
+            self.tools.ACTIONS[name](self.tools)
+            return
         if name == 'classic':
             command, env = self.backend.classic_command()
             try:

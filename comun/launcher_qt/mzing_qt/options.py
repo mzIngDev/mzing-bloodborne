@@ -233,6 +233,8 @@ SETUP = [
         folder('game_dir', 'Game folder', 'The folder with eboot.bin'),
         folder('dlc_dir', 'Add-ons folder', 'The Old Hunters; empty: none'),
         folder('user_dir', 'Saves folder', 'Empty: the launcher\'s own'),
+        Action('Install from PKG', 'The game, its update and add-ons from .pkg files', [('pkg', 'Choose files…')],
+               LINUX),
     ]),
     GroupSpec('Languages', options=[
         Option('ui_language', 'Launcher language', '', 'combo', store='app', choices={
@@ -273,6 +275,10 @@ SETUP = [
         Option('saves_auto_backup_keep', 'Backups kept', 'The oldest go', 'spin', store='app', platforms=LINUX,
                low=1, high=50),
         app_switch('exit_backup', 'Back up the saves when the game closes', platforms=WINDOWS),
+        Action('Export saves', 'Into a .zip: a backup, or the saves for another computer',
+               [('saves_export', 'Export…')], LINUX),
+        Action('Import saves', 'From shadPS4, another port, a decrypted PS4 copy or a .zip exported here',
+               [('saves_import_folder', 'From a folder…'), ('saves_import_zip', 'From a .zip…')], LINUX),
     ]),
     GroupSpec('Playing', options=[
         Option('player_name', 'Player name', 'The name the game shows for you', 'text', store='app',
@@ -282,6 +288,8 @@ SETUP = [
         app_switch('discord_stats', "Show my hunter's stats on Discord", platforms=WINDOWS),
         app_switch('steam_overlay', 'Steam overlay', "Steam's button, FPS counter and screenshots when the game "
                    'starts from Steam', LINUX),
+        Action('Add to Steam', 'The game in the Steam library starts at once, with these settings',
+               [('steam', 'Add')], LINUX),
         app_combo('on_play', 'When the game starts', '', [('stay', 'Keep the launcher open'),
                   ('minimize', 'Minimize it'), ('close', 'Close it')], WINDOWS),
         app_switch('reopen_after_game', 'Open the launcher again when the game closes', 'With "Minimize it"',
@@ -336,6 +344,8 @@ ADVANCED = [
 ADVANCED.insert(0, GroupSpec('This PC', options=[
     Option('gpu', 'Graphics card', 'On a laptop with two: the dedicated one; applies when the game starts', 'combo',
            store='app', platforms=LINUX, choices='gpus'),
+    Action('Shader cache', 'Clear it if the picture breaks after a driver update; it is built again',
+           [('cache_clear', 'Clear')], LINUX),
     app_switch('skip_network_choice', 'Skip the "online / offline" choice', 'The game opens its main menu at once: '
                'online when online play is on, offline otherwise (game patch)', LINUX),
 ]))
@@ -356,10 +366,12 @@ MODS = [
         app_switch('mods_enabled', 'Load mods', 'Off: the game as it is, with the included mods only'),
         folder('mods_dir', 'Mods folder', 'Empty: the launcher\'s own'),
     ]),
-    GroupSpec("Map (Hunter's Atlas)", 'The maps are prepared in the classic launcher for now', [
+    GroupSpec("Map (Hunter's Atlas)", 'Made from your game files once (about 600 MB, a few minutes)', [
         app_switch('atlas', 'Map in the game', platforms=LINUX),
         app_switch('atlas_travel', 'Travel to lamps from the map', platforms=LINUX),
         app_switch('atlas_items', 'Items on the map', platforms=LINUX),
+        Action('Maps', 'Press Prepare again to cancel while they are made',
+               [('atlas_prepare', 'Prepare'), ('atlas_delete', 'Delete')], LINUX),
     ]),
     GroupSpec('Included mods', 'Mods that come with mzing, laid under your own mods', [
         Option('ui_2k', 'Mz UI 2K', 'Sharper menus, icons and item pictures for 1440p and 4K. Downloads its '

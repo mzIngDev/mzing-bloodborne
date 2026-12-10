@@ -1,0 +1,347 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""The Linux port's tools in the shared launcher: Add to Steam, Install from PKG, saves export and
+import, the shader cache and Hunter's Atlas's maps. Each does what the GTK launcher's button does,
+with the port's own modules (bbport_steam, save_import, bbport_cache, bbport_atlas_maps)."""
+import json
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+from PySide6.QtCore import QObject, QTimer, Signal
+from PySide6.QtWidgets import QFileDialog
+
+from .i18n import tr
+from .widgets import Alert
+
+ATLAS_STEPS = {'uv': 'Downloading uv', 'python': 'Installing Python', 'packages': "Installing the generator's libraries",
+               'maps': 'Making the maps', 'names': "Names in the game's language", 'art': "The map's art",
+               'install': 'Installing the maps'}
+ATLAS_ERRORS = {'game': 'No eboot.bin in the game folder',
+                'space': 'Not enough space in the data folder: about 900 MB are needed',
+                'uv': 'Could not download uv ({}). Check the internet connection and try again',
+                'python': 'Could not install Python ({}). Check the internet connection and try again',
+                'packages': "Could not install the generator's libraries ({}). Check the internet connection and "
+                            'try again'}
+
+
+class Signals(QObject):
+    line = Signal(str)
+    done = Signal(object)  # the job's callback result, on the window's thread
+
+
+class LinuxTools:
+    def __init__(self, window):
+        self.window = window
+        self.backend = window.backend
+        self.port = window.backend.port
+        self.signals = Signals()
+        self.signals.line.connect(window.log.appendPlainText)
+        self.signals.done.connect(lambda finish: finish())
+        self.atlas = None  # the running preparation (subprocess.Popen)
+
+    # ---- helpers --------------------------------------------------------------------------------
+    def say(self, text, seconds=6):
+        self.window.toast.show_text(text, seconds)
+
+    def alert(self, title, body):
+        Alert(self.window, title, body, [('ok', 'OK', True)]).exec()
+
+    def confirm(self, title, body, yes):
+        alert = Alert(self.window, title, body, [('cancel', 'Cancel', False), ('yes', yes, True)])
+        alert.exec()
+        return alert.choice == 'yes'
+
+    def game_running(self):
+        return self.window.process is not None or self.port.save_import.game_running()
+
+    def user_dir(self):
+        chosen = self.backend.get('app', 'user_dir')
+        return Path(chosen).expanduser() if chosen else self.port.DATA_DIR / 'user'
+
+    def run(self, command, on_line, finished, cwd=None, new_session=False):
+        """`command` in a thread: each output line to on_line (that thread) and the Log, then
+        finished(returncode) on the window's thread. Returns the process."""
+        process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                   stderr=subprocess.STDOUT, text=True, errors='replace', cwd=cwd,
+                                   start_new_session=new_session)
+
+        def work():
+            for text in process.stdout:
+                text = text.rstrip('\n')
+                on_line(text)
+                self.signals.line.emit(text)
+            code = process.wait()
+            self.signals.done.emit(lambda: finished(code))
+        threading.Thread(target=work, daemon=True).start()
+        return process
+
+    # ---- Steam ----------------------------------------------------------------------------------
+    def add_to_steam(self):
+        steam_mod = self.port.bbport_steam
+        steam = steam_mod.steam_folder()
+        configs = steam_mod.user_configs(steam) if steam else []
+        flatpak = bool(steam) and steam_mod.is_flatpak(steam)
+        if not configs or not steam_mod.steam_command(flatpak):
+            self.alert('Steam', 'Steam was not found (or no one has signed in to it yet)')
+            return
+        if flatpak and not steam_mod.flatpak_can_spawn():
+            if not self.confirm('Steam (Flatpak)', "Flatpak's Steam runs its games in its sandbox, without the game "
+                                "folder or the drivers: the shortcut has to start the game outside it "
+                                '(flatpak-spawn --host). For that Steam needs the org.freedesktop.Flatpak permission, '
+                                'with which it can start programs on your system. Give it?', 'Give the permission'):
+                return
+            try:
+                steam_mod.allow_flatpak_spawn()
+            except (OSError, subprocess.CalledProcessError) as error:
+                detail = getattr(error, 'stderr', '') or str(error)
+                self.alert('Steam', tr('Could not give Steam the permission: {}').format(str(detail).strip()))
+                return
+        if not steam_mod.steam_running():
+            self.write_steam(steam, configs, restart=False)
+            return
+        if not self.confirm('Steam', 'Steam has to be closed while the game is added; it starts again after. '
+                            'Close Steam?', 'Close Steam'):
+            return
+        steam_mod.shutdown_steam(flatpak)
+        tries = [60]
+
+        def poll():
+            if steam_mod.steam_running():
+                tries[0] -= 1
+                if tries[0] == 0:
+                    self.alert('Steam', 'Steam did not close. Close it yourself and try again')
+                    return
+                QTimer.singleShot(1000, poll)
+                return
+            QTimer.singleShot(1000, lambda: self.write_steam(steam, configs, restart=True))
+        QTimer.singleShot(500, poll)
+
+    def write_steam(self, steam, configs, restart):
+        try:
+            self.port.add_steam_shortcut(steam, configs)
+        except (OSError, ValueError) as error:
+            self.alert('Steam', tr('Could not add the game to Steam: {}').format(error))
+            return
+        if restart:
+            self.port.bbport_steam.start_steam(self.port.bbport_steam.is_flatpak(steam))
+        self.say('Bloodborne added to the Steam library')
+
+    # ---- Install from PKG -----------------------------------------------------------------------
+    def install_pkg(self):
+        pkgs, _filter = QFileDialog.getOpenFileNames(self.window, tr('.pkg files: game, update, add-ons'),
+                                                     str(Path.home()), 'PS4 .pkg (*.pkg *.PKG)')
+        if not pkgs:
+            return
+        dest = QFileDialog.getExistingDirectory(self.window, tr('Where to install the game'), str(Path(pkgs[0]).parent))
+        if not dest:
+            return
+        extractor = self.port.pkg_extractor()
+        if not extractor:
+            self.alert('PKG', 'pkgextract is missing (the AppImage has it)')
+            return
+        command = [sys.executable, str(self.port.PORT_DIR / 'scripts/pkg_install.py'), '--dest', dest,
+                   '--extractor', extractor, *pkgs]
+        found = {}
+
+        def on_line(text):
+            key, sep, value = text.partition('=')
+            if sep and key in ('GAME_DIR', 'DLC_DIR'):
+                found[key] = value
+
+        def finished(code):
+            if 'GAME_DIR' in found:
+                self.backend.set('app', 'game_dir', found['GAME_DIR'])
+                if 'DLC_DIR' in found:
+                    self.backend.set('app', 'dlc_dir', found['DLC_DIR'])
+                self.window.play.setEnabled(self.window.process is None and self.backend.game_found())
+            if code == 0:
+                self.say(tr('Game installed: {}').format(found.get('GAME_DIR', dest)), 8)
+            elif code != 3:  # 3: installed, and the game check says what is missing (in the Log)
+                self.say('Could not install: see Log', 8)
+        self.window.nav.setCurrentRow(self.window.names.index('log'))
+        self.say('Installing… (see Log)', 8)
+        self.run(command, on_line, finished)
+
+    # ---- saves ----------------------------------------------------------------------------------
+    def export_saves(self):
+        si = self.port.save_import
+        if self.game_running():
+            self.alert('Export saves', 'Close the game first')
+            return
+        game = self.backend.get('app', 'game_dir') or None
+        if si.saves_in_use(self.user_dir(), game) is None:
+            self.alert('Export saves', 'No saves yet: the game will make them here')
+            return
+        name = f"Bloodborne-saves-{time.strftime('%Y-%m-%d')}.zip"
+        chosen, _filter = QFileDialog.getSaveFileName(self.window, tr('Export saves'), str(Path.home() / name),
+                                                      'ZIP (*.zip)')
+        if not chosen:
+            return
+        target = Path(chosen)
+        if target.suffix.lower() != '.zip':
+            target = target.with_name(target.name + '.zip')
+        try:
+            count = si.export_saves(self.user_dir(), target, game)
+        except (si.SaveImportError, OSError) as error:
+            self.alert('Could not export the saves', str(error))
+            return
+        self.window.log.appendPlainText(f'Saves exported into {target} ({count} files)')
+        self.say(tr('Saves exported: {}').format(target), 8)
+
+    def import_saves_folder(self):
+        if self.game_running():
+            self.alert('Import saves', 'Close the game first')
+            return
+        shadps4 = Path.home() / '.local/share/shadPS4'
+        folder = QFileDialog.getExistingDirectory(self.window, tr('Folder with Bloodborne saves'),
+                                                  str(shadps4 if shadps4.is_dir() else Path.home()))
+        if folder:
+            self.import_saves(Path(folder))
+
+    def import_saves_archive(self):
+        si = self.port.save_import
+        if self.game_running():
+            self.alert('Import saves', 'Close the game first')
+            return
+        chosen, _filter = QFileDialog.getOpenFileName(self.window, tr('Archive with saves (.zip)'), str(Path.home()),
+                                                      'ZIP (*.zip *.ZIP)')
+        if not chosen:
+            return
+        unpacked = Path(tempfile.mkdtemp(prefix='bbport-saves-')) / si.SAVE_DIR
+        try:
+            si.unpack_export(chosen, unpacked)
+            self.import_saves(unpacked, shown=chosen)
+        except (si.SaveImportError, OSError) as error:
+            self.alert('Could not import the saves', str(error))
+        finally:
+            shutil.rmtree(unpacked.parent, ignore_errors=True)
+
+    def import_saves(self, folder, shown=None):
+        si = self.port.save_import
+        found = si.find(folder)
+        if not found:
+            self.alert('Import saves', 'This is a PS4 copy on a USB drive (sdimg_*): it is encrypted with the console\'s '
+                       'keys. Export the save without encryption on the PS4 (Apollo Save Tool) or with Save Wizard'
+                       if si.encrypted_ps4_save(folder) else 'No Bloodborne saves in this folder (SPRJ0005, userdata)')
+            return
+        source, when = found[0]
+        body = tr('From {} (changed {}). The current saves are copied into {} first').format(
+            shown or source, time.strftime('%Y-%m-%d %H:%M', time.localtime(when)), self.user_dir() / 'savedata-backups')
+        if not self.confirm('Import saves?', body, 'Import'):
+            return
+        if self.game_running():
+            self.alert('Import saves', 'Close the game first')
+            return
+        try:
+            target, backup = si.import_saves(source, self.user_dir(), self.backend.get('app', 'game_dir') or None)
+        except (si.SaveImportError, OSError) as error:
+            self.alert('Could not import the saves', str(error))
+            return
+        self.window.log.appendPlainText(f'Saves imported from {shown or source} into {target}'
+                                        + (f'; previous saves in {backup}' if backup else ''))
+        self.say('Saves imported')
+
+    # ---- shader cache ---------------------------------------------------------------------------
+    def clear_cache(self):
+        if self.window.process is not None:
+            self.alert('Clear the shader cache?', 'Close the game first')
+            return
+        if not self.confirm('Clear the shader cache?', 'The game builds its shaders again: the first minutes in '
+                            'each area may stutter. Saves and settings are not touched.', 'Clear'):
+            return
+        try:
+            self.port.bbport_cache.clear(self.user_dir())
+        except OSError as error:
+            self.alert('Clear the shader cache?', tr('Could not clear the cache: {}').format(error))
+            return
+        self.say('Shader cache cleared')
+
+    # ---- Hunter's Atlas -------------------------------------------------------------------------
+    def atlas_prepare(self):
+        maps = self.port.bbport_atlas_maps
+        if self.atlas is not None:  # a second press cancels it, as the GTK launcher's Cancel
+            try:
+                os.killpg(self.atlas.pid, signal.SIGTERM)
+            except OSError:
+                self.atlas.terminate()
+            return
+        if self.window.process is not None:
+            self.alert("Map (Hunter's Atlas)", 'Close the game first')
+            return
+        game = Path(self.backend.get('app', 'game_dir') or '.').expanduser()
+        if not (game / 'eboot.bin').is_file():
+            self.alert("Map (Hunter's Atlas)", 'Choose the game folder first')
+            return
+        data = self.port.DATA_DIR
+        body = ('The maps are made again from the game files (a few minutes). The current ones stay until the new '
+                'ones are ready' if maps.maps_state(data)['ready'] else
+                'The launcher downloads about 200 MB (Python and the map generator\'s libraries) and makes the maps '
+                'from your game files; about 600 MB in the data folder in all. It takes a few minutes; the game '
+                'cannot be started meanwhile')
+        if not self.confirm('Prepare the maps?', body, 'Prepare'):
+            return
+        language = self.backend.get('app', 'language') or str(self.port.system_game_language())
+        command = [sys.executable, str(self.port.PORT_DIR / 'launcher' / 'bbport_atlas_maps.py'), 'prepare',
+                   '--data-dir', str(data), '--game-dir', str(game), '--language', language]
+        outcome = {}
+
+        def on_line(text):
+            try:
+                record = json.loads(text)
+            except ValueError:
+                return
+            if isinstance(record, dict):
+                if 'progress' in record:
+                    step = tr(ATLAS_STEPS.get(record.get('stage'), ''))
+                    self.signals.done.emit(lambda: self.say(f"{step} {record['progress']} %", 30))
+                elif 'error' in record or 'done' in record:
+                    outcome.update(record)
+
+        def finished(_code):
+            self.atlas = None
+            self.window.play.setEnabled(self.backend.game_found())
+            if outcome.get('done'):
+                self.backend.set('app', 'atlas', True)
+                switch = self.window.switches.get('atlas')
+                if switch is not None:
+                    switch.setChecked(True)
+                self.say('The maps are ready')
+            elif outcome.get('error') == 'cancelled':
+                self.say('Map preparation cancelled; the previous maps are untouched')
+            else:
+                key = ATLAS_ERRORS.get(outcome.get('error'), 'Could not prepare the maps ({}). Details in the Log')
+                self.alert("Map (Hunter's Atlas)", tr(key).format(outcome.get('detail') or outcome.get('error')))
+        self.window.play.setEnabled(False)
+        self.window.log.appendPlainText('— preparing the maps —')
+        self.say(tr(ATLAS_STEPS['uv']), 30)
+        self.atlas = self.run(command, on_line, finished, cwd=str(self.port.PORT_DIR), new_session=True)
+
+    def atlas_delete(self):
+        maps = self.port.bbport_atlas_maps
+        if self.atlas is not None or self.window.process is not None:
+            return
+        data = self.port.DATA_DIR
+        size = maps.maps_state(data)['bytes'] or maps.folder_bytes(data / maps.TOOLS)
+        if not self.confirm('Delete the maps?', tr('The maps and their tools (about {} MB) are deleted. They can be '
+                                                   'prepared again').format(size >> 20), 'Delete'):
+            return
+        maps.delete(data)
+        self.backend.set('app', 'atlas', False)
+        switch = self.window.switches.get('atlas')
+        if switch is not None:
+            switch.setChecked(False)
+        left = [data / name for name in (maps.MAPS, maps.TOOLS) if (data / name).exists()]
+        if left:
+            self.alert("Map (Hunter's Atlas)", tr('Could not delete everything: the folder {} is left').format(left[0]))
+        else:
+            self.say('Maps deleted')
+
+    ACTIONS = {'steam': add_to_steam, 'pkg': install_pkg, 'saves_export': export_saves,
+               'saves_import_folder': import_saves_folder, 'saves_import_zip': import_saves_archive,
+               'cache_clear': clear_cache, 'atlas_prepare': atlas_prepare, 'atlas_delete': atlas_delete}

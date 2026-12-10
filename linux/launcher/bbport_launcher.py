@@ -654,6 +654,29 @@ THD_KIND = ("The Hunter's Dream (с игроками bbhost)", "thd",
 SERVER_GUIDE_URL = f"{bbport_update.REPOSITORY_URL}/blob/main/docs/SERVER.md"
 
 
+def add_steam_shortcut(steam, configs):
+    """Bloodborne as a non-Steam game in each Steam user's library (`configs`), started with --play.
+    Steam must be closed (it rewrites shortcuts.vdf). Raises OSError or ValueError."""
+    # Packaged: the AppImage itself; from a checkout: the launcher script.
+    appimage = os.environ.get("APPIMAGE")
+    target = appimage or str(PORT_DIR / "launcher" / "bb-launcher.sh")
+    icon = PORT_DIR / "launcher" / "bloodborne.png"
+    start_dir = str(PORT_DIR)
+    if appimage:
+        # PORT_DIR is the AppImage's mount, gone once it closes: the shortcut starts in the
+        # AppImage's folder, with a copy of the icon in the data folder.
+        start_dir = str(Path(appimage).parent)
+        try:
+            kept = DATA_DIR / "bloodborne.png"
+            kept.write_bytes(icon.read_bytes())
+            icon = kept
+        except OSError:
+            pass
+    exe, start_dir, options = bbport_steam.shortcut_command(target, start_dir, "--play", steam)
+    for config in configs:
+        bbport_steam.add_shortcut(config / "shortcuts.vdf", "Bloodborne", exe, start_dir, str(icon), options)
+
+
 def pkg_extractor():
     """pkgextract for Install from PKG (scripts/pkg_install.py): BB_PKGEXTRACT (the AppImage's
     copy), build.sh's, else on PATH; None without it."""
@@ -2727,27 +2750,8 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.toasts.add_toast(Adw.Toast(title=message, timeout=6))
 
     def add_to_steam(self, steam, configs, restart):
-        # Packaged: the AppImage itself; from a checkout: the launcher script.
-        appimage = os.environ.get("APPIMAGE")
-        target = appimage or str(PORT_DIR / "launcher" / "bb-launcher.sh")
-        icon = PORT_DIR / "launcher" / "bloodborne.png"
-        start_dir = str(PORT_DIR)
-        if appimage:
-            # PORT_DIR is the AppImage's mount, gone once it closes: the shortcut starts in the
-            # AppImage's folder, with a copy of the icon in the data folder.
-            start_dir = str(Path(appimage).parent)
-            try:
-                kept = DATA_DIR / "bloodborne.png"
-                kept.write_bytes(icon.read_bytes())
-                icon = kept
-            except OSError:
-                pass
-        exe, start_dir, options = bbport_steam.shortcut_command(target, start_dir, "--play", steam)
-        icon = str(icon)
         try:
-            for config in configs:
-                bbport_steam.add_shortcut(config / "shortcuts.vdf", "Bloodborne", exe,
-                                          start_dir, icon, options)
+            add_steam_shortcut(steam, configs)
         except (OSError, ValueError) as error:
             self.alert("Steam", tr("Не удалось добавить игру в Steam: {}").format(error))
             return

@@ -341,3 +341,91 @@ ES.update({
     'See what changed in this version?': '¿Quieres ver qué cambió en esta versión?',
     '(not connected)': '(no conectado)', '(integrated)': '(integrada)',
 })
+
+# The Linux port's tools (linux_tools.py).
+ES.update({
+    'Install from PKG': 'Instalar desde PKG', 'The game, its update and add-ons from .pkg files':
+        'El juego, su actualización y los DLC desde archivos .pkg',
+    'Choose files…': 'Elegir archivos…', 'Export saves': 'Exportar partidas',
+    'Into a .zip: a backup, or the saves for another computer':
+        'A un .zip: una copia de respaldo o las partidas para otra computadora',
+    'Export…': 'Exportar…', 'Import saves': 'Importar partidas',
+    'From shadPS4, another port, a decrypted PS4 copy or a .zip exported here':
+        'Desde shadPS4, otro port, una copia descifrada de PS4 o un .zip exportado aquí',
+    'From a folder…': 'Desde una carpeta…', 'From a .zip…': 'Desde un .zip…',
+    'Add to Steam': 'Agregar a Steam', 'The game in the Steam library starts at once, with these settings':
+        'El juego en la biblioteca de Steam arranca directo, con estos ajustes',
+    'Add': 'Agregar', 'Shader cache': 'Caché de shaders',
+    'Clear it if the picture breaks after a driver update; it is built again':
+        'Bórrala si la imagen falla después de actualizar el driver; se vuelve a armar',
+    'Clear': 'Borrar', 'Made from your game files once (about 600 MB, a few minutes)':
+        'Se hacen una vez con tus archivos del juego (unos 600 MB, unos minutos)',
+    'Maps': 'Mapas', 'Press Prepare again to cancel while they are made':
+        'Mientras se preparan, vuelve a presionar Preparar para cancelar',
+    'Prepare': 'Preparar', 'Cancel': 'Cancelar', 'OK': 'Aceptar',
+    'Steam was not found (or no one has signed in to it yet)': 'No se encontró Steam (o nadie inició sesión todavía)',
+    "Flatpak's Steam runs its games in its sandbox, without the game folder or the drivers: the shortcut has to "
+    'start the game outside it (flatpak-spawn --host). For that Steam needs the org.freedesktop.Flatpak permission, '
+    'with which it can start programs on your system. Give it?':
+        'El Steam de Flatpak abre sus juegos en su entorno aislado, sin la carpeta del juego ni los drivers: el acceso '
+        'tiene que abrir el juego fuera de él (flatpak-spawn --host). Para eso Steam necesita el permiso '
+        'org.freedesktop.Flatpak, con el que puede abrir programas en tu sistema. ¿Dárselo?',
+    'Give the permission': 'Dar el permiso', 'Could not give Steam the permission: {}': 'No se pudo dar el permiso a Steam: {}',
+    'Steam has to be closed while the game is added; it starts again after. Close Steam?':
+        'Steam tiene que estar cerrado mientras se agrega el juego; después se vuelve a abrir. ¿Cerrar Steam?',
+    'Close Steam': 'Cerrar Steam', 'Steam did not close. Close it yourself and try again':
+        'Steam no se cerró. Ciérralo tú y vuelve a intentarlo',
+    'Could not add the game to Steam: {}': 'No se pudo agregar el juego a Steam: {}',
+    'Bloodborne added to the Steam library': 'Bloodborne agregado a la biblioteca de Steam',
+    '.pkg files: game, update, add-ons': 'Archivos .pkg: juego, actualización, DLC',
+    'Where to install the game': 'Dónde instalar el juego', 'pkgextract is missing (the AppImage has it)':
+        'Falta pkgextract (el AppImage lo trae)',
+    'Game installed: {}': 'Juego instalado: {}', 'Could not install: see Log': 'No se pudo instalar: mira el Registro',
+    'Installing… (see Log)': 'Instalando… (mira el Registro)', 'Close the game first': 'Primero cierra el juego',
+    'No saves yet: the game will make them here': 'Todavía no hay partidas: el juego las creará aquí',
+    'Could not export the saves': 'No se pudieron exportar las partidas', 'Saves exported: {}': 'Partidas exportadas: {}',
+    'Folder with Bloodborne saves': 'Carpeta con partidas de Bloodborne',
+    'Archive with saves (.zip)': 'Archivo con partidas (.zip)',
+    'Could not import the saves': 'No se pudieron importar las partidas',
+    "This is a PS4 copy on a USB drive (sdimg_*): it is encrypted with the console's keys. Export the save without "
+    'encryption on the PS4 (Apollo Save Tool) or with Save Wizard':
+        'Esta es una copia de PS4 en un pendrive (sdimg_*): está cifrada con las claves de la consola. Exporta la '
+        'partida sin cifrar en la PS4 (Apollo Save Tool) o con Save Wizard',
+    'No Bloodborne saves in this folder (SPRJ0005, userdata)': 'No hay partidas de Bloodborne en esta carpeta (SPRJ0005, userdata)',
+    'From {} (changed {}). The current saves are copied into {} first':
+        'Desde {} (modificadas el {}). Antes, las partidas actuales se copian a {}',
+    'Import saves?': '¿Importar partidas?', 'Import': 'Importar', 'Saves imported': 'Partidas importadas',
+    'Clear the shader cache?': '¿Borrar la caché de shaders?',
+    'The game builds its shaders again: the first minutes in each area may stutter. Saves and settings are not '
+    'touched.': 'El juego vuelve a armar sus shaders: los primeros minutos en cada zona pueden tener tirones. No se '
+                'tocan las partidas ni los ajustes.',
+    'Could not clear the cache: {}': 'No se pudo borrar la caché: {}', 'Shader cache cleared': 'Caché de shaders borrada',
+    'Choose the game folder first': 'Primero elige la carpeta del juego',
+    'The maps are made again from the game files (a few minutes). The current ones stay until the new ones are ready':
+        'Los mapas se vuelven a hacer con los archivos del juego (unos minutos). Los actuales siguen hasta que estén '
+        'los nuevos',
+    "The launcher downloads about 200 MB (Python and the map generator's libraries) and makes the maps from your "
+    'game files; about 600 MB in the data folder in all. It takes a few minutes; the game cannot be started meanwhile':
+        'El launcher descarga unos 200 MB (Python y las bibliotecas del generador de mapas) y hace los mapas con tus '
+        'archivos del juego; en total, unos 600 MB en la carpeta de datos. Tarda unos minutos y mientras tanto no se '
+        'puede jugar',
+    'Prepare the maps?': '¿Preparar los mapas?', 'The maps are ready': 'Los mapas están listos',
+    'Map preparation cancelled; the previous maps are untouched': 'Preparación cancelada; los mapas anteriores siguen igual',
+    'Could not prepare the maps ({}). Details in the Log': 'No se pudieron preparar los mapas ({}). Detalles en el Registro',
+    'Delete the maps?': '¿Borrar los mapas?',
+    'The maps and their tools (about {} MB) are deleted. They can be prepared again':
+        'Se borran los mapas y sus herramientas (unos {} MB). Se pueden volver a preparar',
+    'Delete': 'Borrar', 'Could not delete everything: the folder {} is left': 'No se pudo borrar todo: quedó la carpeta {}',
+    'Maps deleted': 'Mapas borrados', 'Downloading uv': 'Descargando uv', 'Installing Python': 'Instalando Python',
+    "Installing the generator's libraries": 'Instalando las bibliotecas del generador', 'Making the maps': 'Haciendo los mapas',
+    "Names in the game's language": 'Nombres en el idioma del juego', "The map's art": 'El arte del mapa',
+    'Installing the maps': 'Instalando los mapas', 'No eboot.bin in the game folder': 'No hay eboot.bin en la carpeta del juego',
+    'Not enough space in the data folder: about 900 MB are needed':
+        'No hay espacio suficiente en la carpeta de datos: se necesitan unos 900 MB',
+    'Could not download uv ({}). Check the internet connection and try again':
+        'No se pudo descargar uv ({}). Revisa la conexión a internet y vuelve a intentarlo',
+    'Could not install Python ({}). Check the internet connection and try again':
+        'No se pudo instalar Python ({}). Revisa la conexión a internet y vuelve a intentarlo',
+    "Could not install the generator's libraries ({}). Check the internet connection and try again":
+        'No se pudieron instalar las bibliotecas del generador ({}). Revisa la conexión a internet y vuelve a intentarlo',
+})
