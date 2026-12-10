@@ -62,6 +62,8 @@ QDialog#alert QPushButton#play {{ background: {C['accent_bg']}; color: {C['fg_st
 QDialog#alert QPushButton#play:hover {{ background: {C['accent_hover']}; }}
 QPlainTextEdit#log {{ background: {C['card_bg']}; border: 1px solid {C['border']}; border-radius: 12px;
                       padding: 8px; font-family: monospace; }}
+QTextBrowser#news {{ background: {C['card_bg']}; color: {C['fg']}; border: 1px solid {C['border']};
+                     border-radius: 12px; padding: 8px; }}
 QLineEdit#field {{ background: {C['button_bg']}; border: 1px solid transparent; border-radius: 7px;
                    padding: 6px 9px; color: {C['fg_strong']}; }}
 QLineEdit#field:focus {{ border-color: {C['gold']}; }}

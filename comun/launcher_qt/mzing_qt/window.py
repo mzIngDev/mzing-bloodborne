@@ -10,7 +10,7 @@ import webbrowser
 from shiboken6 import isValid
 
 from PySide6.QtCore import QEvent, QObject, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QIcon, QPainter, QPixmap
+from PySide6.QtGui import QColor, QIcon, QPainter, QPalette, QPixmap
 from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QPlainTextEdit, QPushButton,
                                QScrollArea, QSizePolicy, QStackedWidget, QSystemTrayIcon, QVBoxLayout, QWidget)
 
@@ -145,7 +145,11 @@ class Window(QWidget):
         head.setFont(f)
         lay.addWidget(head)
         notes = QTextBrowser()
+        notes.setObjectName('news')  # its own colours: Windows' palette gave it a white page under light text
         notes.setOpenExternalLinks(True)
+        palette = notes.palette()
+        palette.setColor(QPalette.ColorRole.Link, QColor(C['gold']))
+        notes.setPalette(palette)
         notes.setPlainText(tr('Reading what changed…'))
         lay.addWidget(notes, 1)
         row = QHBoxLayout()
@@ -850,15 +854,6 @@ class Window(QWidget):
         if name == 'respec':
             from .respec import open_respec
             open_respec(self)
-            return
-        if name == 'classic':
-            command, env = self.backend.classic_command()
-            try:
-                subprocess.Popen(command, env=env)
-            except OSError as error:
-                self.toast.show_text(tr('Could not start: {}').format(error), 6)
-                return
-            QApplication.instance().quit()
             return
         if name.startswith('shortcut_'):
             desktop = name == 'shortcut_desktop'

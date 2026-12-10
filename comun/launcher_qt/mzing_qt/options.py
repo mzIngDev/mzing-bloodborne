@@ -381,7 +381,6 @@ SETUP = [
         Action('Shortcut', 'Start the game from your desktop or the applications menu', {
             'linux': [('shortcut_menu', 'Applications menu'), ('shortcut_desktop', 'Desktop')],
             'windows': [('shortcut_menu', 'Start menu'), ('shortcut_desktop', 'Desktop')]}),
-        Action('Classic launcher', 'The previous launcher; this one closes', [('classic', 'Open')]),
     ]),
 ]
 

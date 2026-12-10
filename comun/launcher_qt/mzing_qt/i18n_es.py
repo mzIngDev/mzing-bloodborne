@@ -302,8 +302,7 @@ ES.update({
     'When the game starts': 'Al iniciar el juego', 'Keep the launcher open': 'Dejar el launcher abierto',
     'Minimize it': 'Minimizarlo', 'Close it': 'Cerrarlo',
     'Open the launcher again when the game closes': 'Volver a mostrar el launcher al cerrar el juego',
-    'With "Minimize it"': 'Con "Minimizarlo"', 'Classic launcher': 'Launcher clásico',
-    'The previous launcher; this one closes': 'El launcher anterior; este se cierra',
+    'With "Minimize it"': 'Con "Minimizarlo"',
     'Applications menu': 'Menú de aplicaciones',
     'Graphics card': 'Tarjeta gráfica', 'On a laptop with two: the dedicated one; applies when the game starts':
         'En una laptop con dos: la dedicada; se aplica al iniciar el juego',

@@ -148,22 +148,15 @@ class Backend:
             choices.append((current, f"{shown or current} {tr('(not connected)')}"))
         return choices
 
-    def classic_command(self):
-        """(command, environment) of the previous launcher (GTK or Tk). Windows: it waits for this one to close
-        (--after; one launcher at a time) and keeps to Tk (MZING_TK_LAUNCHER)."""
-        import os
-        if self.platform == 'linux':
-            return [sys.executable, str(Path(self.port.__file__))], dict(os.environ)
-        start = [sys.executable] if getattr(sys, 'frozen', False) else [sys.executable, str(Path(self.port.__file__))]
-        return start + ['--after', str(os.getpid())], {**os.environ, 'MZING_TK_LAUNCHER': '1'}
-
     def restart_command(self):
-        """This launcher again (its language applies at start); Windows: once this one closed (--after)."""
-        command, env = self.classic_command()
-        env.pop('MZING_TK_LAUNCHER', None)
+        """This launcher again (its language applies at start); Windows: the port's start, once this one closed
+        (--after; one launcher at a time), which opens this one."""
+        import os
+        env = {key: value for key, value in os.environ.items() if key != 'MZING_TK_LAUNCHER'}
         if self.platform == 'linux':
-            command = [sys.executable, *sys.argv]
-        return command, env
+            return [sys.executable, *sys.argv], env
+        start = [sys.executable] if getattr(sys, 'frozen', False) else [sys.executable, str(Path(self.port.__file__))]
+        return start + ['--after', str(os.getpid())], env
 
     # ---- shortcuts ------------------------------------------------------------------------------
     def create_shortcut(self, desktop):
