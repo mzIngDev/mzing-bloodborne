@@ -47,8 +47,10 @@ def main(argv, notice=None, failed=False, front_requests=None):
     game it started ended with an error; `front_requests(callback)` calls back when another start asks for
     this window (from a helper thread)."""
     if sys.platform.startswith('linux'):
-        # Qt's GTK 3 theme (picked by itself on GNOME) loads GTK 3; the port's module then hangs loading GTK 4.
-        os.environ.setdefault('QT_QPA_PLATFORMTHEME', 'xdgdesktopportal')
+        # No theme that loads GTK 3 (gtk3, and xdgdesktopportal on GNOME, which builds on it): with GTK 3 in the
+        # process the port's module hangs loading GTK 4 (GdkRGBA taken). Qt's own GNOME theme loads no GTK; the
+        # launcher draws its own look anyway.
+        os.environ['QT_QPA_PLATFORMTHEME'] = 'gnome'
     app = QApplication(argv[:1])
     launcher_font(app)
     app.setStyleSheet(QSS)
