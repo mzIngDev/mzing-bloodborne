@@ -102,6 +102,8 @@ class Window(QWidget):
         self.relay.progress.connect(lambda text: self.toast.show_text(text, 30))
         self.relay.installed.connect(self.update_installed)
         self.relay.line.connect(self.log.appendPlainText)
+        if backend.platform == 'windows':
+            self.relay.line.connect(self.tools.pc.notice_line)  # the problems the game names, told once it closed
         self.relay.ended.connect(self.game_ended)
         self.relay.ui_2k.connect(self.ui_2k_done)
         self.relay.call.connect(lambda function: function())
@@ -470,6 +472,13 @@ class Window(QWidget):
             elif again.isChecked():
                 app['ask_online_off'] = False
             self.store_app('online', alert.choice == 'online')  # saves ask_online_off with it
+        if self.backend.platform == 'windows':
+            # The Tk launcher's checks before PLAY: a card the port cannot use, too little memory, mixed files.
+            pc = self.tools.pc
+            ready = pc.preflight()
+            pc.save()  # gpu_warned
+            if not ready:
+                return
         self.start_game()
 
     def start_game(self, coop=False):
@@ -536,6 +545,8 @@ class Window(QWidget):
             self.to_front()
         if code:
             self.toast.show_text(tr('The game ended with an error ({}): see Log').format(code), 6)
+        if self.backend.platform == 'windows':
+            QTimer.singleShot(300, lambda: self.tools.pc.after_exit(code))  # the cause its log names, with the fix
 
     # ---- updates --------------------------------------------------------------------------------
     def check_update(self, manual=False):

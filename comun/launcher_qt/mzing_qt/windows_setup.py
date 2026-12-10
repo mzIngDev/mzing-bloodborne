@@ -62,12 +62,12 @@ class MessageBox:
         alert.exec()
         return alert.choice
 
-    def showinfo(self, _title, text):
+    def showinfo(self, _title, text, **_options):
         self.ask(text, [('ok', 'OK', True)])
 
     showerror = showwarning = showinfo
 
-    def askyesno(self, _title, text):
+    def askyesno(self, _title, text, **_options):
         return self.ask(text, [('no', 'No', False), ('yes', 'Yes', True)]) == 'yes'
 
     def askokcancel(self, _title, text, **_options):
@@ -181,6 +181,17 @@ class PcSetup(bbport_setup.SetupMixin, bbport_help.HelpMixin):
 
     def bug_benchmark_event(self, kind, data):
         self.port.Launcher.bug_benchmark_event(self, kind, data)
+
+    def open_topic(self, key):
+        """Help with that problem's steps open."""
+        window = self.window
+        window.nav.setCurrentRow(window.names.index('help'))
+        window.help_page.open_topic(key)
+
+    def notice_line(self, line):
+        """A line of the game's output that names a problem to tell of once it closed (after_exit)."""
+        notices = self.__dict__.setdefault('game_notices', [])
+        notices += [topic for text, topic in bbport_help.GAME_NOTICES if text in line and topic not in notices]
 
     def help_check(self):
         page = getattr(self.window, 'help_page', None)

@@ -304,9 +304,6 @@ ES.update({
     'Open the launcher again when the game closes': 'Volver a mostrar el launcher al cerrar el juego',
     'With "Minimize it"': 'Con "Minimizarlo"', 'Classic launcher': 'Launcher clásico',
     'The previous launcher; this one closes': 'El launcher anterior; este se cierra',
-    'The previous launcher, with what this one does not have yet (the benchmark, the first-start guide); this one '
-    'closes': 'El launcher anterior, con lo que este todavía no tiene (el benchmark, la guía del primer inicio); este '
-              'se cierra',
     'Applications menu': 'Menú de aplicaciones',
     'Graphics card': 'Tarjeta gráfica', 'On a laptop with two: the dedicated one; applies when the game starts':
         'En una laptop con dos: la dedicada; se aplica al iniciar el juego',

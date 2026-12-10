@@ -7626,7 +7626,7 @@ def main():
     textfile.REPAIRS.extend(line for line in os.environ.pop('BB_UPDATE_RESULT', '').splitlines() if line.strip())
     qt = shared_launcher()
     if qt:
-        sys.exit(qt.main(sys.argv[:1], notice=problem[0] if problem else None, failed=bool(failed),
+        sys.exit(qt.main(sys.argv[:1], notice=problem[0] if problem else None, failed=failed or False,
                          front_requests=bring_to_front_on_request))
     import tkinter as tk
     from tkinter import filedialog, messagebox, ttk
