@@ -17,7 +17,7 @@ import urllib.request
 from pathlib import Path
 
 # The port's version servers see (shadNet's client version, User-Agent): bbport_launcher_win.VERSION.
-VERSION = '0.1.5'
+VERSION = '0.1.4'
 # SuperMedo Server: supermedo.com's shadNet server and its game server (messages, bloodstains, sign-in,
 # parties); the game's own server requests go there.
 COMMUNITY_SERVER = 'https://game.supermedo.com'

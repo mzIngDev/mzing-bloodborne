@@ -43,10 +43,10 @@ MAX_LOG_LINES = 6000
 NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 # mzing's version, shared with the Linux port (0.1.0); a change for Windows alone adds -windows.<N>
 # (0.1.0-windows.1). GitHub release tags are windows-v<VERSION>.
-VERSION = '0.1.5'
+VERSION = '0.1.4'
 # A beta of VERSION (its number), or 0: shown as 'v1.9.5 beta 1', and the release of VERSION itself is
 # offered as its update.
-BETA = 1
+BETA = 0
 VERSION_TEXT = f'{VERSION} beta {BETA}' if BETA else VERSION
 # The port's Discord application (discord.com/developers: its Application ID; an art asset named
 # "bloodborne" is the picture). Empty: no Discord status, and its setting is not shown.
