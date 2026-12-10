@@ -2169,7 +2169,7 @@ class SetupMixin:
                     self.state_line(drivers, 'info', _(text), L.PANEL, wrap=760).pack(fill='x', pady=px(3))
         draw_drivers()
         self.rating_views.append(draw_drivers)
-        self.link(f, _('Install guide and FAQ on bbport.de'), L.COMMUNITY_SITE + 'install/', L.PANEL).grid(
+        self.link(f, _('mzing on GitHub'), L.REPOSITORY_PAGE + '/tree/main/windows#how-to-play', L.PANEL).grid(
             row=self.next_row(f), column=0, columnspan=2, sticky='w', pady=(px(16), 0))
 
     def your_pc(self):

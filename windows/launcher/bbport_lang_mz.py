@@ -91,6 +91,9 @@ KEYS = (
     'Performance (×2)',
     'Ultra Performance (×3)',
     'Your build and level; the area, the boss and co-op still show.',
+    'mzing on GitHub',
+    'Downloads',
+    'The source, the news and the issues',
 )
 TEXTS = {
     'es': (
@@ -183,6 +186,9 @@ TEXTS = {
         'Rendimiento (×2)',
         'Rendimiento ultra (×3)',
         'Tu build y tu nivel; la zona, el jefe y el cooperativo se siguen mostrando.',
+        'mzing en GitHub',
+        'Descargas',
+        'El código, las novedades y los problemas',
     ),
     'pt': (
         'Servidor Mz',
@@ -273,6 +279,9 @@ TEXTS = {
         'Desempenho (×2)',
         'Desempenho ultra (×3)',
         'Sua build e seu nível; a área, o chefe e o cooperativo continuam aparecendo.',
+        'mzing no GitHub',
+        'Downloads',
+        'O código, as novidades e os problemas',
     ),
     'ru': (
         'Сервер Mz',
@@ -364,6 +373,9 @@ TEXTS = {
         'Производительность (×2)',
         'Макс. производительность (×3)',
         'Ваш билд и уровень; локация, босс и кооператив показываются всё равно.',
+        'mzing на GitHub',
+        'Загрузки',
+        'Исходный код, новости и проблемы',
     ),
     'ar': (
         'خادم Mz',
@@ -454,6 +466,9 @@ TEXTS = {
         'الأداء (×2)',
         'أداء فائق (×3)',
         'بنيتك ومستواك؛ تبقى المنطقة والزعيم واللعب التعاوني ظاهرة.',
+        'mzing على GitHub',
+        'التنزيلات',
+        'الشيفرة والأخبار والمشكلات',
     ),
     'fr': (
         'Serveur Mz',
@@ -545,6 +560,9 @@ TEXTS = {
         'Performances (×2)',
         'Ultra performances (×3)',
         'Ton build et ton niveau ; la zone, le boss et la coop restent affichés.',
+        'mzing sur GitHub',
+        'Téléchargements',
+        'Le code, les nouveautés et les problèmes',
     ),
     'de': (
         'Mz-Server',
@@ -636,6 +654,9 @@ TEXTS = {
         'Leistung (×2)',
         'Ultra-Leistung (×3)',
         'Dein Build und dein Level; Gebiet, Boss und Koop werden weiter angezeigt.',
+        'mzing auf GitHub',
+        'Downloads',
+        'Der Quellcode, Neuigkeiten und Probleme',
     ),
     'it': (
         'Server Mz',
@@ -726,6 +747,9 @@ TEXTS = {
         'Prestazioni (×2)',
         'Prestazioni ultra (×3)',
         'La tua build e il tuo livello; la zona, il boss e la cooperativa restano visibili.',
+        'mzing su GitHub',
+        'Download',
+        'Il codice, le novità e i problemi',
     ),
     'pl': (
         'Serwer Mz',
@@ -816,6 +840,9 @@ TEXTS = {
         'Wydajność (×2)',
         'Ultra wydajność (×3)',
         'Twój build i poziom; obszar, boss i kooperacja nadal są widoczne.',
+        'mzing na GitHubie',
+        'Pobieranie',
+        'Kod, nowości i zgłoszenia',
     ),
     'tr': (
         'Mz Sunucusu',
@@ -907,6 +934,9 @@ TEXTS = {
         'Performans (×2)',
         'Ultra performans (×3)',
         'Yapın ve seviyen; bölge, boss ve ortak oyun yine görünür.',
+        "GitHub'da mzing",
+        'İndirmeler',
+        'Kaynak kod, yenilikler ve sorunlar',
     ),
     'zh': (
         'Mz 服务器',
@@ -996,6 +1026,9 @@ TEXTS = {
         '性能 (×2)',
         '超级性能 (×3)',
         '你的流派和等级；区域、首领和合作仍会显示。',
+        'GitHub 上的 mzing',
+        '下载',
+        '源代码、更新和问题',
     ),
     'ja': (
         'Mzサーバー',
@@ -1085,6 +1118,9 @@ TEXTS = {
         'パフォーマンス (×2)',
         'ウルトラパフォーマンス (×3)',
         'ビルドとレベル。エリア、ボス、協力プレイは引き続き表示されます。',
+        'GitHub の mzing',
+        'ダウンロード',
+        'ソースコード、ニュース、問題',
     ),
     'ko': (
         'Mz 서버',
@@ -1174,6 +1210,9 @@ TEXTS = {
         '성능 (×2)',
         '울트라 성능 (×3)',
         '빌드와 레벨. 지역, 보스, 협동은 계속 표시됩니다.',
+        'GitHub의 mzing',
+        '다운로드',
+        '소스 코드, 소식, 문제',
     ),
 }
 TRANSLATIONS = {language: dict(zip(KEYS, texts, strict=True)) for language, texts in TEXTS.items()}

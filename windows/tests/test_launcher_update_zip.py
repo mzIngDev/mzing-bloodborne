@@ -42,7 +42,9 @@ class GameZipTests(unittest.TestCase):
 
     def test_latest_release_offers_the_game_zip(self):
         release = {'tag_name': 'windows-v1.9.5', 'html_url': 'https://example.invalid/r', 'assets': [SOURCE, GAME]}
-        with mock.patch.object(L.bbport_tls, 'urlopen', return_value=answer(release)):
+        older = {'tag_name': 'windows-v1.9.4', 'html_url': 'https://example.invalid/o', 'assets': [GAME]}
+        linux = {'tag_name': 'linux-v0.70-linux.12', 'html_url': 'https://example.invalid/l', 'assets': [GAME]}
+        with mock.patch.object(L.bbport_tls, 'urlopen', return_value=answer([linux, older, release])):
             self.assertEqual(L.latest_release(), ('1.9.5', GAME['browser_download_url'], 'https://example.invalid/r'))
 
     def test_other_versions_list_the_game_zips(self):

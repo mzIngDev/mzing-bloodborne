@@ -21,14 +21,14 @@ def release(tag, zip_name, prerelease=False):
 
 RELEASE_194 = release('windows-v1.9.4', 'Bloodborne-Windows.zip')
 RELEASE_195 = release('windows-v1.9.5', 'Bloodborne-Windows.zip')
-BETAS = [release('v1.9.5-beta.3', 'Bloodborne-1.9.5-beta.3.zip', True),
-         release('v1.9.5-beta.2', 'Bloodborne-1.9.5-beta.2.zip', True),
-         release('v1.9.5-beta.1', 'Bloodborne-1.9.5-beta.1.zip', True),
-         release('v1.9.2-launcher-test.6', 'Bloodborne-Launcher-1.9.2-redesign-test.6.zip', True)]
+BETAS = [release('windows-v1.9.5-beta.3', 'Bloodborne-1.9.5-beta.3.zip', True),
+         release('windows-v1.9.5-beta.2', 'Bloodborne-1.9.5-beta.2.zip', True),
+         release('windows-v1.9.5-beta.1', 'Bloodborne-1.9.5-beta.1.zip', True),
+         release('windows-v1.9.2-launcher-test.6', 'Bloodborne-Launcher-1.9.2-redesign-test.6.zip', True)]
 
 
 class Answers:
-    """urlopen for the two addresses the check asks: Supermedo's latest release and the betas."""
+    """urlopen for mzing's release list, which holds the releases, the betas and the Linux port's releases."""
 
     def __init__(self, latest, betas):
         self.latest, self.betas, self.asked = latest, betas, []
@@ -36,7 +36,11 @@ class Answers:
     def __call__(self, request, timeout=None):
         url = request.full_url
         self.asked.append(url)
-        data = self.latest if url == L.RELEASES_API else self.betas if url == L.BETAS_API else None
+        data = None
+        if url == L.RELEASES_LIST_API and (self.latest is not None or self.betas is not None):
+            data = [release('linux-v0.70-linux.99', 'mzing-bloodborne-linux.zip')]
+            data += [self.latest] if self.latest else []
+            data += self.betas or []
         if data is None:
             raise OSError(f'unexpected {url}')
         response = io.BytesIO(json.dumps(data).encode())
@@ -58,7 +62,7 @@ class BetaChannelTests(unittest.TestCase):
         self.assertEqual(found[:2], ('1.9.5 beta 3', 'https://example.invalid/Bloodborne-1.9.5-beta.3.zip'))
 
     def test_a_beta_gets_its_release_once_it_is_out_even_with_a_newer_beta_listed(self):
-        later_beta = [release('v1.9.6-beta.1', 'Bloodborne-1.9.6-beta.1.zip', True)] + BETAS
+        later_beta = [release('windows-v1.9.6-beta.1', 'Bloodborne-1.9.6-beta.1.zip', True)] + BETAS
         found, _asked = offer('1.9.5', 2, RELEASE_195, later_beta)
         self.assertEqual(found[:2], ('1.9.5', 'https://example.invalid/Bloodborne-Windows.zip'))
 
@@ -67,7 +71,7 @@ class BetaChannelTests(unittest.TestCase):
         self.assertIsNone(found)
 
     def test_a_beta_of_a_later_version_counts_as_newer(self):
-        found, _asked = offer('1.9.5', 3, RELEASE_194, [release('v1.9.6-beta.1', 'Bloodborne-1.9.6-beta.1.zip', True)])
+        found, _asked = offer('1.9.5', 3, RELEASE_194, [release('windows-v1.9.6-beta.1', 'Bloodborne-1.9.6-beta.1.zip', True)])
         self.assertEqual(found[0], '1.9.6 beta 1')
 
     def test_a_release_build_never_asks_for_betas(self):
@@ -79,11 +83,10 @@ class BetaChannelTests(unittest.TestCase):
         found, _asked = offer('1.9.4', 0, RELEASE_195, BETAS)
         self.assertEqual(found[:2], ('1.9.5', 'https://example.invalid/Bloodborne-Windows.zip'))
 
-    def test_the_betas_still_answer_when_the_release_check_fails(self):
-        answers = Answers(None, BETAS)  # the release address raises
-        with mock.patch.object(L, 'VERSION', '1.9.5'), mock.patch.object(L, 'BETA', 1), \
-                mock.patch.object(L.bbport_tls, 'urlopen', answers):
-            self.assertEqual(L.update_to_offer()[0], '1.9.5 beta 3')
+    def test_the_linux_port_s_releases_are_not_offered(self):
+        # Answers lists linux-v0.70-linux.99 first, the "newest" by its numbers.
+        found, _asked = offer('1.9.4', 0, None, [])
+        self.assertIsNone(found)
 
     def test_nothing_answered_is_an_error_for_the_manual_check(self):
         answers = Answers(None, None)

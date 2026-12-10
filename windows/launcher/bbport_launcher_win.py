@@ -47,7 +47,6 @@ VERSION = '1.9.9'
 # offered as its update.
 BETA = 0
 VERSION_TEXT = f'{VERSION} beta {BETA}' if BETA else VERSION
-BETA_PAGE = 'https://github.com/Bloodborne-Port-supermedo/bbport-supermedo/releases'
 # The port's Discord application (discord.com/developers: its Application ID; an art asset named
 # "bloodborne" is the picture). Empty: no Discord status, and its setting is not shown.
 DISCORD_APPLICATION_ID = '1580399019534852158'  # mzing's "Bloodborne" (comun/README.md)
@@ -91,13 +90,15 @@ def saves_user_dir(s):
     its own characters (run.py COOP_SAVES), apart from the normal ones it would change."""
     user = Path(s.get('user_dir') or DATA_DIR / 'user')
     return user / saves.COOP_SAVES if plays_seamless(s) else user
-RELEASES_API = 'https://api.github.com/repos/Supermedo/bloodborne_pc/releases/latest'
-RELEASES_PAGE = 'https://github.com/Supermedo/bloodborne_pc/releases/latest'
-# The community site (install guide, FAQ, forum), linked from the side bar.
-COMMUNITY_SITE = 'https://bbport.de/'
-RELEASES_LIST_API = 'https://api.github.com/repos/Supermedo/bloodborne_pc/releases?per_page=100'
-# The betas (pre-releases v<VERSION>-beta.<N>): a beta asks here too, for the next one (update_to_offer).
-BETAS_API = 'https://api.github.com/repos/emurphy04/bloodborne_pc/releases?per_page=30'
+# mzing's repository: both ports' releases, this one's tagged windows-v<VERSION> (the Linux port's linux-v...),
+# so the newest Windows release comes from the list, not GitHub's "latest". Linked from the side bar.
+REPOSITORY_PAGE = 'https://github.com/mzIngDev/mzing-bloodborne'
+RELEASES_PAGE = REPOSITORY_PAGE + '/releases'
+RELEASES_LIST_API = 'https://api.github.com/repos/mzIngDev/mzing-bloodborne/releases?per_page=100'
+RELEASES_API = RELEASES_LIST_API  # what a failed check names (connection_error)
+# The betas: pre-releases windows-v<VERSION>-beta.<N> in the same list (update_to_offer).
+BETAS_API = RELEASES_LIST_API
+BETA_PAGE = RELEASES_PAGE
 # The oldest version Advanced > Other versions offers: older ones cannot read today's settings. (A copy of
 # this launcher installs it, whatever version: update_installer.)
 OLDEST_INSTALLABLE = '1.8.2'
@@ -2329,14 +2330,12 @@ class Launcher(bbport_setup.SetupMixin, bbport_help.HelpMixin, bbport_search.Sea
         self.expert_var = expert
         # Packed ahead of the search and the entries: the switch and the link stay at the bottom
         # however short the window gets (the entries get flatter instead, fit_nav).
-        # The community's Discord and website as two buttons in the corner (they were small gold links, and
-        # most players never found the Discord): the Discord in its own blurple, the site as a card.
-        site = COMMUNITY_SITE.split('//')[1].strip('/')
+        # mzing's repository and its downloads as two buttons in the corner (Supermedo's port had its community's
+        # Discord and site here: they are credited in the README).
         self.community_buttons = []
         for icon, text, url, fill, hover, outline, colour in (
-                ('\ue8f2', _('Join our Discord'), bbport_help.DISCORD, DISCORD_BLURPLE, DISCORD_BLURPLE_HOVER,
-                 None, '#ffffff'),
-                ('\ue774', site, COMMUNITY_SITE, CARD, theme.SURFACE, LINE, TEXT)):
+                ('\ue943', _('mzing on GitHub'), REPOSITORY_PAGE, CARD, theme.SURFACE, LINE, TEXT),
+                ('\ue896', _('Downloads'), RELEASES_PAGE, CARD, theme.SURFACE, LINE, TEXT)):
             pills = (self.theme.box(224, 36, 8, fill, outline, bg=BG), self.theme.box(224, 36, 8, hover, outline, bg=BG))
             c = tk.Canvas(side, width=px(224), height=px(36), bg=BG, highlightthickness=0, bd=0, cursor='hand2')
             c.create_image(0, 0, anchor='nw', image=pills[0], tags='pill')
@@ -2360,7 +2359,8 @@ class Launcher(bbport_setup.SetupMixin, bbport_help.HelpMixin, bbport_search.Sea
         self.mode_switch.pack(side='bottom', anchor='w', padx=px(22), pady=(px(4), px(6)), before=self.search_box)
         # Found by the search too ("expert view", "website"): the jump marks them where they are.
         self.index_entry(self.mode_switch, _('Expert view'), key='button:expert')
-        self.index_entry(self.community_buttons[1], site, _('Install guide and FAQ on bbport.de'), key='button:site')
+        self.index_entry(self.community_buttons[0], _('mzing on GitHub'), _('The source, the news and the issues'),
+                         key='button:site')
         # A short window narrows these gaps (their pady: full, narrow) and then takes the by-line away before the
         # entries get too flat to read (fit_nav).
         self.head_pads = [(brand, (px(20), px(4)), (px(8), px(2))), (self.search_box, (0, px(10)), (0, px(6))),
@@ -7215,13 +7215,21 @@ def version_tuple(text):
 
 
 def latest_release():
-    """(version, zip URL, page URL) of the newest GitHub release."""
-    request = urllib.request.Request(RELEASES_API, headers={'Accept': 'application/vnd.github+json',
-                                                            'User-Agent': 'bbport-launcher'})
+    """(version, zip URL, page URL) of the newest published windows-v release ('0', None, the releases page
+    without one): the repository's newest release may be the Linux port's."""
+    request = urllib.request.Request(RELEASES_LIST_API, headers={'Accept': 'application/vnd.github+json',
+                                                                 'User-Agent': 'bbport-launcher'})
     with bbport_tls.urlopen(request, timeout=15) as response:
-        release = json.load(response)
-    version = '.'.join(re.findall(r'\d+', release['tag_name']))
-    return version, game_zip(release), release.get('html_url') or RELEASES_PAGE
+        releases = json.load(response)
+    best = ('0', None, RELEASES_PAGE)
+    for release in releases:
+        tag = release.get('tag_name', '')
+        if release.get('draft') or release.get('prerelease') or not re.fullmatch(r'windows-v\d+(?:\.\d+)*', tag):
+            continue
+        version = '.'.join(re.findall(r'\d+', tag))
+        if version_tuple(version) > version_tuple(best[0]):
+            best = (version, game_zip(release), release.get('html_url') or RELEASES_PAGE)
+    return best
 
 
 def newer_beta():
@@ -7235,7 +7243,7 @@ def newer_beta():
         releases = json.load(response)
     best = None
     for release in releases:
-        found = re.fullmatch(r'v(\d+(?:\.\d+)*)-beta\.(\d+)', release.get('tag_name', ''))
+        found = re.fullmatch(r'windows-v(\d+(?:\.\d+)*)-beta\.(\d+)', release.get('tag_name', ''))
         if release.get('draft') or not found:
             continue
         key = (version_tuple(found[1]), int(found[2]))

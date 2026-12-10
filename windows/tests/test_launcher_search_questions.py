@@ -142,9 +142,8 @@ class Index(search.SearchMixin):
                              title, hint, key)
             if key in ONLY:
                 self.search_settings[-1]['only'] = ('only for another choice', ONLY[key])
-        # the side bar's website button: its title is the site's address, not written out
-        self.index_entry(Widget(self.side), L.COMMUNITY_SITE.split('//')[1].strip('/'),
-                         'Install guide and FAQ on bbport.de', 'button:site')
+        # the side bar's repository button
+        self.index_entry(Widget(self.side), 'mzing on GitHub', 'The source, the news and the issues', 'button:site')
         self.search_ready()
 
 
