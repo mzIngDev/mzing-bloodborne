@@ -726,3 +726,9 @@ ES.update({
         'Hay una cuenta online puesta, pero «Jugar online» está desactivado',
     "Don't ask again": 'No volver a preguntar', 'Play offline': 'Jugar sin conexión', 'Play online': 'Jugar online',
 })
+
+ES.update({
+    'Load earlier': 'Cargar antes', 'Load later': 'Cargar después', 'Loaded over the ones above': 'Se carga encima de los de arriba',
+    'Export log…': 'Exportar registro…', 'Export log': 'Exportar registro',
+    'Could not save the log: {}': 'No se pudo guardar el registro: {}', 'Log saved: {}': 'Registro guardado: {}',
+})

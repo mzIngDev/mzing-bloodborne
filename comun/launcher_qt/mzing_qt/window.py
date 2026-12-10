@@ -3,6 +3,7 @@
 beside it, Play in the head) with pages built from options.py."""
 import subprocess
 import time
+from pathlib import Path
 import threading
 import webbrowser
 
@@ -226,14 +227,34 @@ class Window(QWidget):
         open_button.setCursor(Qt.CursorShape.PointingHandCursor)
         open_button.clicked.connect(lambda: self.open_folder(folder))
         group.add(Row('Mods folder', 'Add or remove mods there; this list follows', open_button))
-        for name, on in listed:
+        for index, (name, on) in enumerate(listed):
             switch = Switch(on)
             switch.toggled.connect(lambda v, name=name: self.mod_switched(name, v))
-            group.add(Row(name, '', switch))
+            holder = QWidget()
+            hl = QHBoxLayout(holder)
+            hl.setContentsMargins(0, 0, 0, 0)
+            for text, tip, move, can in (('↑', 'Load earlier', -1, index > 0),
+                                         ('↓', 'Load later', 1, index < len(listed) - 1)):
+                button = QPushButton(text)
+                button.setObjectName('round')
+                button.setToolTip(tr(tip))
+                button.setAccessibleName(f'{tr(tip)}: {name}')
+                button.setEnabled(can)
+                button.clicked.connect(lambda _c=False, name=name, move=move: self.mod_moved(name, move))
+                hl.addWidget(button)
+            hl.addWidget(switch)
+            group.add(Row(name, tr('Loaded over the ones above') if index else '', holder))
         for name, problem in bad:
             group.add(Row(name, tr('Not a mod: {}').format(tr(self.MOD_PROBLEMS.get(problem, problem))), None))
         lay.addWidget(group)
         lay.addWidget(self.patch_group())
+
+    def mod_moved(self, name, move):
+        try:
+            self.backend.set_mod(name, move=move)
+        except OSError as error:
+            self.toast.show_text(tr('Not saved: {}').format(error), 6)
+        QTimer.singleShot(0, self.show_mods)  # not from inside the row being replaced
 
     def patch_group(self):
         """Third-party XML patches (shadPS4's format) of the patches folder, each with its switch."""
@@ -364,7 +385,25 @@ class Window(QWidget):
         lay = QVBoxLayout(holder)
         lay.setContentsMargins(26, 18, 26, 26)
         lay.addWidget(self.log)
+        export = QPushButton(tr('Export log…'))
+        export.setObjectName('pill')
+        export.setCursor(Qt.CursorShape.PointingHandCursor)
+        export.clicked.connect(self.export_log)
+        lay.addWidget(export, 0, Qt.AlignmentFlag.AlignRight)
         return holder
+
+    def export_log(self):
+        """The Log into a file (to send with a report)."""
+        path, _filter = QFileDialog.getSaveFileName(self, tr('Export log'), str(Path.home() / time.strftime(
+            'mzing-%Y%m%d_%H%M%S.log')), 'Log (*.log *.txt)')
+        if not path:
+            return
+        try:
+            Path(path).write_text(self.log.toPlainText() + '\n', encoding='utf-8')
+        except OSError as error:
+            self.toast.show_text(tr('Could not save the log: {}').format(error), 6)
+            return
+        self.toast.show_text(tr('Log saved: {}').format(path), 6)
 
     def play_clicked(self):
         """Play. Linux, as the GTK launcher: an online account filled in with Play online off is asked about

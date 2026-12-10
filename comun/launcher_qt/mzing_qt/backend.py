@@ -237,17 +237,29 @@ class Backend:
     def mod_list(self):
         """[(name, on)] of the mods folder in the order the game lays them, and [(name, problem)] of
         folders that are not mods (the port's scripts/mods.py)."""
+        import json
         import mods
         folder = self.mods_dir()
         on = mods.selected(folder, self.mods_config())
-        names = on + [n for n in mods.discover(folder) if n not in on]
+        try:  # the saved order, switched-off mods in their place (as the GTK launcher lists them)
+            order = json.loads(self.mods_config().read_text(encoding='utf-8')).get('order') or []
+        except (OSError, ValueError, AttributeError):
+            order = []
+        available = mods.discover(folder)
+        names = [n for n in dict.fromkeys([*order, *on, *available]) if n in available]
         return [(n, n in on) for n in names], mods.unrecognized(folder)
 
-    def set_mod(self, name, on):
-        """mods.json as both launchers write it: the order, and the folders switched off."""
+    def set_mod(self, name, on=None, move=0):
+        """mods.json as both launchers write it: the order, and the folders switched off. `move`: -1 loads
+        `name` earlier, 1 later."""
         import json
         listed, _bad = self.mod_list()
+        if on is None:
+            on = dict(listed).get(name, True)
         disabled = [n for n, active in listed if not active and n != name] + ([] if on else [name])
+        index = [n for n, _a in listed].index(name)
+        if move and 0 <= index + move < len(listed):
+            listed[index], listed[index + move] = listed[index + move], listed[index]
         config = self.mods_config()
         config.parent.mkdir(parents=True, exist_ok=True)
         config.write_text(json.dumps({'order': [n for n, _a in listed], 'disabled': disabled}, indent=2,
