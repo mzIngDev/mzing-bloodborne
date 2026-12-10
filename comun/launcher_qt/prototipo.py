@@ -456,11 +456,10 @@ class Window(QWidget):
 
 def main(argv):
     app = QApplication(argv[:1])
-    if sys.platform == 'win32':  # Windows: Adwaita Sans if shipped beside, else Segoe UI Variable
-        font = HERE / 'AdwaitaSans-Regular.ttf'
-        family = QFontDatabase.applicationFontFamilies(QFontDatabase.addApplicationFont(str(font)))[0] \
-            if font.is_file() else 'Segoe UI Variable Text'
-        app.setFont(QFont(family, 10))
+    if sys.platform == 'win32':  # Windows: Adwaita Sans (fonts/, OFL), GNOME's own font, in every weight
+        loaded = QFontDatabase.addApplicationFont(str(HERE / 'fonts' / 'AdwaitaSans-Regular.ttf'))
+        families = QFontDatabase.applicationFontFamilies(loaded) if loaded >= 0 else []
+        app.setFont(QFont(families[0] if families else 'Segoe UI Variable Text', 11))
     elif sys.platform.startswith('linux'):  # GTK's font (GNOME's interface font), as the GTK launcher
         import subprocess
         try:
