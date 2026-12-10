@@ -132,6 +132,10 @@ GRAPHICS = [
                         ('fsr3', 'FSR 3.1 (every GPU)'), ('taa', 'TAA (native anti-aliasing)'), ('off', 'Off')]}),
         Option('fsr411_backend', 'FSR 4.1 backend', "Vulkan (fsr4vk), or AMD's DX12 library", 'combo',
                platforms=WINDOWS, choices=[('vk', 'Vulkan (fsr4vk)'), ('dx12', 'AMD DX12')]),
+        Option('fsr4_assets', 'FSR 4 assets', "From FireBurn/Q2RTX on GitHub (built from AMD's MIT-licensed "
+               'FidelityFX source), about 30 MB, into the fsr4_shaders folder of the port.', 'tool', platforms=WINDOWS),
+        Option('fsr4vk', 'FSR 4.1.1 (experimental)', 'Download fsr4vk here. AMD DX12 is included.', 'tool',
+               platforms=WINDOWS),
         Action('FSR 4.1.1 from your DLL', 'From amd_fidelityfx_upscaler_dx12.dll 4.1.x (OptiScaler\'s FSR4_LATEST, or a '
                'game with FSR 4.1); 4.1.2 also takes the AMD driver (Adrenalin .exe or amdxcffx64.dll). Needs '
                'GE-Proton 10+, Proton Experimental or Proton-CachyOS; 2 to 5 minutes. Press again to cancel',

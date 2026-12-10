@@ -78,6 +78,9 @@ class Window(QWidget):
         if backend.platform == 'linux':  # before the pages: some of their rows are its own
             from .linux_tools import LinuxTools
             self.tools = LinuxTools(self)
+        else:
+            from .windows_tools import WindowsTools
+            self.tools = WindowsTools(self)
         self.pages = {}
         for name in [n for n in self.names if n]:
             groups = O.PAGES.get(name)

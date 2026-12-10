@@ -586,3 +586,5 @@ ES.update({
         'a abrirlo.',
     'Quit': 'Salir',
 })
+
+ES.update({'FSR 4 assets': 'Archivos de FSR 4', "From FireBurn/Q2RTX on GitHub (built from AMD's MIT-licensed FidelityFX source), about 30 MB, into the fsr4_shaders folder of the port.": 'Desde FireBurn/Q2RTX en GitHub (compilados del código FidelityFX de AMD con licencia MIT), unos 30 MB, en la carpeta fsr4_shaders del port.', 'FSR 4.1.1 (experimental)': 'FSR 4.1.1 (experimental)', 'Download fsr4vk here. AMD DX12 is included.': 'Descarga fsr4vk aquí. AMD DX12 está incluido.', 'Installed: {} files in {}.': 'Instalados: {} archivos en {}.', '{} of {} files missing in {}.': 'Faltan {} de {} archivos en {}.', 'Vulkan (fsr4vk): files missing or need updating.': 'Vulkan (fsr4vk): faltan archivos o necesitan actualizarse.', 'Download failed: {}': 'La descarga falló: {}', 'Installed in {}.': 'Instalado en {}.'})
