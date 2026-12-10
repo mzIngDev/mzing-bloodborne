@@ -54,11 +54,13 @@ for module in argparse base64 bisect collections contextlib hashlib json re shut
     hidden+=(--hidden-import "$module")
 done
 rm -rf out/pyi-dist out/pyi-work out/pyi-check out/pyi-check-work
+# Qt parts the launcher does not use; both bundles leave them out (the check compares their native files).
+qt_out=(--exclude-module PySide6.QtNetwork --exclude-module PySide6.QtQml --exclude-module PySide6.QtQuick)
 # package.sh's console-only frozen check first (missing SSL data or native libraries), then its runtime
 # check of the real bundle.
 winpy -m PyInstaller --noconfirm --clean --log-level WARN --console \
     --name launcher-runtime-check --distpath "$(w "$PWD/out/pyi-check")" --workpath "$(w "$PWD/out/pyi-check-work")" \
-    --specpath "$(w "$PWD/out/pyi-check-work")" --paths "$(w "$PWD/launcher")" \
+    --specpath "$(w "$PWD/out/pyi-check-work")" --paths "$(w "$PWD/launcher")" "${qt_out[@]}" \
     "$(w "$PWD/packaging/windows/check_launcher_runtime.py")"
 wine out/pyi-check/launcher-runtime-check/launcher-runtime-check.exe
 winpy -m PyInstaller --noconfirm --clean --log-level WARN --windowed \
@@ -67,7 +69,7 @@ winpy -m PyInstaller --noconfirm --clean --log-level WARN --windowed \
     "${hidden[@]}" --add-data "$(w "$PWD/launcher/assets");assets" \
     --paths "$(w "$PWD/../comun/launcher_qt")" --hidden-import mzing_launcher \
     --add-data "$(w "$PWD/../comun/launcher_qt/icons");icons" --add-data "$(w "$PWD/../comun/launcher_qt/fonts");fonts" \
-    --exclude-module PySide6.QtNetwork --exclude-module PySide6.QtQml --exclude-module PySide6.QtQuick \
+    "${qt_out[@]}" \
     "$(w "$PWD/launcher/bbport_launcher_win.py")"
 [[ -f out/pyi-dist/Bloodborne/Bloodborne.exe ]] || { echo 'PyInstaller made no Bloodborne.exe' >&2; exit 1; }
 wine out/pyi-check/launcher-runtime-check/launcher-runtime-check.exe --launcher \
