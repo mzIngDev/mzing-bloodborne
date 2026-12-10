@@ -354,6 +354,8 @@ ADVANCED = [
         Option('cheat_rally_no_decay', 'Rally does not fade'),
         Option('cheat_enemy_control', 'Control an enemy', 'R3: control the target, L3: back. Not with the free '
                'camera'),
+        Action('Respec', 'The same points placed anew; the saves from before are kept in the backups',
+               [('respec', 'Respec a character…')], WINDOWS),
     ]),
 ]
 

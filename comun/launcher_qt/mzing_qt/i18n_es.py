@@ -566,3 +566,15 @@ ES.update({
     'Off: a fallen hunter dies for real, as in the normal game.':
         'Apagado: un cazador caído muere de verdad, como en el juego normal.',
 })
+
+ES.update({
+    'Respec': 'Redistribuir atributos', 'Respec a character…': 'Redistribuir un personaje…',
+    'The same points placed anew; the saves from before are kept in the backups':
+        'Los mismos puntos repartidos de nuevo; las partidas de antes quedan en las copias de seguridad',
+    'Close the game first: it would save over the change.': 'Cierra el juego primero: guardaría encima del cambio.',
+    'No characters found in {}.': 'No se encontraron personajes en {}.',
+    'Slot {}: {} (level {})': 'Ranura {}: {} (nivel {})', 'Points to place: {}': 'Puntos por repartir: {}',
+    '{} points too many': '{} puntos de más', 'Apply': 'Aplicar',
+    'Done. A copy of the saves from before is in {}.': 'Listo. Una copia de las partidas de antes está en {}.',
+})
+ES.update({'Reset': 'Restablecer'})

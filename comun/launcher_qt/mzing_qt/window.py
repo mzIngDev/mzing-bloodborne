@@ -639,6 +639,10 @@ class Window(QWidget):
         if self.tools is not None and name in self.tools.ACTIONS:
             self.tools.ACTIONS[name](self.tools)
             return
+        if name == 'respec':
+            from .respec import open_respec
+            open_respec(self)
+            return
         if name == 'classic':
             command, env = self.backend.classic_command()
             try:
