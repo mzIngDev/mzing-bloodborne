@@ -20,6 +20,9 @@ class WindowsTools:
         self.window, self.backend, self.port = window, window.backend, window.backend.port
         self.signals = Signals()
         self.signals.done.connect(lambda finish: finish())
+        from .windows_setup import PcSetup
+        self.pc = PcSetup(self)
+        self.pc.start()
 
     def later(self, function):
         self.signals.done.emit(function)
@@ -199,6 +202,7 @@ class WindowsTools:
     ROWS = {'fsr4_assets': fsr4_row, 'fsr4vk': fsr4vk_row,
             'play_with': lambda self, o: self.input().play_with_row(o),
             'ds3_layout': lambda self, o: self.input().layout_row(o),
+            'pc_settings': lambda self, o: self.pc.group(),
             'pad_test': lambda self, o: self.input().pad_test_row(o),
             'key_bindings': lambda self, o: self.input().editor_row(o),
             'pad_bindings': lambda self, o: self.input().editor_row(o),

@@ -25,6 +25,8 @@ def setup(backend):
         import bbport_i18n
         bbport_i18n.set_language(chosen)  # the port's own texts (monitor and GPU names) in the same one
         _port_table = linux_table(chosen) if LANG != 'en' else None
+    if backend.platform == 'windows':
+        backend.port.LANG = LANG  # the port's own texts (the hardware check, the settings for this PC) in the same one
     if backend.platform == 'windows' and LANG != 'en':
         try:
             import bbport_lang

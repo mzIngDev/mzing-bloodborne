@@ -1,0 +1,202 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""The Windows port's settings for this PC in the shared launcher: the hardware check, the goal (smooth, balanced,
+quiet), the settings for this PC with Apply and Undo, and their automatic adjustment when the hardware changes.
+
+The deciding stays the Tk launcher's own: its SetupMixin (bbport_setup: recommended, apply_profile, auto_settings,
+goal_entries ...) and its detect_gpu run here on a stand-in for its window, whose `var` reads and writes the shared
+launcher's settings. Only the drawing is new, so both launchers change a player's settings the same way."""
+import threading
+import types
+
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtWidgets import QHBoxLayout, QPushButton, QVBoxLayout, QWidget
+
+from .i18n import tr
+from .widgets import Combo, Row, Switch
+
+import bbport_display as display  # noqa: E402 (the port's folder is on the path once Backend exists)
+import bbport_setup
+
+
+class Var:
+    """A Tk variable's get/set over the shared launcher's settings, typed as the Tk launcher's var() types them."""
+
+    def __init__(self, setup, key, store):
+        self.setup, self.key, self.store = setup, key, store
+
+    def get(self):
+        port, value = self.setup.port, self.setup.backend.get(self.store, self.key)
+        if self.store == 'ini':
+            if self.key in port.INI_FLAGS:
+                return str(value) == '1'
+            return float(value or 0.5) if self.key == 'sharpness' else str(value)
+        return bool(value) if isinstance(port.APP_DEFAULTS.get(self.key), bool) else str(value)
+
+    def set(self, value):
+        if self.store == 'ini':
+            value = self.setup.port.Launcher.ini_text(self.key, value)
+        self.setup.backend.set(self.store, self.key, value)
+
+
+class Status:
+    """The Tk window's status line: here a toast."""
+
+    def __init__(self, window):
+        self.window = window
+
+    def configure(self, text='', **_colours):
+        if text:
+            self.window.toast.show_text(text, 10)
+
+
+class PcSetup(bbport_setup.SetupMixin):
+    def __init__(self, tools):
+        self.window, self.backend, self.port = tools.window, tools.backend, tools.port
+        self.app = self.backend.app  # the same dict: what the mixin writes into it is saved by save()
+        self.tk = types.SimpleNamespace(TclError=RuntimeError)  # a view whose Qt widgets are gone
+        self.status = Status(self.window)
+        self.ui_calls = types.SimpleNamespace(put=tools.later)
+        self.ini_new = self.backend.ini_new
+        self.fsr411_support = self.fg401_support = None
+        self.GOAL_TEXTS = self.port.Launcher.GOAL_TEXTS
+        self.init_hardware()
+
+    # ---- what the mixin and the port's detect_gpu use of the Tk window ----------------------------------------
+    def var(self, key, store):
+        return Var(self, key, store)
+
+    def game_monitor_size(self):
+        monitor = display.monitor(self.backend.get('app', 'game_monitor'))
+        if monitor:
+            return monitor.size
+        screen = QGuiApplication.primaryScreen()
+        ratio = screen.devicePixelRatio()
+        return round(screen.size().width() * ratio), round(screen.size().height() * ratio)
+
+    def refresh_status(self):
+        self.save()
+        self.window.settings_changed()
+
+    def append(self, text):
+        self.window.log.appendPlainText(text.rstrip())
+
+    def refresh_fsr411(self):
+        pass
+
+    refresh_motion = refresh_fg401 = refresh_fsr411
+
+    def save(self):
+        """What the mixin wrote straight into the settings (auto_applied, auto_undo, auto_hw ...)."""
+        try:
+            self.port.write_settings(self.app)
+        except OSError as error:
+            self.window.toast.show_text(tr('Not saved: {}').format(error), 6)
+
+    # ---- start ---------------------------------------------------------------------------------
+    def start(self):
+        """The hardware check in a thread, as the Tk launcher's start (bb-gpu-capabilities, the processor, the
+        memory); then the rating and, on new hardware, the automatic settings (hardware_ready)."""
+        threading.Thread(target=self.port.Launcher.detect_gpu, args=(self,), daemon=True).start()
+
+    def hardware_ready(self):
+        super().hardware_ready()
+        self.save()
+
+    # ---- actions -------------------------------------------------------------------------------
+    def set_goal(self, goal):
+        self.port.Launcher.set_goal(self, goal)
+
+    def apply(self, entries):
+        self.apply_profile(entries)
+        self.refresh_status()
+
+    def undo(self):
+        self.undo_profile()
+        self.refresh_status()
+
+    def show_goal(self):
+        pass
+
+    # ---- the group on Graphics -----------------------------------------------------------------
+    def group(self):
+        """Settings for your PC: the rating, the goal, what differs from the settings for this PC, Apply, Undo and
+        the automatic switch. Redrawn when the rating or the settings change."""
+        holder = QWidget()
+        lay = QVBoxLayout(holder)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(0)
+
+        def clear():
+            while lay.count():
+                item = lay.takeAt(0)
+                if item.widget():
+                    item.widget().deleteLater()
+
+        def draw():
+            holder.objectName()  # raises RuntimeError once the page was rebuilt: the mixin drops this view
+            clear()
+            rows = []
+            r = self.rating
+            gpu, manual, name = self.detected_gpu()
+            if not r:
+                rows.append(Row(bbport_setup.gpu_unknown(name) if self.hw_ready and not gpu else
+                                tr('Checking your PC…'), '', self.card_picker() if self.hw_ready else None))
+            else:
+                part = gpu.label + ('  ' + bbport_setup._('(chosen by hand)') if manual else '')
+                expected = self.expectation()
+                rows.append(Row(f'{r.tier_label}: {part}', r.summary + ('\n' + expected[0] if expected else ''), None))
+                rows.append(Row(bbport_setup._('Wrong graphics card?'), '', self.card_picker()))
+                goal = Combo([(g, self.port.Launcher.goal_name(self, g)) for g in ('smooth', 'balanced', 'quiet')],
+                             str(self.backend.get('app', 'goal')))
+                goal.changed.connect(self.set_goal)
+                note = self.port.Launcher.GOAL_TEXTS.get(self.backend.get('app', 'goal'),
+                                                         self.port.Launcher.GOAL_TEXTS['smooth'])[1]
+                rows.append(Row(bbport_setup._('Goal'), bbport_setup._(note), goal))
+                chosen = self.recommended()
+                if chosen:
+                    entries = chosen[2]
+                    diff = self.differences()
+                    state = (bbport_setup._('All settings match the recommendation.') if not diff else
+                             bbport_setup._('1 setting differs from the recommendation.') if len(diff) == 1 else
+                             bbport_setup._('{} settings differ from the recommendation.').format(len(diff)))
+                    names = self.setting_names()
+                    for key, now, value, why in diff:
+                        rows.append(Row(names[key][0], f'{self.show_value(key, now)}  ›  {self.show_value(key, value)}'
+                                                       f'\n{bbport_setup._(why)}', None))
+                    buttons = QWidget()
+                    bl = QHBoxLayout(buttons)
+                    bl.setContentsMargins(0, 0, 0, 0)
+                    apply = QPushButton(bbport_setup._('Apply the settings for my PC'))
+                    apply.setObjectName('pill')
+                    apply.setEnabled(bool(diff))
+                    apply.clicked.connect(lambda: self.apply(entries))
+                    bl.addWidget(apply)
+                    if self.app.get('auto_undo'):
+                        undo = QPushButton(bbport_setup._('Undo'))
+                        undo.setObjectName('pill')
+                        undo.clicked.connect(self.undo)
+                        bl.addWidget(undo)
+                    rows.append(Row(state, '', buttons))
+                auto = Switch(bool(self.backend.get('app', 'auto_graphics')))
+                auto.toggled.connect(lambda on: self.window.store_app('auto_graphics', on))
+                rows.append(Row(bbport_setup._('Adjust them automatically when the hardware changes'), '', auto))
+            for index, row in enumerate(rows):
+                if index:
+                    sep = QWidget()
+                    sep.setObjectName('sep')
+                    sep.setFixedHeight(1)
+                    lay.addWidget(sep)
+                lay.addWidget(row)
+        draw()
+        self.rating_views.append(draw)
+        return holder
+
+    def card_picker(self):
+        """The card list, for a card the detection did not find or got wrong (gpu_override)."""
+        picker = Combo(self.gpu_choices(), str(self.backend.get('app', 'gpu_override') or ''))
+
+        def chosen(value):
+            self.backend.set('app', 'gpu_override', value)
+            self.update_rating()
+        picker.changed.connect(chosen)
+        return picker

@@ -304,10 +304,9 @@ ES.update({
     'Open the launcher again when the game closes': 'Volver a mostrar el launcher al cerrar el juego',
     'With "Minimize it"': 'Con "Minimizarlo"', 'Classic launcher': 'Launcher clásico',
     'The previous launcher; this one closes': 'El launcher anterior; este se cierra',
-    'The previous launcher, with what this one does not have yet (the graphics goal and automatic settings, the '
-    'benchmark, the first-start guide); this one closes':
-        'El launcher anterior, con lo que este todavía no tiene (el objetivo de gráficos y los ajustes automáticos, el '
-        'benchmark, la guía del primer inicio); este se cierra',
+    'The previous launcher, with what this one does not have yet (the benchmark, the first-start guide); this one '
+    'closes': 'El launcher anterior, con lo que este todavía no tiene (el benchmark, la guía del primer inicio); este '
+              'se cierra',
     'Applications menu': 'Menú de aplicaciones',
     'Graphics card': 'Tarjeta gráfica', 'On a laptop with two: the dedicated one; applies when the game starts':
         'En una laptop con dos: la dedicada; se aplica al iniciar el juego',
@@ -731,3 +730,10 @@ ES.update({
     'Could not save the log: {}': 'No se pudo guardar el registro: {}', 'Log saved: {}': 'Registro guardado: {}',
 })
 ES.update({'How to host your own server': 'Cómo montar tu propio servidor'})
+
+ES.update({
+    'Settings for your PC': 'Ajustes para tu PC',
+    'From the hardware check of this PC; every setting below stays yours to change':
+        'Según la revisión del hardware de este PC; todos los ajustes de abajo los sigues pudiendo cambiar',
+    'Checking your PC…': 'Revisando tu PC…',
+})

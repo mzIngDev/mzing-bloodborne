@@ -7,6 +7,8 @@ from pathlib import Path
 import threading
 import webbrowser
 
+from shiboken6 import isValid
+
 from PySide6.QtCore import QEvent, QObject, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QPlainTextEdit, QPushButton,
@@ -713,7 +715,7 @@ class Window(QWidget):
     def switched(self, o, key, on):
         self.store(o, key, o.on if on else o.off)
         other = self.switches.get(o.turns_off)
-        if on and other is not None and other.isChecked():
+        if on and other is not None and isValid(other) and other.isChecked():  # isValid: Graphics was rebuilt
             other.setChecked(False)  # its own handler saves it
 
     def combo_chosen(self, o, key, value, control):
@@ -764,6 +766,22 @@ class Window(QWidget):
         stored = shown * factor + offset
         text = f'{stored:.{o.digits}f}' if o.digits else str(int(round(stored)))
         return text if o.store == 'ini' else (stored if o.digits else int(round(stored)))
+
+    def settings_changed(self):
+        """Settings were changed for the player (Windows: the settings for this PC): Graphics shows them again."""
+        def rebuild():
+            old = self.pages['graphics']
+            shown = self.stack.currentWidget() is old
+            scroll = old.verticalScrollBar().value()
+            new = self.scrolled(self.schema_page(O.PAGES['graphics']))
+            self.stack.insertWidget(self.stack.indexOf(old), new)
+            self.stack.removeWidget(old)
+            old.deleteLater()
+            self.pages['graphics'] = new
+            if shown:
+                self.stack.setCurrentWidget(new)
+                new.verticalScrollBar().setValue(scroll)
+        QTimer.singleShot(0, rebuild)  # not from inside a row of the page being replaced
 
     def store_app(self, key, value):
         try:

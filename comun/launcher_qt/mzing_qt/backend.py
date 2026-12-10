@@ -35,6 +35,7 @@ class Backend:
             p.migrate_ini(self.app, self.ini, self.ini_lines)
         else:
             self.app = {**p.APP_DEFAULTS, **p.load_settings()}
+            self.ini_new = not p.ini_path().exists()  # its defaults only: the automatic settings make it for the PC
             self.ini, self.ini_lines = p.load_ini(self.app)
 
     def defaults(self, store):

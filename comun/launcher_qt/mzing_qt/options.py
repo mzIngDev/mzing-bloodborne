@@ -86,6 +86,8 @@ EFFECTS = [('effect_chromatic_aberration', 'Chromatic aberration', BOTH),
            ('effect_ssr', 'SSR reflections (not in the original game)', BOTH)]
 
 GRAPHICS = [
+    GroupSpec('Settings for your PC', 'From the hardware check of this PC; every setting below stays yours to change',
+              options=[Option('pc_settings', 'Settings for your PC', '', 'tool', platforms=WINDOWS)]),
     GroupSpec('Display', options=[
         Option('aspect_ratio', 'Aspect ratio', 'Wider than 16:9 sees more to the sides, taller more above and '
                'below; the UI keeps to the screen edges', 'combo', platforms=('linux',),
@@ -349,8 +351,7 @@ SETUP = [
             'windows': [('shortcut_menu', 'Start menu'), ('shortcut_desktop', 'Desktop')]}),
         Action('Classic launcher', {'linux': 'The previous launcher; this one closes',
                                     'windows': 'The previous launcher, with what this one does not have yet (the '
-                                               'graphics goal and automatic settings, the benchmark, the first-start '
-                                               'guide); this one closes'}, [('classic', 'Open')]),
+                                               'benchmark, the first-start guide); this one closes'}, [('classic', 'Open')]),
     ]),
 ]
 
