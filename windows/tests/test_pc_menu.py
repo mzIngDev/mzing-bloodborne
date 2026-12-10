@@ -56,14 +56,14 @@ class PcMenuTests(unittest.TestCase):
         self.assertEqual(writes[pc_menu.PAGE_COUNT], bytes.fromhex('4883fa') + bytes([count]))
 
     def test_one_page_with_a_title_per_line(self):
-        """The three System lines share one page (each page's rows cost menu memory at every
-        settings open), with the three titles as named instances the port switches."""
+        """The four System lines share one page (each page's rows cost menu memory at every
+        settings open), with the four titles as named instances the port switches."""
         source = (ROOT / 'gpu/shim/bbport_pc_menu.cpp').read_text(encoding='utf-8')
         self.assertIn(f'PageName = "{pc_menu.PAGE}"', source)
         titles = re.search(r'TitleNames\[PageCount\] = \{(.*?)\}', source).group(1)
         self.assertEqual(re.findall(r'"(\w+)"', titles),
                          [f'{pc_menu.TITLE_NAME}{n}' for n in range(len(pc_menu.TITLES))])
-        self.assertEqual(pc_menu.TITLES, [119001, 119002, 119003])  # the System lines' names
+        self.assertEqual(pc_menu.TITLES, [119001, 119002, 119003, 119004])  # the System lines' names
 
     def test_a_name_goes_where_the_format_puts_it(self):
         # PlaceObject3 with a character and a matrix (no scale or rotation, translation 0/0)

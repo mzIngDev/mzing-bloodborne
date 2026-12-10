@@ -586,11 +586,11 @@ def rebuild(data, edits, inserts, after=None):
 
 def write_row_layer(game, out, quit=True, pc=False):
     """The title menu's sixth row (Quit to Desktop) and the System menu's rows: five, one more
-    for Quit to Desktop and three for PC Settings' lines, whose page the settings screen gets too."""
+    for Quit to Desktop and four for PC Settings' lines, whose page the settings screen gets too."""
     menu = game / 'dvdroot_ps4' / 'menu'
     target = out / 'dvdroot_ps4' / 'menu'
     target.mkdir(parents=True, exist_ok=True)
-    system_rows = 5 + quit + 3 * pc
+    system_rows = 5 + quit + 4 * pc  # PC Graphics, PC Effects, PC Options and mzing (pc_menu.TITLES)
     movies = ([(n, taller_title) for n in TITLE_MOVIES] if quit else []) + \
         [(SYSTEM_MOVIE, lambda data: taller_list(data, rows_wanted=system_rows))]
     for name, grow in movies:

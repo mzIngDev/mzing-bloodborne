@@ -2,16 +2,16 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """PC Settings in the game's own System menu (bbport.ini pc_menu, game version 01.09).
 
-The System menu gets three lines before Exit Game (and Quit to Desktop, quit_menu.py, after it):
-PC Graphics, PC Effects and PC Options. Where the menu's builder is about to add Exit Game, with
+The System menu gets four lines before Exit Game (and Quit to Desktop, quit_menu.py, after it):
+PC Graphics, PC Effects, PC Options and mzing (display type, field of view, camera fade). Where the menu's builder is about to add Exit Game, with
 the line list in r12, the patched code asks the port for the lines ("bb:o" through the browser import,
 src/runtime_services.c), passing where r13 is kept. The port (gpu/shim/bbport_pc_menu.cpp) adds
 them with the game's own calls. Each opens the PC page of the game's settings screen, built with
 the game's choice lines of its kind, whose values the port applies and keeps in bbport.ini.
 
 The settings screen (optionsetting.gfx) has one page per name, and the game's page opener finds
-a page among six names. The three lines share one new page of the movie (`pc_pages`: a copy of the
-Controls page with nine value rows and the three lines' titles, of which the port shows the one
+a page among six names. The four lines share one new page of the movie (`pc_pages`: a copy of the
+Controls page with nine value rows and the four lines' titles, of which the port shows the one
 opened), and the opener reads its names from a table of seven here, which the port fills when it
 loads the game (bbgpu_pc_menu_prepare). One page, not one per line: the screen loads all its
 pages whenever any settings page opens, and each page's rows took ~3.4 MiB of the menus' 34 MiB
@@ -19,7 +19,7 @@ Scaleform pool; with three, an open left ~1.8 MiB, and late in an online session
 (write to 0 at 0xd67bb or 0x64466).
 
 The texts (`texts()`, the same ids as bbport_pc_menu.cpp) and the movie go into the Quit to
-Desktop layer (quit_menu.py --pc), which also gives the System menu three more rows.
+Desktop layer (quit_menu.py --pc), which also gives the System menu four more rows.
 """
 import struct
 import sys
@@ -58,7 +58,7 @@ GAME_PAGES = [0x49340B6, 0x4934055, 0x4934065, 0x4934075, 0x4934088, 0x493409A]
 TABLE_MAGIC = b'bbPCpag\0'           # bbgpu_pc_menu_prepare checks it before the table
 
 PAGE = 'PcSettings'                  # the PC page's name in optionsetting.gfx
-TITLES = [119001, 119002, 119003]    # its titles, the System lines' names: instances PcTitle_<n>
+TITLES = [119001, 119002, 119003, 119004]  # its titles, the System lines' names: instances PcTitle_<n>
 TITLE_NAME = 'PcTitle_'
 LINE_BASE = 119010
 
@@ -88,12 +88,15 @@ LINES = [
     ('Button Prompts', 'Which buttons the game shows.'),
     ('Mute in Background', 'Silences the game while another window is active.'),
     ('Skip Intro', 'Skips the logos and opening movie. Applies after restart.'),
+    ('Display', 'Picture for a TV, a PC monitor (darker shadows) or a dark monitor. At once.'),
+    ('Camera Fade', 'Characters close to the camera turn see-through. Applies at once.'),
     ('Restart Game', 'Restarts the game now to apply the changes marked for restart.'),
 ]
 PAGE_HELP = {
     119001: 'Upscaling, frame generation, resolution and frame rate.',
     119002: 'Model detail, shadows, reflections and post-processing effects.',
     119003: 'Camera, HUD, button prompts and other PC options.',
+    119004: 'Display type, field of view and camera fade.',
 }
 
 # Choice labels: (first id, labels), in bbport_pc_menu.cpp's order.
@@ -113,8 +116,9 @@ LABELS = [
     (119230, ['0% (16:9)', '10%', '20%', '30%', '40%', '50%', '60%', '70%', '80%', '90%', '100% (edges)']),
     (119250, ['Auto', 'PlayStation', 'Keyboard & Mouse', 'Xbox', 'Switch']),
     (119260, ['-', 'Restart Now']),
+    (119270, ['TV', 'PC monitor', 'Dark monitor']),
 ]
-PAGE_TITLES = {119001: 'PC Graphics', 119002: 'PC Effects', 119003: 'PC Options'}
+PAGE_TITLES = {119001: 'PC Graphics', 119002: 'PC Effects', 119003: 'PC Options', 119004: 'mzing'}
 RESTART = 119009                     # the Restart Game button: name (200), help (201), question (204)
 
 
@@ -232,6 +236,15 @@ SPANISH = {
     'Button Prompts': 'Iconos de botones',
     'Mute in Background': 'Silenciar en segundo plano',
     'Skip Intro': 'Saltar introducción',
+    'Display': 'Pantalla',
+    'Camera Fade': 'Transparencia de cámara',
+    'mzing': 'mzing',
+    'TV': 'TV',
+    'PC monitor': 'Monitor de PC',
+    'Dark monitor': 'Monitor oscuro',
+    'Display type, field of view and camera fade.': 'Tipo de pantalla, campo de visión y transparencia de cámara.',
+    'Picture for a TV, a PC monitor (darker shadows) or a dark monitor. At once.': 'Imagen para TV, monitor de PC (sombras más oscuras) o monitor oscuro. Al instante.',
+    'Characters close to the camera turn see-through. Applies at once.': 'Los personajes cerca de la cámara se vuelven transparentes. Al instante.',
     'Off': 'No',
     'Native': 'Nativa',
     'Quality': 'Calidad',

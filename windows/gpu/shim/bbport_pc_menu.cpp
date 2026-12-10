@@ -7,7 +7,7 @@
 //
 // The game calls in twice: the System menu's builder asks for the lines ("bb:o" through the
 // browser import, runtime_services.c), and a line's handler opens the PC page, whose builder is
-// Build<line> below. The three lines share that one page (pc_menu.py): each builds its own
+// Build<line> below. The four lines share that one page (pc_menu.py): each builds its own
 // lines and shows its own title. Everything else is the game's own code, called with its
 // calling convention.
 
@@ -64,7 +64,8 @@ constexpr int DEFAULTS = 40330, DEFAULTS_QUESTION = 40300, RESTART = 119009;
 constexpr int UPSCALER_TEXT = 119100, PRESET_TEXT = 119110, SHARPNESS_TEXT = 119120,
               FRAME_GEN_TEXT = 119140, MULTIPLIER_TEXT = 119150, OUTPUT_TEXT = 119160,
               FRAME_RATE_TEXT = 119180, FRAME_CAP_TEXT = 119190, FOV_TEXT = 119200,
-              LOD_TEXT = 119220, HUD_TEXT = 119230, PROMPTS_TEXT = 119250, RESTART_TEXT = 119260;
+              LOD_TEXT = 119220, HUD_TEXT = 119230, PROMPTS_TEXT = 119250, RESTART_TEXT = 119260,
+              DISPLAY_TEXT = 119270;
 static_assert(UPSCALER_TEXT + BbSettings::UpscalerCount <= RETRY_UPSCALER_TEXT &&
               RETRY_UPSCALER_TEXT < PRESET_TEXT,
               "Upscaler/retry text IDs overlap the PC-menu choice blocks");
@@ -73,17 +74,19 @@ enum Line : int {
     Upscaler, Quality, Sharpness, FrameGen, Multiplier, Output, FrameRate, FrameCap,
     ModelDetail, AmbientOcclusion, Shadows, Reflections, GameAa, MotionBlur, DepthOfField,
     Chromatic, Fov, CameraDistance, CameraRotation, HudPosition, ShowFps, Prompts, Mute,
-    SkipIntro, Restart, LineCount
+    SkipIntro, Display, CameraFade, Restart, LineCount
 };
 // The PC page (pc_menu.py PAGE, its name in optionsetting.gfx), its titles (TITLE_NAME), and
-// each System line's lines on it; the ninth row is the opener's button, Restart Game here.
-constexpr int PageCount = 3, PageLines = 8;
+// each System line's lines on it (LineCount: no more); the ninth row is the opener's button, Restart Game
+// here. The fourth, mzing, is the Linux port's page of the same name: display type, field of view, camera fade.
+constexpr int PageCount = 4, PageLines = 8;
 constexpr const char* PageName = "PcSettings";
-constexpr const char* TitleNames[PageCount] = {"PcTitle_0", "PcTitle_1", "PcTitle_2"};
+constexpr const char* TitleNames[PageCount] = {"PcTitle_0", "PcTitle_1", "PcTitle_2", "PcTitle_3"};
 constexpr Line Pages[PageCount][PageLines] = {
     {Upscaler, Quality, Sharpness, FrameGen, Multiplier, Output, FrameRate, FrameCap},
     {ModelDetail, AmbientOcclusion, Shadows, Reflections, GameAa, MotionBlur, DepthOfField, Chromatic},
-    {Fov, CameraDistance, CameraRotation, HudPosition, ShowFps, Prompts, Mute, SkipIntro},
+    {CameraDistance, CameraRotation, HudPosition, ShowFps, Prompts, Mute, SkipIntro, LineCount},
+    {Display, Fov, CameraFade, LineCount, LineCount, LineCount, LineCount, LineCount},
 };
 // Lines switched by the community patches at start (patches.py): their bbport.ini keys.
 struct EffectLine {
@@ -131,7 +134,7 @@ bool IsSwitch(Line line) {
     switch (line) {
     case AmbientOcclusion: case Shadows: case Reflections: case GameAa: case MotionBlur:
     case DepthOfField: case Chromatic: case CameraDistance: case CameraRotation: case ShowFps:
-    case Mute: case SkipIntro:
+    case Mute: case SkipIntro: case CameraFade:
         return true;
     default:
         return false;
@@ -264,6 +267,8 @@ void ReadSettings(int32_t* out) {
     out[ShowFps] = s.show_fps;
     out[Prompts] = s.button_prompts;
     out[Mute] = s.mute_unfocused;
+    out[Display] = std::clamp(s.display_type.load(), 0, BbSettings::DisplayCount - 1);
+    out[CameraFade] = s.camera_fade;
     out[Restart] = 0;
 }
 
@@ -286,6 +291,8 @@ void DefaultSettings(int32_t* out) {
     out[ShowFps] = 0;
     out[Prompts] = BbSettings::PromptsAuto;
     out[Mute] = 0;
+    out[Display] = BbSettings::DisplayTv;
+    out[CameraFade] = 1;
     out[Restart] = 0;
 }
 
@@ -350,6 +357,8 @@ bool Apply(Line line, int32_t v) {
     case ShowFps: s.show_fps = v != 0; return true;
     case Prompts: s.button_prompts = std::clamp(v, 0, BbSettings::PromptsCount - 1); return true;
     case Mute: s.mute_unfocused = v != 0; return true;
+    case Display: s.display_type = std::clamp(v, 0, BbSettings::DisplayCount - 1); return true;
+    case CameraFade: s.camera_fade = v != 0; return true;
     case Restart:
         if (v) {
             SetValue(Restart, 0);
@@ -461,6 +470,9 @@ void LineChoices(Line line, const int32_t* now, Choices& c) {
     case Prompts:
         for (int p = 0; p < BbSettings::PromptsCount; ++p) c.Add(p, PROMPTS_TEXT + p);
         break;
+    case Display:
+        for (int d = 0; d < BbSettings::DisplayCount; ++d) c.Add(d, DISPLAY_TEXT + d);
+        break;
     case Restart:
         c.Add(0, RESTART_TEXT);
         c.Add(1, RESTART_TEXT + 1);
@@ -506,10 +518,11 @@ SYSV void Build(void* page, void*) {
         SetValue(line, now[line]);
         applied[line] = now[line];
     }
-    // Its own title of the three.
+    // Its own title of the four.
     auto* clip = static_cast<unsigned char*>(page) + PAGE_CLIP;
     for (int p = 0; p < PageCount; ++p) SetVisible(clip, TitleNames[p], p == P);
     for (Line line : Pages[P]) {
+        if (line == LineCount) break;
         alignas(16) unsigned char texts[0x80];
         LookUp(texts, NAMES, LINE_BASE + line);
         LookUp(texts + 0x40, HELP, LINE_BASE + line);
@@ -547,7 +560,8 @@ SYSV void* Handler(void* out, void* context) {
     return out;
 }
 
-constexpr void* (SYSV* Handlers[PageCount])(void*, void*) = {&Handler<0>, &Handler<1>, &Handler<2>};
+constexpr void* (SYSV* Handlers[PageCount])(void*, void*) = {&Handler<0>, &Handler<1>, &Handler<2>,
+                                                              &Handler<3>};
 
 void* AddLine(void* list, int text, void* (SYSV* handler)(void*, void*)) {
     alignas(16) unsigned char texts[0x80];
