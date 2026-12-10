@@ -274,6 +274,14 @@ class PcSetup(bbport_setup.SetupMixin, bbport_help.HelpMixin):
                 part = gpu.label + ('  ' + bbport_setup._('(chosen by hand)') if manual else '')
                 expected = self.expectation()
                 rows.append(Row(f'{r.tier_label}: {part}', r.summary + ('\n' + expected[0] if expected else ''), None))
+                for res, _level, label, settings in r.rows:  # the expected frame rates per resolution
+                    rows.append(Row(f'{res}  ·  {label}', settings or '—', None))
+                parts = {'gpu': gpu.label,  # its label has the memory already
+                         'cpu': self.cpu.name or bbport_setup._('Unknown processor'), 'ram': f'{self.ram} GB'}
+                for state, key, text in sorted(r.checks, key=lambda c: ('gpu', 'cpu', 'ram').index(c[1])):
+                    mark = {'ok': '✓', 'warn': '!', 'bad': '✗'}.get(state, '·')
+                    rows.append(Row(f'{mark}  {bbport_setup._(bbport_setup.PART_TITLES[key])}: {parts[key]}', text,
+                                    None))
                 rows.append(Row(bbport_setup._('Wrong graphics card?'), '', self.card_picker()))
                 goal = Combo([(g, self.port.Launcher.goal_name(self, g)) for g in ('smooth', 'balanced', 'quiet')],
                              str(self.backend.get('app', 'goal')))
