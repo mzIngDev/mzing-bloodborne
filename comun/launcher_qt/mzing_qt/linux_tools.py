@@ -16,7 +16,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, QTimer, Qt, Signal
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import (QColorDialog, QDialog, QFileDialog, QHBoxLayout, QPushButton, QScrollArea, QVBoxLayout,
+from PySide6.QtWidgets import (QColorDialog, QDialog, QFileDialog, QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout,
                                QWidget)
 
 from .i18n import tr
@@ -668,8 +668,86 @@ class LinuxTools:
         edit.clicked.connect(lambda: self.bindings(kind, tr(o.label)))
         return Row(o.label, o.help, edit)
 
-    ROWS = {'key_bindings': bindings_row, 'pad_bindings': bindings_row, 'dlss_library': dlss_row, 'ab_swap': ab_swap_row, 'lightbar': lightbar_row, 'frame_generation': frame_gen_row}
+    # ---- local co-op (the GTK launcher's Local co-op page) ----------------------------------------
+    def coop_controllers_row(self, o):
+        """Each player's controller: none, the keyboard and mouse, or a connected one by device path (two of one
+        model told apart by it), the saved one kept while it is not connected. With none saved, the connected
+        ones in order, then the keyboard."""
+        port, ptr = self.port, self.port.tr
+        coop = port.bbport_coop
+        connected = [(path, name) for _guid, name, _type, path in port.connected_gamepads(paths=True) if path]
+        names = [name for _path, name in connected]
+        choices = [('', ptr("Не выбран")), (coop.KEYBOARD, ptr("Клавиатура и мышь"))]
+        choices += [(path, name if names.count(name) == 1 else f'{name} ({Path(path).name})') for path, name in connected]
+        saved = list(self.backend.app.get('coop_controllers') or [])
+        if not any(saved):
+            saved = [path for path, _name in connected] + [coop.KEYBOARD]
+        saved = (saved + [''] * coop.MAX_PLAYERS)[:coop.MAX_PLAYERS]
+        holder = QWidget()
+        lay = QVBoxLayout(holder)
+        lay.setContentsMargins(0, 0, 0, 0)
+        for player in range(coop.MAX_PLAYERS):
+            own = list(choices)
+            if saved[player] not in [value for value, _text in own]:
+                own.append((saved[player], ptr("{} (не подключён)").format(saved[player])))
+            combo = Combo(own, saved[player])
+
+            def chosen(value, player=player):
+                saved[player] = value
+                self.window.store_app('coop_controllers', list(saved))
+            combo.changed.connect(chosen)
+            line = QHBoxLayout()
+            line.addWidget(QLabel(ptr("Игрок {}").format(player + 1)))
+            line.addWidget(combo, 1)
+            lay.addLayout(line)
+        return Row(o.label, o.help, holder)
+
+    def coop_copy_saves(self, player):
+        """Player 1's saves (the launcher's) as player `player`'s, after a backup of theirs, with no game running."""
+        port, ptr = self.port, self.port.tr
+        title = ptr("Скопировать сохранения игрока 1")
+        if self.game_running():
+            self.alert(title, ptr("Сначала закройте игру"))
+            return
+        game = self.backend.get('app', 'game_dir') or None
+        source = port.save_import.saves_in_use(self.user_dir(), game)
+        if source is None:
+            self.alert(title, ptr("У игрока 1 пока нет сохранений"))
+            return
+        if not self.confirm(title, ptr("Сохранения игрока {} заменятся сохранениями игрока 1 (его прежние сначала "
+                                       "копируются в savedata-backups)").format(player), ptr("Скопировать")):
+            return
+        try:
+            _saves, backup = port.save_import.import_saves(
+                source, port.bbport_coop.data_dir(port.DATA_DIR, player) / 'user', game)
+        except (OSError, port.save_import.SaveImportError) as error:
+            self.alert(title, ptr("Не удалось скопировать: {}").format(error))
+            return
+        done = ptr("Сохранения игрока 1 скопированы игроку {}").format(player)
+        self.say(done + (ptr("; его прежние в {}").format(backup) if backup else ''), 8)
+
+    def coop_play(self):
+        port, ptr = self.port, self.port.tr
+        app = self.backend.app
+        problem = port.bbport_coop.problems(int(app.get('coop_players') or 2), list(app.get('coop_controllers') or []))
+        if problem:
+            self.alert(ptr("Локальный кооп"), ptr({
+                'x11': "Окна игроков расставляются через X11, а X-сервера нет: включите XWayland "
+                       "в настройках сеанса или запустите сеанс X11",
+                'controller': "Выберите контроллер для каждого игрока",
+                'same controller': "Один контроллер выбран у двух игроков",
+                'keyboard twice': "Клавиатура и мышь могут быть только у одного игрока",
+            }[problem[0]]))
+            return
+        if not self.backend.game_found():
+            self.alert(ptr("Локальный кооп"), tr('Choose the game folder in Setup'))
+            return
+        self.window.start_game(coop=True)
+
+    ROWS = {'coop_controllers': coop_controllers_row, 'key_bindings': bindings_row, 'pad_bindings': bindings_row, 'dlss_library': dlss_row, 'ab_swap': ab_swap_row, 'lightbar': lightbar_row, 'frame_generation': frame_gen_row}
 
     ACTIONS = {'steam': add_to_steam, 'pkg': install_pkg, 'saves_export': export_saves,
                'saves_import_folder': import_saves_folder, 'saves_import_zip': import_saves_archive,
-               'cache_clear': clear_cache, 'fsr411_dll': fsr411_dll, 'fsr412_driver': fsr412_driver, 'atlas_prepare': atlas_prepare, 'atlas_delete': atlas_delete}
+               'cache_clear': clear_cache, 'fsr411_dll': fsr411_dll, 'fsr412_driver': fsr412_driver, 'coop_saves_2': lambda self: self.coop_copy_saves(2),
+               'coop_saves_3': lambda self: self.coop_copy_saves(3), 'coop_saves_4': lambda self: self.coop_copy_saves(4),
+               'coop_play': coop_play, 'atlas_prepare': atlas_prepare, 'atlas_delete': atlas_delete}

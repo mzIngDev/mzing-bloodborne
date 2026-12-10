@@ -501,3 +501,30 @@ ES.update({
 })
 ES.update({'Edit…': 'Editar…'})
 ES.update({'Close': 'Cerrar'})
+
+ES.update({
+    'Local co-op': 'Cooperativo local',
+    'Several games on this PC, one for each player, each in its part of the screen and with its own controller. '
+    "Player 1 plays with the launcher's settings; the others have their own saves and bbport.ini (a copy of player "
+    "1's settings), with no online play or Discord. The windows are placed through X11 (on Wayland, XWayland)":
+        'Varios juegos en este PC, uno por jugador, cada uno en su parte de la pantalla y con su propio mando. El '
+        'jugador 1 juega con la configuración del launcher; los demás tienen sus propias partidas y su bbport.ini '
+        '(una copia de la configuración del jugador 1), sin juego en línea ni Discord. Las ventanas se colocan con '
+        'X11 (en Wayland, con XWayland)',
+    'Players': 'Jugadores', 'Layout': 'Disposición',
+    'Three and four players always take the quarters of the screen':
+        'Con tres y cuatro jugadores, siempre en cuartos de la pantalla',
+    'One above the other': 'Uno encima del otro', 'Side by side': 'Uno al lado del otro',
+    "As the game's (Graphics → Monitor)": 'El del juego (Gráficos → Monitor)',
+    'Sound from player 1 only': 'Sonido solo del jugador 1', 'Otherwise every game sounds at once':
+        'Si no, suenan todos los juegos a la vez',
+    'Controllers': 'Mandos',
+    'The keyboard player in menus: I, J, K, L are the arrows, Space confirms, left Shift goes back':
+        'El jugador con teclado, en los menús: I, J, K, L son las flechas, Espacio confirma y Shift izquierdo vuelve',
+    "Copy player 1's saves": 'Copiar las partidas del jugador 1',
+    "Their characters to another player; that player's saves are first copied to their savedata-backups":
+        'Sus personajes a otro jugador; antes, las partidas de ese jugador se copian a su savedata-backups',
+    'To player 2': 'Al jugador 2', 'To player 3': 'Al jugador 3', 'To player 4': 'Al jugador 4',
+    'Play together': 'Jugar juntos', 'Player 1 starts first, the others a few seconds apart':
+        'El jugador 1 empieza primero y los demás unos segundos después',
+})

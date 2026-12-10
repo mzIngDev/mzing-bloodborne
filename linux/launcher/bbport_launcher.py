@@ -4934,6 +4934,56 @@ def play():
     os.execvpe("bash", ["bash", str(PORT_DIR / "run.sh")], env)
 
 
+def play_coop():
+    """--play-coop: local co-op with the saved settings, no window (the shared launcher's Play together):
+    player 1's game, then the others COOP_START_DELAY seconds apart while it runs, their lines marked
+    with the player. Returns when every game has ended, with player 1's code."""
+    settings = load_settings()
+    set_language(settings.get("ui_language", ""))
+    if not (Path(settings["game_dir"]).expanduser() / "eboot.bin").is_file():
+        print("bbport: choose the game folder in the launcher first", file=sys.stderr)
+        return 1
+    migrate_ini(settings, *load_ini())
+    players, controllers = settings["coop_players"], settings["coop_controllers"]
+    problem = bbport_coop.problems(players, controllers)
+    if problem:
+        print(f"bbport: local co-op: {problem[0]}", file=sys.stderr)
+        return 2
+    os.chdir(PORT_DIR)
+    layout, sound = settings["coop_layout"], settings["coop_sound_first_only"]
+    display = settings.get("coop_display", "")
+    first = subprocess.Popen(["bash", str(PORT_DIR / "run.sh")], env=bbport_coop.player_environment(
+        game_environment(settings), 1, players, controllers[0], layout, sound, display=display))
+    others, readers = {}, []
+
+    def relay(player, process):
+        for line in process.stdout:
+            print(f"[P{player}] {line}", end="", flush=True)
+        print(tr("\n— игра игрока {} завершилась (код {}) —\n").format(player, process.wait()), flush=True)
+    for player in range(2, players + 1):
+        try:
+            first.wait(COOP_START_DELAY)
+            break  # player 1's game ended: no one joins a game that is gone
+        except subprocess.TimeoutExpired:
+            pass
+        folder = bbport_coop.prepare_data_dir(DATA_DIR, player, ini_path())
+        env = bbport_coop.player_environment(game_environment(bbport_coop.player_settings(settings, player)),
+                                             player, players, controllers[player - 1], layout, sound, folder, display)
+        try:
+            others[player] = subprocess.Popen(["setsid", "bash", str(PORT_DIR / "run.sh")], env=env,
+                                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                              errors="replace")
+        except OSError as error:
+            print(f"[P{player}] " + tr("Не удалось запустить: {}").format(error), flush=True)
+            continue
+        readers.append(threading.Thread(target=relay, args=(player, others[player]), daemon=True))
+        readers[-1].start()
+    code = first.wait()
+    for reader in readers:
+        reader.join()
+    return code
+
+
 def build_fsr411(arguments):
     """--build-fsr411 <upscaler DLL> [loader DLL]: the launcher's FSR 4.1.1 build, without a window."""
     if not 1 <= len(arguments) <= 2:
@@ -4972,6 +5022,8 @@ if __name__ == "__main__":
     take_folder_arguments()
     if "--play" in sys.argv[1:]:
         sys.exit(play())
+    if "--play-coop" in sys.argv[1:]:
+        sys.exit(play_coop())
     if "--build-fsr411" in sys.argv[1:]:
         sys.exit(build_fsr411(sys.argv[sys.argv.index("--build-fsr411") + 1:]))
     sys.exit(LauncherApp().run(sys.argv))

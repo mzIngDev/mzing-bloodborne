@@ -87,7 +87,11 @@ class Window(QWidget):
                 self.pages[name] = self.scrolled(self.about_page())
             elif name == 'multiplayer':
                 from .multiplayer import MultiplayerPage
-                self.pages[name] = self.scrolled(MultiplayerPage(self))
+                body = MultiplayerPage(self)
+                coop = self.schema_page(O.COOP)  # local co-op (Linux), moved under the online groups
+                for group in coop.findChildren(Group, options=Qt.FindChildOption.FindDirectChildrenOnly):
+                    body.layout().insertWidget(body.layout().count() - 1, group)
+                self.pages[name] = self.scrolled(body)
             elif name == 'mods':
                 body = self.schema_page(O.MODS)
                 self.mod_group_holder = QWidget()
@@ -104,7 +108,7 @@ class Window(QWidget):
                 self.pages[name] = self.scrolled(body)
             self.stack.addWidget(self.pages[name])
         self.process = None
-        self.play.clicked.connect(self.start_game)
+        self.play.clicked.connect(lambda: self.start_game())
         self.nav.currentRowChanged.connect(self.show_row)
         self.nav.setCurrentRow(0)
 
@@ -355,13 +359,13 @@ class Window(QWidget):
         lay.addWidget(self.log)
         return holder
 
-    def start_game(self):
-        """Play: the port's --play in a child process, its output in Log."""
+    def start_game(self, coop=False):
+        """Play: the port's --play (Play together: --play-coop) in a child process, its output in Log."""
         if self.process is not None:
             return
         self.log.clear()
         try:
-            self.process = subprocess.Popen(self.backend.play_command(), stdout=subprocess.PIPE,
+            self.process = subprocess.Popen(self.backend.play_command(coop), stdout=subprocess.PIPE,
                                             stderr=subprocess.STDOUT, text=True, errors='replace', bufsize=1)
         except OSError as error:
             self.toast.show_text(tr('Could not start: {}').format(error), 6)
@@ -660,7 +664,7 @@ class Window(QWidget):
         factor, offset = o.scale
         stored = shown * factor + offset
         text = f'{stored:.{o.digits}f}' if o.digits else str(int(round(stored)))
-        return text if o.store == 'ini' else stored
+        return text if o.store == 'ini' else (stored if o.digits else int(round(stored)))
 
     def store_app(self, key, value):
         try:

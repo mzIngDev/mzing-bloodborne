@@ -397,4 +397,24 @@ MODS = [
     ]),
 ]
 
+COOP = [
+    GroupSpec('Local co-op', 'Several games on this PC, one for each player, each in its part of the screen and with '
+              "its own controller. Player 1 plays with the launcher's settings; the others have their own saves and "
+              "bbport.ini (a copy of player 1's settings), with no online play or Discord. The windows are placed "
+              'through X11 (on Wayland, XWayland)', [
+        Option('coop_players', 'Players', '', 'spin', store='app', low=2, high=4, platforms=LINUX),
+        app_combo('coop_layout', 'Layout', 'Three and four players always take the quarters of the screen',
+                  [('rows', 'One above the other'), ('columns', 'Side by side')], LINUX),
+        Option('coop_display', 'Monitor', '', 'combo', store='app', choices='coop_monitors', platforms=LINUX),
+        app_switch('coop_sound_first_only', 'Sound from player 1 only', 'Otherwise every game sounds at once', LINUX),
+        Option('coop_controllers', 'Controllers', 'The keyboard player in menus: I, J, K, L are the arrows, Space '
+               'confirms, left Shift goes back', 'tool', platforms=LINUX),
+        Action("Copy player 1's saves", "Their characters to another player; that player's saves are first copied "
+               'to their savedata-backups', [('coop_saves_2', 'To player 2'), ('coop_saves_3', 'To player 3'),
+                                            ('coop_saves_4', 'To player 4')], LINUX),
+        Action('Play together', 'Player 1 starts first, the others a few seconds apart',
+               [('coop_play', 'Play together')], LINUX),
+    ]),
+]
+
 PAGES = {'mods': MODS, 'graphics': GRAPHICS, 'controls': CONTROLS, 'setup': SETUP, 'advanced': ADVANCED}
