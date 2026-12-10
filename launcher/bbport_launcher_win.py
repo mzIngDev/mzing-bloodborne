@@ -2169,7 +2169,7 @@ class Launcher(bbport_setup.SetupMixin, bbport_help.HelpMixin, bbport_search.Sea
         link.bind('<Button-1>', toggle)
 
     def section(self, parent, title, top=18):
-        """A heading in Cinzel with a hairline running to the right edge."""
+        """A heading with a hairline running to the right edge."""
         head = self.ttk.Frame(parent)
         head.grid(row=self.next_row(parent), column=0, columnspan=2, sticky='we', pady=(top + 6, 6))
         label = self.ttk.Label(head, text=title, style='Section.TLabel')
@@ -2974,7 +2974,7 @@ class Launcher(bbport_setup.SetupMixin, bbport_help.HelpMixin, bbport_search.Sea
         self.banner_pending = self.root.after(30, self.draw_banner)
 
     def draw_banner(self):
-        """The hero: Yharnam at night, the emblem, the title and which dump is selected."""
+        """The hero: the blood moon, the title and which dump is selected."""
         self.banner_pending = None
         c, px = self.banner, self.px
         self.banner_size = (c.winfo_width(), c.winfo_height())

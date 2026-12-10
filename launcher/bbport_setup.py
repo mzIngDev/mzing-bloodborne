@@ -2509,10 +2509,10 @@ class SetupGuide:
         w, h = max(c.winfo_width(), 300), int(c['height'])
         key, lore, _plain = STEPS[self.step]
         title, subtitle = self.titles[key]
-        art = 'hero.jpg' if key in ('welcome', 'ready') else 'header.jpg'
-        focus = (0.5, 0.78) if art == 'hero.jpg' else (0.72, 0.42)
+        art = 'background.jpg'  # the blood moon: the hunter in view on the first and last steps
+        focus = (0.5, 0.30) if key in ('welcome', 'ready') else (0.5, 0.18)
         c.delete('all')
-        c.art = self.app.theme.cached(('guide-head', art, w, h),
+        c.art = self.app.theme.cached(('guide-head', art, focus, w, h),
                                       lambda: theme.header((w, h), theme.BG, art, focus))
         c.create_image(0, 0, image=c.art, anchor='nw')
         px = self.px

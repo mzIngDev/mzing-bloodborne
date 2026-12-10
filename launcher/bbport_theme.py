@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""The launcher's look, after bbport.de: its colours, the Cinzel and Inter fonts,
+"""The launcher's look, after bbport.de: its colours, the Inter font,
 the emblem and the Yharnam art, and the antialiased images (rounded buttons and fields,
 switches, scroll bars, cards) that ttk's clam theme draws the widgets with.
 
@@ -27,7 +27,7 @@ BLOOD, BLOOD_HOVER, BLOOD_LIGHT = '#8a1118', '#a3161e', '#c94a44'
 AMBER = '#d9a441'
 
 # ---- fonts: replaced by load_fonts() when the bundled ones load -----------------------------
-HEAD = HEAD_BOLD = 'Georgia'
+HEAD = HEAD_BOLD = 'Segoe UI Semibold'
 BODY = 'Segoe UI'
 BODY_MEDIUM = BODY_SEMI = 'Segoe UI Semibold'
 ICONS = 'Segoe MDL2 Assets'
@@ -60,8 +60,8 @@ def load_fonts(root):
             pass
     families = set(tkfont.families(root))
     pick = lambda *names: next((n for n in names if n in families), names[-1])
-    HEAD = pick('Cinzel SemiBold', 'Georgia')
-    HEAD_BOLD = pick('Cinzel Bold', 'Cinzel SemiBold', 'Georgia')
+    HEAD = pick('Inter SemiBold', 'Inter', 'Segoe UI Semibold')  # a sober heading, as the Linux launcher's
+    HEAD_BOLD = pick('Inter Bold', 'Inter SemiBold', 'Segoe UI Semibold')
     BODY = pick('Inter', 'Segoe UI')
     BODY_MEDIUM = pick('Inter Medium', 'Inter', 'Segoe UI')
     BODY_SEMI = pick('Inter SemiBold', 'Inter', 'Segoe UI Semibold')
@@ -205,25 +205,20 @@ def emblem_fill(height, fraction, phase=0.0):
     return out
 
 
-def hero(size, panel):
-    """The Play page's banner: Yharnam at night, darker on the left for the title, fading
-    into the page at the bottom, and the emblem on the right."""
-    w, h = size
-    city = art('hero.jpg')
-    base = cover(city, size, (0.5, 0.72)) if city else Image.new('RGBA', size, rgba(DEEP))
-    base = fade(base, DEEP, [(0, 215), (0.45, 150), (1, 40)], horizontal=True)
-    base = fade(base, panel, [(0, 0), (0.55, 0), (1, 255)])
-    mark = emblem(round(h * 0.70))
-    if mark is not None and w > h * 2.1:
-        base.alpha_composite(mark, (w - mark.width - round(h * 0.18), round(h * 0.04)))
-    return base
+def hero(size, panel, focus=(0.5, 0.30)):
+    """The Play page's banner: the hunter under the blood moon, darker on the left for the title,
+    fading into the page at the bottom. The emblem is in the side bar (the moon is the centre here)."""
+    moon = art('background.jpg')
+    base = cover(moon, size, focus) if moon else Image.new('RGBA', size, rgba(DEEP))
+    base = fade(base, DEEP, [(0, 225), (0.35, 150), (0.6, 60), (1, 90)], horizontal=True)
+    return fade(base, panel, [(0, 0), (0.6, 0), (1, 255)])
 
 
-def header(size, panel, name='header.jpg', focus=(0.72, 0.42)):
-    """A page's head: the cathedral (or other) art, dark under the title, fading into the page."""
+def header(size, panel, name='background.jpg', focus=(0.5, 0.18)):
+    """A page's head: the blood moon, dark under the title and subtitle, fading into the page."""
     hall = art(name)
     base = cover(hall, size, focus) if hall else Image.new('RGBA', size, rgba(DEEP))
-    base = fade(base, DEEP, [(0, 235), (0.5, 175), (1, 95)], horizontal=True)
+    base = fade(base, DEEP, [(0, 235), (0.5, 185), (1, 150)], horizontal=True)
     return fade(base, panel, [(0, 0), (0.45, 40), (1, 255)])
 
 
