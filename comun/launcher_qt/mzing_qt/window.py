@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The shared launcher's window: the Linux launcher's layout (sections in a sidebar, each page
 beside it, Play in the head) with pages built from options.py."""
+import subprocess
 import threading
 import webbrowser
 
 from PySide6.QtCore import QObject, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QIcon
-from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton,
+from PySide6.QtWidgets import (QFileDialog, QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPlainTextEdit, QPushButton,
                                QScrollArea, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
 
 from . import options as O
@@ -30,6 +31,8 @@ class Relay(QObject):
     offer = Signal(object)
     progress = Signal(str)
     installed = Signal(str)  # '' or the error
+    line = Signal(str)
+    ended = Signal(int)
 
 
 class Window(QWidget):
@@ -68,9 +71,14 @@ class Window(QWidget):
         self.pages = {}
         for name in [n for n in self.names if n]:
             groups = O.PAGES.get(name)
-            body = self.schema_page(groups) if groups else self.placeholder(name)
-            self.pages[name] = self.scrolled(body)
+            if name == 'log':
+                self.pages[name] = self.log_page()
+            else:
+                body = self.schema_page(groups) if groups else self.placeholder(name)
+                self.pages[name] = self.scrolled(body)
             self.stack.addWidget(self.pages[name])
+        self.process = None
+        self.play.clicked.connect(self.start_game)
         self.nav.currentRowChanged.connect(self.show_row)
         self.nav.setCurrentRow(0)
 
@@ -78,8 +86,51 @@ class Window(QWidget):
         self.relay.offer.connect(self.offer_update)
         self.relay.progress.connect(lambda text: self.toast.show_text(text, 30))
         self.relay.installed.connect(self.update_installed)
+        self.relay.line.connect(self.log.appendPlainText)
+        self.relay.ended.connect(self.game_ended)
         if backend.app.get('check_updates', True):
             QTimer.singleShot(1500, self.check_update)
+
+    # ---- the game -------------------------------------------------------------------------------
+    def log_page(self):
+        self.log = QPlainTextEdit()
+        self.log.setObjectName('log')
+        self.log.setReadOnly(True)
+        self.log.setMaximumBlockCount(5000)  # as the Linux launcher's MAX_LOG_LINES
+        holder = QWidget()
+        lay = QVBoxLayout(holder)
+        lay.setContentsMargins(26, 18, 26, 26)
+        lay.addWidget(self.log)
+        return holder
+
+    def start_game(self):
+        """Play: the port's --play in a child process, its output in Log."""
+        if self.process is not None:
+            return
+        self.log.clear()
+        try:
+            self.process = subprocess.Popen(self.backend.play_command(), stdout=subprocess.PIPE,
+                                            stderr=subprocess.STDOUT, text=True, errors='replace', bufsize=1)
+        except OSError as error:
+            self.toast.show_text(f'Could not start: {error}', 6)
+            return
+        self.play.setEnabled(False)
+        self.play.setText('Running')
+        self.nav.setCurrentRow(self.names.index('log'))
+        process = self.process
+
+        def read():
+            for line in process.stdout:
+                self.relay.line.emit(line.rstrip('\n'))
+            self.relay.ended.emit(process.wait())
+        threading.Thread(target=read, daemon=True).start()
+
+    def game_ended(self, code):
+        self.process = None
+        self.play.setText('Play')
+        self.play.setEnabled(self.backend.game_found())
+        if code:
+            self.toast.show_text(f'The game ended with an error ({code}): see Log', 6)
 
     # ---- updates --------------------------------------------------------------------------------
     def check_update(self):
@@ -218,15 +269,36 @@ class Window(QWidget):
         key = o.key_for(platform)
         if key is None:
             return None
-        current = self.backend.get(o.store, key)
+        if isinstance(o, O.Action):
+            buttons = o.buttons.get(platform, []) if isinstance(o.buttons, dict) else o.buttons
+            holder = QWidget()
+            hl = QHBoxLayout(holder)
+            hl.setContentsMargins(0, 0, 0, 0)
+            for name, text in buttons:
+                b = QPushButton(text)
+                b.setObjectName('pill')
+                b.setCursor(Qt.CursorShape.PointingHandCursor)
+                b.clicked.connect(lambda _c=False, name=name: self.act(name))
+                hl.addWidget(b)
+            return Row(o.label, o.help, holder)
+        store = o.store_for(platform)
+        current = self.backend.get(store, key)
         if o.kind == 'switch':
             on = current in (o.on, True, '1', 1)
             control = Switch(on)
             control.toggled.connect(lambda v, o=o, key=key: self.store(o, key, o.on if v else o.off))
         elif o.kind == 'combo':
             choices = o.choices_for(platform) or []
-            control = Combo(choices, str(current) if o.store == 'ini' else current)
+            control = Combo(choices, str(current) if store == 'ini' else current)
             control.changed.connect(lambda v, o=o, key=key: self.store(o, key, v))
+        elif o.kind == 'folder':
+            row = Row(o.label, str(current or '') or o.help, None)
+            button = QPushButton('Choose…')
+            button.setObjectName('pill')
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            button.clicked.connect(lambda _c=False, o=o, key=key, row=row: self.choose_folder(o, key, row))
+            row.layout().addWidget(button, 0, Qt.AlignmentFlag.AlignVCenter)
+            return row
         else:
             factor, offset = o.scale
             try:
@@ -237,6 +309,26 @@ class Window(QWidget):
             control.changed.connect(lambda v, o=o, key=key: self.store(o, key, self.spin_value(o, v)))
         return Row(o.label, o.help, control)
 
+    def choose_folder(self, o, key, row):
+        start = str(self.backend.get('app', key) or '')
+        chosen = QFileDialog.getExistingDirectory(self, o.label, start)
+        if chosen:
+            self.store(o, key, chosen)
+            row.subtitle.setText(chosen)
+            self.play.setEnabled(self.process is None and self.backend.game_found())
+
+    def act(self, name):
+        if name.startswith('shortcut_'):
+            desktop = name == 'shortcut_desktop'
+            try:
+                path = self.backend.create_shortcut(desktop)
+            except OSError as error:
+                self.toast.show_text(f'Could not create the shortcut: {error}', 6)
+                return
+            print(f'Launcher: shortcut written to {path}')
+            self.toast.show_text('Shortcut created on the desktop' if desktop else
+                                 'Bloodborne added to the applications menu', 5)
+
     @staticmethod
     def spin_value(o, shown):
         factor, offset = o.scale
@@ -246,6 +338,6 @@ class Window(QWidget):
 
     def store(self, o, key, value):
         try:
-            self.backend.set(o.store, key, value)
+            self.backend.set(o.store_for(self.backend.platform), key, value)
         except OSError as error:
             self.toast.show_text(f'Not saved: {error}', 6)

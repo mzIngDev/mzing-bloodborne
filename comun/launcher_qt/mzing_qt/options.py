@@ -16,8 +16,8 @@ class Option:
     key: object                 # str, or {platform: key}
     label: str
     help: str = ''
-    kind: str = 'switch'        # switch, combo, spin
-    store: str = 'ini'
+    kind: str = 'switch'        # switch, combo, spin, folder
+    store: object = 'ini'      # 'ini' or 'app', or {platform: ...}
     choices: object = None      # [(value, text)], or {platform: [...]}
     platforms: tuple = BOTH
     low: float = 0
@@ -33,8 +33,23 @@ class Option:
             return None
         return self.key.get(platform) if isinstance(self.key, dict) else self.key
 
+    def store_for(self, platform):
+        return self.store.get(platform) if isinstance(self.store, dict) else self.store
+
     def choices_for(self, platform):
         return self.choices.get(platform) if isinstance(self.choices, dict) else self.choices
+
+
+@dataclass
+class Action:
+    """A row of buttons; each button's key names the window's handler (Window.act)."""
+    label: str
+    help: str = ''
+    buttons: list = field(default_factory=list)   # [(key, text)]
+    platforms: tuple = BOTH
+
+    def key_for(self, platform):
+        return 'action' if platform in self.platforms else None
 
 
 @dataclass
@@ -149,4 +164,83 @@ CONTROLS = [
     ]),
 ]
 
-PAGES = {'graphics': GRAPHICS, 'controls': CONTROLS}
+def folder(key, label, help=''):
+    return Option(key, label, help, 'folder', store='app')
+
+
+SETUP = [
+    GroupSpec('Game', 'The decrypted game (CUSA03173 or another region), its add-ons and your saves', [
+        folder('game_dir', 'Game folder', 'The folder with eboot.bin'),
+        folder('dlc_dir', 'Add-ons folder', 'The Old Hunters; empty: none'),
+        folder('user_dir', 'Saves folder', 'Empty: the launcher\'s own'),
+    ]),
+    GroupSpec('Languages', options=[
+        Option('ui_language', 'Launcher language', '', 'combo', store='app', choices={
+            'linux': [('', 'System'), ('ru', 'Русский'), ('en', 'English'), ('pt_BR', 'Português (Brasil)'),
+                      ('es', 'Español'), ('it', 'Italiano'), ('fr', 'Français'), ('de', 'Deutsch'),
+                      ('zh_CN', '简体中文')],
+            'windows': [('', 'System'), ('en', 'English'), ('ru', 'Русский'), ('ar', 'العربية'), ('es', 'Español'),
+                        ('pt', 'Português (Brasil)'), ('fr', 'Français'), ('de', 'Deutsch'), ('it', 'Italiano'),
+                        ('pl', 'Polski'), ('tr', 'Türkçe'), ('zh', '简体中文'), ('ja', '日本語'), ('ko', '한국어')]}),
+        Option('language', 'Game language', "The console's system language, which the game follows", 'combo',
+               store='app', choices={
+                   'linux': [('', 'System'), ('1', 'English'), ('8', 'Русский'), ('0', '日本語'), ('2', 'Français'),
+                             ('3', 'Español'), ('20', 'Español (Latinoamérica)'), ('4', 'Deutsch'),
+                             ('5', 'Italiano')],
+                   'windows': [('1', 'English'), ('8', 'Русский'), ('0', '日本語'), ('2', 'Français'),
+                               ('3', 'Español'), ('4', 'Deutsch'), ('5', 'Italiano'), ('9', '한국어'),
+                               ('10', '繁體中文'), ('11', '简体中文'), ('17', 'Português (Brasil)')]}),
+        Option('game_text_language', 'Game text', '', 'combo', platforms=('linux',),
+               choices=[('auto', 'As the game picks'), ('enus', 'English (US)'), ('engb', 'English (UK)'),
+                        ('ruru', 'Русский'), ('jajp', '日本語'), ('frfr', 'Français'), ('itit', 'Italiano'),
+                        ('dede', 'Deutsch'), ('eses', 'Español'), ('esar', 'Español (Latinoamérica)'),
+                        ('ptbr', 'Português (Brasil)'), ('ptpt', 'Português'), ('nlnl', 'Nederlands'),
+                        ('plpl', 'Polski'), ('dadk', 'Dansk'), ('nono', 'Norsk'), ('fifi', 'Suomi'),
+                        ('svse', 'Svenska'), ('trtr', 'Türkçe'), ('zhcn', '中文（简体）'), ('zhtw', '中文（繁體）'),
+                        ('kokr', '한국어')]),
+        Option({'linux': 'game_voice_language', 'windows': 'voice_language'}, 'Voices', '', 'combo',
+               store={'linux': 'ini', 'windows': 'app'}, choices={
+                   'linux': [('auto', 'As the game picks'), ('engb', 'English'), ('jajp', '日本語'), ('frfr', 'Français'),
+                             ('itit', 'Italiano'), ('dede', 'Deutsch'), ('eses', 'Español'),
+                             ('esar', 'Español (Latinoamérica)'), ('ptbr', 'Português (Brasil)')],
+                   'windows': [('auto', 'As the game picks'), ('eng', 'English'), ('ptb', 'Português (Brasil)'),
+                               ('ded', 'Deutsch'), ('esa', 'Español (América)'), ('ese', 'Español (España)'),
+                               ('frf', 'Français'), ('iti', 'Italiano'), ('jaj', '日本語')]}),
+    ]),
+    GroupSpec('Launcher', options=[
+        app_switch('check_updates', 'Check for updates', 'When the launcher opens; a newer version shows a pop-up'),
+        Action('Shortcut', 'Start the game from your desktop or the applications menu', {
+            'linux': [('shortcut_menu', 'Applications menu'), ('shortcut_desktop', 'Desktop')],
+            'windows': [('shortcut_menu', 'Start menu'), ('shortcut_desktop', 'Desktop')]}),
+    ]),
+]
+
+ADVANCED = [
+    GroupSpec('Game', options=[
+        Option('skip_intro', 'Skip the start-up logos'),
+        Option('mute_unfocused', 'Mute when the window is in the background'),
+        Option('debug_camera', 'Free camera (Cross + L3)'),
+        Option('debug_menu', 'Debug menu (touchpad left / Tab; needs the fonts)'),
+    ]),
+    GroupSpec('Tweaks', 'Game patches; they apply when the game starts', [
+        Option('tweak_no_rally', 'No Rally', 'Attacks give no health back'),
+        Option('tweak_camera_distance', 'Camera further away'),
+        Option('tweak_no_camera_rotation', 'No automatic camera turn',
+               'The camera does not turn by itself as you move; the stick and lock-on still work'),
+        Option('tweak_easy_run', 'Run with less stick tilt', 'About 70% tilt runs, not 90%'),
+        Option('tweak_ragdoll', 'Dark Souls body physics', 'Bodies and things fly from hits'),
+        Option('tweak_l3_run_jump', 'L3: jump while running', 'Kyo\'s patch (from bbhost)', platforms=('linux',)),
+        Option('tweak_circle_confirm', 'Circle confirms', 'Japanese buttons: Circle confirms, Cross goes back',
+               platforms=('windows',)),
+    ]),
+    GroupSpec('Cheats', options=[
+        Option('cheat_no_death', 'Immortal', 'Damage lands, but health stays at 1 or more'),
+        Option('cheat_stealth', 'Invisible', 'Enemies do not see you until you attack'),
+        Option('cheat_silent', 'Silent', 'Enemies do not hear you, but see you'),
+        Option('cheat_rally_no_decay', 'Rally does not fade'),
+        Option('cheat_enemy_control', 'Control an enemy', 'R3: control the target, L3: back. Not with the free '
+               'camera'),
+    ]),
+]
+
+PAGES = {'graphics': GRAPHICS, 'controls': CONTROLS, 'setup': SETUP, 'advanced': ADVANCED}

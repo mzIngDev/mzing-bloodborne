@@ -91,3 +91,35 @@ class Backend:
         """Downloads the new AppImage over the running one; progress(done, total). Raises OSError."""
         import bbport_update
         bbport_update.install(offer['download'], bbport_update.running_appimage(), progress)
+
+    # ---- the game -------------------------------------------------------------------------------
+    def play_command(self):
+        """The port's own start with the saved settings (its launcher's --play: what it prepares,
+        checks and runs stays in one place)."""
+        return [sys.executable, str(Path(self.port.__file__)), '--play']
+
+    # ---- shortcuts ------------------------------------------------------------------------------
+    def create_shortcut(self, desktop):
+        """The launcher's shortcut on the desktop or in the applications (Start) menu; its path.
+        Raises OSError."""
+        if self.platform == 'linux':
+            return self.port.create_shortcut(desktop)
+        import subprocess
+        p = self.port
+        target = Path(sys.executable) if getattr(p, 'FROZEN', False) else Path(sys.executable).with_name('pythonw.exe')
+        arguments = '' if getattr(p, 'FROZEN', False) else f'"{Path(p.__file__)}"'
+        icon = p.PORT_DIR / 'launcher' / 'bloodborne.ico'
+        # WScript.Shell writes .lnk files; the values go in the environment, never into the script's text.
+        script = ("$f=[Environment]::GetFolderPath($env:MZ_WHERE);"
+                  "$l=Join-Path $f 'Bloodborne (mzing).lnk';"
+                  "$s=(New-Object -ComObject WScript.Shell).CreateShortcut($l);"
+                  "$s.TargetPath=$env:MZ_TARGET;$s.Arguments=$env:MZ_ARGS;$s.WorkingDirectory=$env:MZ_DIR;"
+                  "if(Test-Path $env:MZ_ICON){$s.IconLocation=$env:MZ_ICON};$s.Save();Write-Output $l")
+        env = {**os.environ, 'MZ_WHERE': 'Desktop' if desktop else 'Programs', 'MZ_TARGET': str(target),
+               'MZ_ARGS': arguments, 'MZ_DIR': str(p.PORT_DIR), 'MZ_ICON': str(icon)}
+        done = subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command', script], env=env,
+                              capture_output=True, text=True, timeout=30,
+                              creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        if done.returncode or not done.stdout.strip():
+            raise OSError(done.stderr.strip() or 'PowerShell could not write the shortcut')
+        return done.stdout.strip().splitlines()[-1]

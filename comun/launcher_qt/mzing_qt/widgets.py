@@ -58,6 +58,8 @@ QDialog#alert QPushButton {{ background: {C['button_bg']}; border: none; border-
 QDialog#alert QPushButton:hover {{ background: {C['button_hover']}; }}
 QDialog#alert QPushButton#play {{ background: {C['accent_bg']}; color: {C['fg_strong']}; font-weight: bold; }}
 QDialog#alert QPushButton#play:hover {{ background: {C['accent_hover']}; }}
+QPlainTextEdit#log {{ background: {C['card_bg']}; border: 1px solid {C['border']}; border-radius: 12px;
+                      padding: 8px; font-family: monospace; }}
 #toast {{ background: #2a2b30; color: {C['fg_strong']}; border-radius: 18px; padding: 9px 18px; }}
 """
 
@@ -197,14 +199,14 @@ class Row(QFrame):
         self.title = QLabel(title)
         self.title.setWordWrap(True)
         text.addWidget(self.title)
-        if subtitle:
-            s = QLabel(subtitle)
-            s.setObjectName('rowSub')
-            s.setWordWrap(True)
-            f = s.font()
-            f.setPointSizeF(f.pointSizeF() * 0.86)
-            s.setFont(f)
-            text.addWidget(s)
+        self.subtitle = QLabel(subtitle)
+        self.subtitle.setObjectName('rowSub')
+        self.subtitle.setWordWrap(True)
+        f = self.subtitle.font()
+        f.setPointSizeF(f.pointSizeF() * 0.86)
+        self.subtitle.setFont(f)
+        self.subtitle.setVisible(bool(subtitle))
+        text.addWidget(self.subtitle)
         lay.addLayout(text, 1)
         self.suffix = suffix
         if suffix is not None:

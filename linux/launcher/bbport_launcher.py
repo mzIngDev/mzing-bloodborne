@@ -780,6 +780,25 @@ def game_environment(s):
     return env
 
 
+def create_shortcut(desktop):
+    """The game's entry on the desktop or in the applications menu; its path. Raises OSError."""
+    appimage = os.environ.get("APPIMAGE")
+    target = appimage or str(PORT_DIR / "launcher" / "bb-launcher.sh")
+    icon = PORT_DIR / "launcher" / "bloodborne.png"
+    if appimage:
+        # The AppImage's mount is gone once it closes: the icon is kept beside the AppImage
+        # (mzing.png, as compilar.sh installs it), else in the data folder.
+        for kept in (Path(appimage).parent / "mzing.png", DATA_DIR / "bloodborne.png"):
+            try:
+                kept.write_bytes(icon.read_bytes())
+                icon = kept
+                break
+            except OSError:
+                pass
+    folder = bbport_shortcut.desktop_dir() if desktop else bbport_shortcut.applications_dir()
+    return bbport_shortcut.write_entry(folder, target, str(icon), trusted=desktop)
+
+
 def flat_button(icon, tooltip, handler):
     button = Gtk.Button(icon_name=icon, valign=Gtk.Align.CENTER, tooltip_text=tooltip)
     button.add_css_class("flat")
@@ -2695,23 +2714,9 @@ class LauncherWindow(Adw.ApplicationWindow):
         GLib.timeout_add(500, poll)
 
     def on_create_shortcut(self, _button, where):
-        appimage = os.environ.get("APPIMAGE")
-        target = appimage or str(PORT_DIR / "launcher" / "bb-launcher.sh")
-        icon = PORT_DIR / "launcher" / "bloodborne.png"
-        if appimage:
-            # The AppImage's mount is gone once it closes: the icon is kept beside the AppImage
-            # (mzing.png, as compilar.sh installs it), else in the data folder.
-            for kept in (Path(appimage).parent / "mzing.png", DATA_DIR / "bloodborne.png"):
-                try:
-                    kept.write_bytes(icon.read_bytes())
-                    icon = kept
-                    break
-                except OSError:
-                    pass
         desktop = where == "desktop"
-        folder = bbport_shortcut.desktop_dir() if desktop else bbport_shortcut.applications_dir()
         try:
-            path = bbport_shortcut.write_entry(folder, target, str(icon), trusted=desktop)
+            path = create_shortcut(desktop)
         except OSError as error:
             self.alert(tr("Ярлык"), tr("Не удалось создать ярлык: {}").format(error))
             return

@@ -48,7 +48,7 @@ def main(argv):
         out.mkdir(parents=True, exist_ok=True)
         window.show()
         for row, name in enumerate(window.names):
-            if name in ('graphics', 'controls'):
+            if name in ('graphics', 'controls', 'setup', 'advanced'):
                 window.nav.setCurrentRow(row)
                 app.processEvents()
                 window.grab().save(str(out / f'{name}.png'))

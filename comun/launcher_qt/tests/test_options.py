@@ -46,16 +46,17 @@ class OptionsTest(unittest.TestCase):
                 for spec in specs:
                     for option in spec.options:
                         key = option.key_for(platform)
-                        if key is not None:
+                        if key is not None and not isinstance(option, O.Action):
                             with self.subTest(platform=platform, key=key):
-                                self.assertIn(key, known[option.store], f'{platform}: {option.store} {key}')
+                                store = option.store_for(platform)
+                                self.assertIn(key, known[store], f'{platform}: {store} {key}')
 
     def test_combo_choices_unique(self):
         for platform in O.BOTH:
             for specs in O.PAGES.values():
                 for spec in specs:
                     for option in spec.options:
-                        if option.kind == 'combo' and option.key_for(platform):
+                        if getattr(option, 'kind', '') == 'combo' and option.key_for(platform):
                             values = [v for v, _t in option.choices_for(platform)]
                             self.assertEqual(len(values), len(set(values)), option.label)
 
