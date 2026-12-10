@@ -90,6 +90,7 @@ KEYS = (
     'Balanced (×1.7)',
     'Performance (×2)',
     'Ultra Performance (×3)',
+    'Your build and level; the area, the boss and co-op still show.',
 )
 TEXTS = {
     'es': (
@@ -181,6 +182,7 @@ TEXTS = {
         'Equilibrado (×1,7)',
         'Rendimiento (×2)',
         'Rendimiento ultra (×3)',
+        'Tu build y tu nivel; la zona, el jefe y el cooperativo se siguen mostrando.',
     ),
     'pt': (
         'Servidor Mz',
@@ -270,6 +272,7 @@ TEXTS = {
         'Equilibrado (×1,7)',
         'Desempenho (×2)',
         'Desempenho ultra (×3)',
+        'Sua build e seu nível; a área, o chefe e o cooperativo continuam aparecendo.',
     ),
     'ru': (
         'Сервер Mz',
@@ -360,6 +363,7 @@ TEXTS = {
         'Баланс (×1,7)',
         'Производительность (×2)',
         'Макс. производительность (×3)',
+        'Ваш билд и уровень; локация, босс и кооператив показываются всё равно.',
     ),
     'ar': (
         'خادم Mz',
@@ -449,6 +453,7 @@ TEXTS = {
         'متوازن (×1.7)',
         'الأداء (×2)',
         'أداء فائق (×3)',
+        'بنيتك ومستواك؛ تبقى المنطقة والزعيم واللعب التعاوني ظاهرة.',
     ),
     'fr': (
         'Serveur Mz',
@@ -539,6 +544,7 @@ TEXTS = {
         'Équilibré (×1,7)',
         'Performances (×2)',
         'Ultra performances (×3)',
+        'Ton build et ton niveau ; la zone, le boss et la coop restent affichés.',
     ),
     'de': (
         'Mz-Server',
@@ -629,6 +635,7 @@ TEXTS = {
         'Ausgewogen (×1,7)',
         'Leistung (×2)',
         'Ultra-Leistung (×3)',
+        'Dein Build und dein Level; Gebiet, Boss und Koop werden weiter angezeigt.',
     ),
     'it': (
         'Server Mz',
@@ -718,6 +725,7 @@ TEXTS = {
         'Bilanciato (×1,7)',
         'Prestazioni (×2)',
         'Prestazioni ultra (×3)',
+        'La tua build e il tuo livello; la zona, il boss e la cooperativa restano visibili.',
     ),
     'pl': (
         'Serwer Mz',
@@ -807,6 +815,7 @@ TEXTS = {
         'Zrównoważony (×1,7)',
         'Wydajność (×2)',
         'Ultra wydajność (×3)',
+        'Twój build i poziom; obszar, boss i kooperacja nadal są widoczne.',
     ),
     'tr': (
         'Mz Sunucusu',
@@ -897,6 +906,7 @@ TEXTS = {
         'Dengeli (×1,7)',
         'Performans (×2)',
         'Ultra performans (×3)',
+        'Yapın ve seviyen; bölge, boss ve ortak oyun yine görünür.',
     ),
     'zh': (
         'Mz 服务器',
@@ -985,6 +995,7 @@ TEXTS = {
         '平衡 (×1.7)',
         '性能 (×2)',
         '超级性能 (×3)',
+        '你的流派和等级；区域、首领和合作仍会显示。',
     ),
     'ja': (
         'Mzサーバー',
@@ -1073,6 +1084,7 @@ TEXTS = {
         'バランス (×1.7)',
         'パフォーマンス (×2)',
         'ウルトラパフォーマンス (×3)',
+        'ビルドとレベル。エリア、ボス、協力プレイは引き続き表示されます。',
     ),
     'ko': (
         'Mz 서버',
@@ -1161,6 +1173,7 @@ TEXTS = {
         '균형 (×1.7)',
         '성능 (×2)',
         '울트라 성능 (×3)',
+        '빌드와 레벨. 지역, 보스, 협동은 계속 표시됩니다.',
     ),
 }
 TRANSLATIONS = {language: dict(zip(KEYS, texts, strict=True)) for language, texts in TEXTS.items()}

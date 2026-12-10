@@ -1,7 +1,10 @@
 /* Discord status (bbport.ini-independent; the launcher's "Show what I'm doing on Discord",
- * BB_DISCORD=0 turns it off): "Playing Bloodborne - Cathedral Ward - Level 34 - 12,345 Echoes -
- * Insight 7", or the boss during a boss fight, with the time since the game (or the fight) started.
- * BB_DISCORD_STATS=0 leaves the numbers out (the launcher's stats switch). It talks to the Discord app's
+ * BB_DISCORD=0 turns it off): "Playing Bloodborne - Cathedral Ward - Arcane build - Level 34 -
+ * Co-op 2", or the boss during a boss fight, with the time since the game (or the fight) started.
+ * The build is BBSC's (bloodborne_re.cpp BbscBuildName): the highest of Strength, Skill, Bloodtinge
+ * and Arcane from 15; Strength and Skill both on top = Quality; a second within 3 = "A/B build".
+ * Co-op: the players connected with this one, from BB_PRESENCE_DIR/coop (the online module).
+ * BB_DISCORD_STATS=0 leaves the build and level out (the launcher's stats switch). It talks to the Discord app's
  * local pipe (\\.\pipe\discord-ipc-N) itself, no Discord library: a frame is {u32 opcode, u32
  * length, JSON}; opcode 0 is the handshake with the application id, opcode 1 a command
  * (SET_ACTIVITY), opcode 2 Discord closing. No Discord running: nothing happens, another try every
@@ -20,17 +23,21 @@
 #include <string.h>
 #include <time.h>
 
-#define DISCORD_APPLICATION_ID ""          /* "Bloodborne" (the port's Discord application) */
+#define DISCORD_APPLICATION_ID "1580399019534852158" /* mzing's "Bloodborne" (comun/README.md) */
 #define GAME_DATA_MAN 0x553B130u            /* -> +8 player data (runtime_rebirth.c) */
 #define CURRENT_MAP_LIST 0x553B148u         /* -> +0x10 maps, +0x20 index; entries 0xA0 apart */
 #define BOSS_GAUGE 0x5562878u               /* -> slots 0x14 apart: +0x1658 name id, +0x165C handle */
-enum { INSIGHT = 0x84, LEVEL = 0x90, ECHOES = 0x94, MAX_NAMES = 512 };
+enum { LEVEL = 0x90, MAX_NAMES = 512 };
 
 static unsigned char *image;
 typedef struct { int32_t id; char text[96]; } Name;
 static Name places[MAX_NAMES], bosses[MAX_NAMES];
 static int place_count, boss_count;
 static char level_word[48] = "Level";
+/* "w <key> <text>" lines (scripts/discord_names.py): the build's words, English until then. */
+static char strength_word[48] = "Strength", skill_word[48] = "Skill", bloodtinge_word[48] = "Bloodtinge",
+            arcane_word[48] = "Arcane", quality_word[48] = "Quality", build_pattern[64] = "%s build",
+            coop_word[48] = "Co-op";
 
 /* Guest memory read only where it is mapped and readable (the game's structures come and go). */
 static int readable(uintptr_t at, size_t size) {
@@ -51,6 +58,19 @@ static void load_names(void) {
         line[strcspn(line, "\r\n")] = 0;
         char kind = line[0];
         if (kind == 'l' && line[1] == ' ') { snprintf(level_word, sizeof(level_word), "%s", line + 2); continue; }
+        if (kind == 'w' && line[1] == ' ') {
+            char key[16], text[64];
+            if (sscanf(line + 2, "%15s %63[^\n]", key, text) != 2) continue;
+            char *word = !strcmp(key, "strength") ? strength_word : !strcmp(key, "skill") ? skill_word
+                       : !strcmp(key, "bloodtinge") ? bloodtinge_word : !strcmp(key, "arcane") ? arcane_word
+                       : !strcmp(key, "quality") ? quality_word : !strcmp(key, "coop") ? coop_word : NULL;
+            if (word) snprintf(word, 48, "%s", text);
+            /* The pattern holds one %s and nothing else a printf reads. */
+            else if (!strcmp(key, "build") && strstr(text, "%s") && !strchr(strstr(text, "%s") + 2, '%') &&
+                     strchr(text, '%') == strstr(text, "%s"))
+                snprintf(build_pattern, sizeof(build_pattern), "%s", text);
+            continue;
+        }
         char *text = NULL;
         long id = strtol(line + 1, &text, 10);
         if ((kind != 'p' && kind != 'b') || !text || *text != ' ') continue;
@@ -96,7 +116,7 @@ static int32_t current_boss(void) {
         if (read32(gauge + 0x165C + slot * 0x14) != -1) return read32(gauge + 0x1658 + slot * 0x14);
     return -1;
 }
-typedef struct { int32_t level, echoes, insight; } Stats;
+typedef struct { int32_t level, strength, skill, bloodtinge, arcane; } Stats;
 
 /* The player's numbers, validated as bloodborne-rpc-main does: every attribute 1-99 and
  * level = sum - 50, so a half-loaded player or a menu is not shown as stats. */
@@ -105,29 +125,50 @@ static int player_stats(Stats *out) {
     const uint64_t manager = read64((uintptr_t)image + GAME_DATA_MAN);
     const uint64_t player = manager ? read64(manager + 8) : 0;
     if (!player) return 0;
-    int sum = 0;
+    int sum = 0, value[6];
     for (size_t i = 0; i < sizeof(attribute) / sizeof(attribute[0]); ++i) {
-        const int32_t value = read32(player + attribute[i]);
-        if (value < 1 || value > 99) return 0;
-        sum += value;
+        value[i] = read32(player + attribute[i]);
+        if (value[i] < 1 || value[i] > 99) return 0;
+        sum += value[i];
     }
     out->level = read32(player + LEVEL);
-    if (out->level != sum - 50) return 0;
-    out->echoes = read32(player + ECHOES);
-    out->insight = read32(player + INSIGHT);
-    return out->echoes >= 0 && out->echoes <= 999999999 && out->insight >= 0 && out->insight <= 999;
+    out->strength = value[2], out->skill = value[3], out->bloodtinge = value[4], out->arcane = value[5];
+    return out->level == sum - 50;
 }
 
-/* 12345 -> "12,345": a Discord line, not a locale's number format. */
-static void grouped(char *out, size_t size, int32_t value) {
-    char digits[16];
-    const int length = snprintf(digits, sizeof(digits), "%d", value);
-    size_t used = 0;
-    for (int i = 0; i < length && used + 2 < size; ++i) {
-        if (i && (length - i) % 3 == 0) out[used++] = ',';
-        out[used++] = digits[i];
-    }
-    out[used] = 0;
+/* The build's name ("" before any attribute reaches 15). */
+static void build_name(const Stats *st, char *out, size_t size) {
+    struct { int32_t value; const char *word; } top[4] = {
+        {st->strength, strength_word}, {st->skill, skill_word}, {st->bloodtinge, bloodtinge_word}, {st->arcane, arcane_word}};
+    for (int i = 1; i < 4; ++i)  /* stable: on a tie the earlier attribute stays first, as BBSC's */
+        for (int j = i; j > 0 && top[j].value > top[j - 1].value; --j) {
+            const __typeof__(top[0]) t = top[j]; top[j] = top[j - 1]; top[j - 1] = t;
+        }
+    out[0] = 0;
+    if (top[0].value < 15) return;
+    const int32_t floor = top[0].value - 3;
+    char what[100];
+    if (st->strength >= 15 && st->strength >= floor && st->skill >= 15 && st->skill >= floor)
+        snprintf(what, sizeof(what), "%s", quality_word);
+    else if (top[1].value >= 15 && top[1].value >= floor)
+        snprintf(what, sizeof(what), "%s/%s", top[0].word, top[1].word);
+    else
+        snprintf(what, sizeof(what), "%s", top[0].word);
+    snprintf(out, size, build_pattern, what);
+}
+
+/* The players connected with this one (BB_PRESENCE_DIR/coop: one online ID per line). */
+static int coop_partners(void) {
+    const char *dir = getenv("BB_PRESENCE_DIR");
+    if (!dir || !*dir) return 0;
+    char path[MAX_PATH], line[128];
+    snprintf(path, sizeof(path), "%s\\coop", dir);
+    FILE *f = fopen(path, "r");
+    if (!f) return 0;
+    int count = 0;
+    while (fgets(line, sizeof(line), f)) if (line[0] > ' ') ++count;
+    fclose(f);
+    return count;
 }
 
 static void json_text(char *out, size_t size, const char *text) {
@@ -214,13 +255,19 @@ static DWORD WINAPI discord_thread(LPVOID application_arg) {
         if (boss != -1) json_text(details, sizeof(details), boss_name ? boss_name : area);
         else if (map) json_text(details, sizeof(details), area);
         Stats stats;
+        char text[192] = "";
+        size_t used_text = 0;
         if (show_stats && map && player_stats(&stats)) {
-            char text[96], echoes[16];
-            grouped(echoes, sizeof(echoes), stats.echoes);
-            snprintf(text, sizeof(text), "%s %d \xE2\x80\xA2 %s Echoes \xE2\x80\xA2 Insight %d",
-                     level_word, (int)stats.level, echoes, (int)stats.insight);
-            json_text(state, sizeof(state), text);
+            char build[100];
+            build_name(&stats, build, sizeof(build));
+            used_text = (size_t)snprintf(text, sizeof(text), "%s%s%s %d", build, build[0] ? " \xE2\x80\xA2 " : "",
+                                         level_word, (int)stats.level);
         }
+        const int partners = map ? coop_partners() : 0;
+        if (partners > 0 && used_text < sizeof(text))
+            snprintf(text + used_text, sizeof(text) - used_text, "%s%s %d", used_text ? " \xE2\x80\xA2 " : "",
+                     coop_word, partners + 1);  /* the hunters in the session, this one too */
+        if (text[0]) json_text(state, sizeof(state), text);
         json_text(large, sizeof(large), boss != -1 && map ? area : "Bloodborne");
         char activity[1024];
         int used = snprintf(activity, sizeof(activity), "{");

@@ -3,7 +3,8 @@
 """The names the Discord status shows (src/runtime_discord.c, BB_DISCORD_NAMES), in the game's own
 text in its language: "p <id> <place>" from item.msgbnd FMG 19 (id = area * 100 + block * 10),
 "b <id> <boss>" from FMG 18 (the NPC names the boss bar shows) and "l <the word Level>" from
-menu.msgbnd FMG 200. English where the language's folder lacks them."""
+menu.msgbnd FMG 200. English where the language's folder lacks them. "w <key> <text>": the build's and
+co-op's words (ours, not the game's text), by the game's language, English for the others."""
 import argparse
 import sys
 from pathlib import Path
@@ -16,6 +17,16 @@ import quit_menu  # noqa: E402
 MSG_FOLDERS = {'0': 'jpnjp', '1': 'engus', '2': 'frafr', '3': 'spaes', '4': 'deude', '5': 'itait', '8': 'rusru',
                '17': 'porbr'}
 NPC_NAMES, PLACE_NAMES, MENU_TEXTS, LEVEL_TEXT = 18, 19, 200, 10200
+# The build line (src/runtime_discord.c): "build" holds one %s, the attribute (or "A/B").
+WORDS = {
+    'en': {'strength': 'Strength', 'skill': 'Skill', 'bloodtinge': 'Bloodtinge', 'arcane': 'Arcane',
+           'quality': 'Quality', 'build': '%s build', 'coop': 'Co-op'},
+    'es': {'strength': 'Fuerza', 'skill': 'Destreza', 'bloodtinge': 'Sangre', 'arcane': 'Arcano',
+           'quality': 'Calidad', 'build': 'Build de %s', 'coop': 'Cooperativo'},
+    'pt': {'strength': 'Força', 'skill': 'Habilidade', 'bloodtinge': 'Sangue', 'arcane': 'Arcano',
+           'quality': 'Qualidade', 'build': 'Build de %s', 'coop': 'Cooperativo'},
+}
+WORD_LANGUAGES = {'3': 'es', '17': 'pt'}
 
 
 def fmgs(path, wanted):
@@ -36,6 +47,8 @@ def names(game, language):
     level = menu.get(MENU_TEXTS, {}).get(LEVEL_TEXT)
     if level:
         lines.append(f'l {level.strip()}')
+    words = WORDS[WORD_LANGUAGES.get(str(language), 'en')]
+    lines += [f'w {key} {text}' for key, text in words.items()]
     return [' '.join(line.split()) for line in lines], folder
 
 

@@ -831,6 +831,11 @@ def main():
         if run_script('discord_names.py', game, '--out', names, '--language', env.get('BB_LANGUAGE', '1'),
                       optional=True):
             env['BB_DISCORD_NAMES'] = str(names)
+        # Who is connected with this player (the online module writes BB_PRESENCE_DIR/coop): new each start.
+        presence = out / 'presence'
+        shutil.rmtree(presence, ignore_errors=True)
+        presence.mkdir(parents=True, exist_ok=True)
+        env['BB_PRESENCE_DIR'] = str(presence)
     # Ultrawide outputs: the menu movies with full-screen backdrops widened and the HUD's corner
     # groups toward the screen edges (bbport.ini hud_position, 0 centred .. 100 edges), a layer
     # below the mods. Only with the resolution patches, which widen the camera and HUD canvas

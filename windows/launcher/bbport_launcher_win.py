@@ -50,7 +50,7 @@ VERSION_TEXT = f'{VERSION} beta {BETA}' if BETA else VERSION
 BETA_PAGE = 'https://github.com/Bloodborne-Port-supermedo/bbport-supermedo/releases'
 # The port's Discord application (discord.com/developers: its Application ID; an art asset named
 # "bloodborne" is the picture). Empty: no Discord status, and its setting is not shown.
-DISCORD_APPLICATION_ID = '1563260197835907232'
+DISCORD_APPLICATION_ID = '1580399019534852158'  # mzing's "Bloodborne" (comun/README.md)
 # Co-op: the community server that answers the game's own server requests.
 # Mz Server (bb.mzing.dev): the game server, its shadNet server and its account page. The pool keeps its old name
 # 'supermedo' in the settings, so the launcher's account, sign-in and checks work unchanged.
@@ -3316,7 +3316,7 @@ class Launcher(bbport_setup.SetupMixin, bbport_help.HelpMixin, bbport_search.Sea
                        _('Your area, the boss you fight and your level on your Discord profile, while the Discord '
                          'app runs.'))
             stats = self.check(f, 'discord_stats', 'app', _("Show my hunter's stats on Discord"),
-                               _('Your level, Blood Echoes and Insight; the area and boss still show.'))
+                               _('Your build and level; the area, the boss and co-op still show.'))
             status = self.var('discord_status', 'app')
 
             def sync_stats(*_args):
