@@ -6,10 +6,10 @@ import time
 import threading
 import webbrowser
 
-from PySide6.QtCore import QObject, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QObject, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QIcon, QPainter, QPixmap
-from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QPushButton,
-                               QScrollArea, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QPlainTextEdit, QPushButton,
+                               QScrollArea, QSizePolicy, QStackedWidget, QSystemTrayIcon, QVBoxLayout, QWidget)
 
 from . import options as O
 from .i18n import tr
@@ -387,7 +387,30 @@ class Window(QWidget):
         threading.Thread(target=read, daemon=True).start()
         threading.Thread(target=lambda: self.relay.ended.emit(process.wait()), daemon=True).start()
 
+    def changeEvent(self, event):
+        """Minimized with "Minimize to the system tray" on (Windows): off the task bar, an icon by the clock."""
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.WindowStateChange and self.isMinimized() and \
+                self.backend.platform == 'windows' and self.backend.get('app', 'minimize_to_tray') and \
+                QSystemTrayIcon.isSystemTrayAvailable():
+            QTimer.singleShot(0, self.to_tray)
+
+    def to_tray(self):
+        if getattr(self, 'tray', None) is None:
+            self.tray = QSystemTrayIcon(self.windowIcon(), self)
+            self.tray.setToolTip('Bloodborne')
+            menu = QMenu(self)
+            menu.addAction(tr('Open'), self.to_front)
+            menu.addAction(tr('Quit'), QApplication.instance().quit)
+            self.tray.setContextMenu(menu)
+            self.tray.activated.connect(lambda reason: self.to_front()
+                                        if reason != QSystemTrayIcon.ActivationReason.Context else None)
+        self.tray.show()
+        self.hide()
+
     def to_front(self):
+        if getattr(self, 'tray', None) is not None:
+            self.tray.hide()
         self.showNormal()
         self.raise_()
         self.activateWindow()

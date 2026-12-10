@@ -578,3 +578,11 @@ ES.update({
     'Done. A copy of the saves from before is in {}.': 'Listo. Una copia de las partidas de antes está en {}.',
 })
 ES.update({'Reset': 'Restablecer'})
+
+ES.update({
+    'Minimize to the system tray': 'Minimizar a la bandeja del sistema',
+    'Minimized, the launcher leaves the task bar for an icon next to the clock: click it to open the launcher again.':
+        'Al minimizarlo, el launcher deja la barra de tareas por un icono junto al reloj: haz clic en él para volver '
+        'a abrirlo.',
+    'Quit': 'Salir',
+})

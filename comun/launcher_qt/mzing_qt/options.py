@@ -313,6 +313,8 @@ SETUP = [
     ]),
     GroupSpec('Launcher', options=[
         app_switch('check_updates', 'Check for updates', 'When the launcher opens; a newer version shows a pop-up'),
+        app_switch('minimize_to_tray', 'Minimize to the system tray', 'Minimized, the launcher leaves the task bar for '
+                   'an icon next to the clock: click it to open the launcher again.', WINDOWS),
         Action('Shortcut', 'Start the game from your desktop or the applications menu', {
             'linux': [('shortcut_menu', 'Applications menu'), ('shortcut_desktop', 'Desktop')],
             'windows': [('shortcut_menu', 'Start menu'), ('shortcut_desktop', 'Desktop')]}),
