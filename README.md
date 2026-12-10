@@ -1,15 +1,15 @@
-# Bloodborne for Windows
-<a href="https://trendshift.io/repositories/306163?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-306163" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/306163/daily?language=C%2B%2B" alt="Supermedo%2Funcharted_pc | Trendshift" width="250" height="55"/></a>
+# mzing — Bloodborne for Windows
 
-**Bloodborne running natively on Windows 10 and 11, by [Supermedo](https://github.com/Supermedo) Mohammed Albarghouthi.**
+**Bloodborne running natively on Windows 10 and 11.** mzing is built on
+[Supermedo/bloodborne_pc](https://github.com/Supermedo/bloodborne_pc) and carries the improvements
+of mzing for Linux; the online play uses the Mz Server (bb.mzing.dev) by default. Everyone whose work
+is in it is listed under [Credits](#credits).
 
 The original PlayStation 4 game runs directly on your PC: its own x86-64 code runs natively,
 and the graphics are translated to Vulkan. No emulator window, no setup scripts: unpack the zip,
 start `Bloodborne.exe`, pick your game folder and press **PLAY**.
 
-**[Download the latest version](https://github.com/Supermedo/bloodborne_pc/releases/latest)** · **[Join the Discord](https://discord.gg/HXBaehzTBx)**  **[Join X,com](https://x.com/SuperMedoPorts)**
-Check my other ports 
-https://nativeretro.com/
+**[Download the latest version](../../releases/latest)**
 
 > **No game files are included.** You need your own decrypted dump of Bloodborne, any retail
 > edition (US CUSA00900, EU CUSA00207, the Game of the Year editions such as CUSA03173, ...),
@@ -138,6 +138,16 @@ then `bash packaging/windows/package.sh`. DLSS is built separately with
 `packaging/windows/build_dlss.sh` (needs Visual Studio 2022).
 
 ## Credits
+
+**mzing** is a fork of **[Supermedo](https://github.com/Supermedo)**'s (Mohammed Albarghouthi)
+Windows port, [Supermedo/bloodborne_pc](https://github.com/Supermedo/bloodborne_pc), with the
+improvements of mzing for Linux, itself a fork of
+[ayozetr/bloodborne_linux](https://github.com/ayozetr/bloodborne_linux) (its credits:
+[docs/CREDITS.md](https://github.com/ayozetr/bloodborne_linux/blob/main/docs/CREDITS.md)). Supermedo's
+community: [Discord](https://discord.gg/HXBaehzTBx), [X](https://x.com/SuperMedoPorts),
+[nativeretro.com](https://nativeretro.com/). mzing's own additions: the live field of view and camera
+fade, display type and gamma, the BBSC settings and local game server, the Mz Server and the
+launcher's fixes.
 
 Built on [bbport](https://github.com/deadinside28/bloodborne_pc), the native Linux port of
 Bloodborne by deadinside28, and on the [shadPS4](https://github.com/shadps4-emu/shadPS4)
