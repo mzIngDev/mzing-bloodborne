@@ -39,11 +39,12 @@ readonly RESULTADO="$CARPETA/salida/mzing-bloodborne-x86_64.AppImage"
 readonly MARCA="$CARPETA/salida/.linux-version"
 readonly INSTALADO="${MZING_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mzing-bloodborne}"
 
-# El commit más una huella de los cambios sin commit y los archivos nuevos de linux/.
+# El commit más una huella de los cambios sin commit y los archivos nuevos de linux/ y de comun/ (el
+# AppImage lleva el launcher compartido).
 version_fuente() (
 	cd -- "$FUENTE"
-	git rev-parse HEAD:linux
-	{ git diff --binary HEAD -- .; git ls-files -z -o --exclude-standard -- . | xargs -0r sha256sum; } | sha256sum
+	git rev-parse HEAD:linux HEAD:comun
+	{ git diff --binary HEAD -- . ../comun; git ls-files -z -o --exclude-standard -- . ../comun | xargs -0r sha256sum; } | sha256sum
 )
 
 instalar() {
