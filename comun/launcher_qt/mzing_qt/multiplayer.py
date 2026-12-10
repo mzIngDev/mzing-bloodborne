@@ -4,9 +4,9 @@ and the connection, on each port's own settings (backend.py)."""
 import threading
 import webbrowser
 
-from PySide6.QtCore import QObject, Qt, Signal
+from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
 from .i18n import tr
 from .widgets import Combo, Group, Row, Stepper, Switch
@@ -97,6 +97,10 @@ class MultiplayerPage(QWidget):
             self.own_group.add(Row(title, help, field))
         lay.addWidget(self.own_group)
 
+        self.party_group = self.party() if platform == 'windows' else None
+        if self.party_group is not None:
+            lay.addWidget(self.party_group)
+
         coop = Group('Seamless co-op (BBSC)', 'Applies when the game starts')
         bbsc_key = 'bbsc' if platform == 'linux' else 'online_bbsc'
         bbsc = Switch(bool(b.app.get(bbsc_key, True)))
@@ -163,6 +167,118 @@ class MultiplayerPage(QWidget):
         lay.addWidget(self.test_result)
         lay.addStretch(1)
         self.show_kind()
+
+    def party(self):
+        """Party (play with friends, Windows): a party code from SuperMedo Server (/party/v1, the Tk launcher's
+        party_call). While in a party, the hunter's signs and bells find only the party's hunters."""
+        b, port = self.backend, self.backend.port
+        group = Group('Party (play with friends)', "While you are in a party, your bells and summon signs find only "
+                      "your party's hunters, with no level limit. Leave the password in the game's network settings "
+                      'empty: the party brings you together.')
+        line = QLabel(tr('Not in a party.'))
+        line.setWordWrap(True)
+        group.add(Row('Your party', '', line))
+        code = QLabel()
+        code.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        holder = QWidget()
+        row_lay = QHBoxLayout(holder)
+        row_lay.setContentsMargins(0, 0, 0, 0)
+        row_lay.addWidget(code)
+        row_lay.addWidget(pill('Copy', lambda: QGuiApplication.clipboard().setText(code.text())))
+        row_lay.addWidget(pill('New code', lambda: act('new_code')))
+        code_row = group.add(Row('Party code', 'Send this code to your friends. A new code stops the old one; friends '
+                                 'already in stay.', holder))
+        kicks = QWidget()
+        kick_lay = QHBoxLayout(kicks)
+        kick_lay.setContentsMargins(0, 0, 0, 0)
+        kick_row = group.add(Row('', '', kicks))
+        typed = text_field('', placeholder='SM-XXXX-XXXX')
+        join = QWidget()
+        join_lay = QHBoxLayout(join)
+        join_lay.setContentsMargins(0, 0, 0, 0)
+        join_lay.addWidget(typed)
+        join_lay.addWidget(pill('Join', lambda: act('join', {'code': typed.text().strip()})))
+        group.add(Row('Join a party', 'Paste the code a friend sent you (SM-XXXX-XXXX).', join))
+        buttons = QWidget()
+        button_lay = QHBoxLayout(buttons)
+        button_lay.setContentsMargins(0, 0, 0, 0)
+        button_lay.addWidget(pill('Make party code', lambda: act('host')))
+        leave = pill('Leave party', lambda: act('leave'))
+        button_lay.addWidget(leave)
+        button_lay.addWidget(pill('Refresh', lambda: act('status')))
+        said = QLabel()
+        said.setObjectName('rowSub')
+        said.setWordWrap(True)
+        group.add(Row('', '', buttons))
+        group.layout().addWidget(said)
+
+        def show(answer):
+            party = answer.get('party')
+            while kick_lay.count():
+                kick_lay.takeAt(0).widget().deleteLater()
+            if not party:
+                line.setText(tr('Not in a party.'))
+                code_row.hide()
+                kick_row.hide()
+                leave.setEnabled(False)
+                return
+            hunters = party.get('members', [])
+            line.setText(tr('IN THE PARTY  {}/{}').format(len(hunters), party.get('size', 4)) + '\n' + '\n'.join(
+                ('● ' if m.get('online') else '○ ') + m['name'] + ('  ★' if m.get('host') else '') +
+                ('  ' + tr('Level {}').format(m['level']) if m.get('level') else '') for m in hunters))
+            leave.setEnabled(True)
+            code_row.setVisible(bool(party.get('code')))  # the host's: copy it, and kick a hunter
+            code.setText(party.get('code') or '')
+            for m in hunters if party.get('code') else []:
+                if not m.get('host'):
+                    kick_lay.addWidget(pill(tr('Kick') + ' ' + m['name'], lambda _c=False, n=m['name']: act('kick', {'member': n})))
+            kick_row.setVisible(kick_lay.count() > 0)
+
+        def act(call, body=None, quiet=False):
+            name, password = b.account(self.kind)
+            if not name or not password:
+                if not quiet:
+                    said.setText(tr('Sign in to your SuperMedo account first (above).'))
+                return
+            if not quiet:
+                said.setText(tr('Checking…'))
+            stored = b.app.get('party_key') or ''
+
+            def work():
+                try:
+                    status, answer = port.party_call(call, body, stored) if stored else (401, {})
+                    if status == 401:  # no key yet, or an old one: sign in with the account once
+                        status, signed = port.party_call('signin', {'name': name, 'password': password})
+                        if status != 200:
+                            raise ValueError(signed.get('error', status))
+                        # kept only while the account is still the one asked for
+                        self.later.call.emit(lambda k=signed['key']: self.window.store_app('party_key', k)
+                                             if b.account(self.kind)[0] == name else None)
+                        status, answer = port.party_call(call, body, signed['key'])
+                    if status != 200:
+                        raise ValueError(answer.get('error', status))
+                    if not isinstance(answer, dict):
+                        raise ValueError(tr('an answer that is not a party'))
+                except Exception as error:  # every failure answers (a broken reply too)
+                    if not quiet:
+                        self.later.call.emit(lambda e=error: said.setText(tr('SuperMedo Server said: {}').format(e)))
+                    return
+                self.later.call.emit(lambda: (show(answer), quiet or said.setText(''))
+                                     if b.account(self.kind)[0] == name else None)
+            threading.Thread(target=work, daemon=True).start()
+
+        def poll():  # while the party is on screen: friends who join or leave show up by themselves
+            if group.isVisible() and leave.isEnabled() and b.app.get('party_key'):
+                act('status', quiet=True)
+        code_row.hide()
+        kick_row.hide()
+        leave.setEnabled(False)
+        self.party_timer = QTimer(self)
+        self.party_timer.timeout.connect(poll)
+        self.party_timer.start(15000)
+        if all(b.account(self.kind)) and b.app.get('party_key'):
+            QTimer.singleShot(500, lambda: act('status', quiet=True))
+        return group
 
     def bbsc_group(self):
         """BBSC's own options (scripts/bbsc.py); settings keep only the ones the player changed
@@ -293,6 +409,8 @@ class MultiplayerPage(QWidget):
     def account_typed(self):
         npid, password = self.npid.text().strip(), self.password.text()
         if (npid, password) != self.backend.account(self.kind):
+            if self.kind in ('supermedo', 'seamless') and npid != self.backend.account(self.kind)[0]:
+                self.backend.app['party_key'] = ''  # another account: its own party key
             try:
                 self.backend.set_account(self.kind, npid, password)
             except OSError as error:
@@ -303,4 +421,6 @@ class MultiplayerPage(QWidget):
         self.own_group.setVisible(own)
         self.thd_group.setVisible(self.kind == 'thd')
         self.account_group.setVisible(self.kind != 'thd')
+        if self.party_group is not None:
+            self.party_group.setVisible(self.kind in ('supermedo', 'seamless'))
         self.register_row.setVisible(self.kind in ('mz', 'supermedo'))
