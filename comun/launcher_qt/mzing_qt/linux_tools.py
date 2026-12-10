@@ -4,6 +4,7 @@ import, the shader cache and Hunter's Atlas's maps. Each does what the GTK launc
 with the port's own modules (bbport_steam, save_import, bbport_cache, bbport_atlas_maps)."""
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -45,6 +46,7 @@ class LinuxTools:
         self.signals.line.connect(lambda text: window.log.appendPlainText(text))  # the Log is made later
         self.signals.done.connect(lambda finish: finish())
         self.atlas = None  # the running preparation (subprocess.Popen)
+        self.fsr411 = None  # the running FSR 4.1.x build
 
     # ---- helpers --------------------------------------------------------------------------------
     def say(self, text, seconds=6):
@@ -65,12 +67,12 @@ class LinuxTools:
         chosen = self.backend.get('app', 'user_dir')
         return Path(chosen).expanduser() if chosen else self.port.DATA_DIR / 'user'
 
-    def run(self, command, on_line, finished, cwd=None, new_session=False):
+    def run(self, command, on_line, finished, cwd=None, new_session=False, env=None):
         """`command` in a thread: each output line to on_line (that thread) and the Log, then
         finished(returncode) on the window's thread. Returns the process."""
         process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                    stderr=subprocess.STDOUT, text=True, errors='replace', cwd=cwd,
-                                   start_new_session=new_session)
+                                   start_new_session=new_session, env=env)
 
         def work():
             for text in process.stdout:
@@ -343,6 +345,102 @@ class LinuxTools:
         else:
             self.say('Maps deleted')
 
+    # ---- FSR 4.1.1 / 4.1.2 from the player's AMD files --------------------------------------------
+    def choose_dll(self, title):
+        folder = self.backend.get('app', 'fsr411_dll_dir') or str(Path.home())
+        chosen, _filter = QFileDialog.getOpenFileName(self.window, title, folder, 'DLL (*.dll *.DLL)')
+        return chosen
+
+    def fsr411_dll(self, upscaler=None, loader=None):
+        """The GTK launcher's on_fsr411_dll: its fsr411_dll_check, then the build."""
+        if self.fsr411 is not None:  # a second press cancels it
+            self.stop_fsr411()
+            return
+        ptr = self.port.tr
+        upscaler = upscaler or self.choose_dll(ptr("DLL апскейлера AMD (amd_fidelityfx_upscaler_dx12.dll)"))
+        if not upscaler:
+            return
+        self.backend.app['fsr411_dll_dir'] = str(Path(upscaler).parent)
+        self.window.store_app('fsr411_dll', str(upscaler))
+        answer = self.port.fsr411_dll_check(upscaler, loader)
+        if answer[0] == 'alert':
+            self.alert(answer[1], answer[2])
+        elif answer[0] == 'loader':
+            self.say(answer[1], 8)
+            chosen = self.choose_dll(ptr("Загрузчик FidelityFX (amd_fidelityfx_loader_dx12.dll или "
+                                         "amd_fidelityfx_dx12.dll)"))
+            if chosen:
+                self.fsr411_dll(upscaler, chosen)
+        else:
+            self.start_fsr411(upscaler, answer[1])
+
+    def fsr412_driver(self):
+        """FSR 4.1.2: the driver's FSR 4 module answers through AMD's upscaler DLL (the one FSR 4.1.1 was
+        built from, else chosen now)."""
+        if self.fsr411 is not None:
+            self.stop_fsr411()
+            return
+        ptr = self.port.tr
+        driver, _filter = QFileDialog.getOpenFileName(
+            self.window, ptr("Драйвер AMD: установщик Adrenalin (.exe) или amdxcffx64.dll"), str(Path.home()),
+            'EXE, DLL (*.exe *.EXE *.dll *.DLL)')
+        if not driver:
+            return
+        upscaler = self.backend.get('app', 'fsr411_dll') or ''
+        if not (upscaler and Path(upscaler).is_file()):
+            self.say(ptr("Ещё нужна DLL FSR 4.1.x: выберите amd_fidelityfx_upscaler_dx12.dll"), 8)
+            upscaler = self.choose_dll(ptr("DLL апскейлера AMD (amd_fidelityfx_upscaler_dx12.dll)"))
+        if upscaler:
+            self.start_fsr411(driver, upscaler)
+
+    def start_fsr411(self, first, second):
+        ptr = self.port.tr
+        command, env = self.port.fsr411_build_command(first, second)
+        self.window.log.appendPlainText(ptr("\n— сборка FSR 4.1.1 из {} —\n").format(first))
+        self.window.play.setEnabled(False)
+        self.say(ptr("Подготовка…"), 30)
+        cancelled = [False]
+        self.fsr411_cancelled = cancelled
+
+        def on_line(text):
+            step = re.match(r'\[\s*(\d+)/(\d+)\]', text)
+            if step:
+                note = ptr("Запись проходов DLL под Proton: {} из {}").format(*step.groups())
+            elif text.startswith('Translating'):
+                note = ptr("Перевод проходов в SPIR-V…")
+            else:
+                return
+            self.signals.done.emit(lambda: self.say(note, 60))
+
+        def finished(code):
+            self.fsr411 = None
+            self.window.play.setEnabled(self.window.process is None and self.backend.game_found())
+            self.window.log.appendPlainText(ptr("— сборка FSR 4.1.1 завершилась (код {}) —\n").format(code))
+            if code == 0:
+                self.backend.set('ini', 'upscaler', 'fsr411')
+                combo = self.window.combos.get('upscaler')
+                if combo is not None:
+                    combo.choose('fsr411')
+                self.say(ptr("FSR 4.1.1 собран и выбран"), 8)
+            elif cancelled[0]:
+                self.say(ptr("Сборка FSR 4.1.1 отменена"))
+            else:
+                message = self.port.FSR411_BUILD_ERRORS.get(code, "Сборка не удалась (код {}): подробности в журнале")
+                self.alert(ptr("FSR 4.1.1 не собран"), ptr(message).format(code))
+        try:
+            # its own session: Proton and its helpers stop together (Cancel)
+            self.fsr411 = self.run(command, on_line, finished, cwd=str(self.port.PORT_DIR), new_session=True, env=env)
+        except OSError as error:
+            self.window.play.setEnabled(self.backend.game_found())
+            self.say(ptr("Не удалось запустить: {}").format(error), 8)
+
+    def stop_fsr411(self):
+        self.fsr411_cancelled[0] = True
+        try:
+            os.killpg(self.fsr411.pid, signal.SIGTERM)
+        except OSError:
+            self.fsr411.terminate()
+
     # ---- rows of their own (options.py: kind 'tool') --------------------------------------------
     def ab_swap_row(self, o):
         """Cross on the gamepad's b (east) button and circle on a (south): two bindings at once."""
@@ -409,4 +507,4 @@ class LinuxTools:
 
     ACTIONS = {'steam': add_to_steam, 'pkg': install_pkg, 'saves_export': export_saves,
                'saves_import_folder': import_saves_folder, 'saves_import_zip': import_saves_archive,
-               'cache_clear': clear_cache, 'atlas_prepare': atlas_prepare, 'atlas_delete': atlas_delete}
+               'cache_clear': clear_cache, 'fsr411_dll': fsr411_dll, 'fsr412_driver': fsr412_driver, 'atlas_prepare': atlas_prepare, 'atlas_delete': atlas_delete}

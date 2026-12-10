@@ -479,3 +479,14 @@ ES.update({
               'nueva; 3x y 4x, RTX 50',
     'FSR 3.1 (experimental)': 'FSR 3.1 (experimental)',
 })
+
+ES.update({
+    'FSR 4.1.1 from your DLL': 'FSR 4.1.1 desde tu DLL',
+    "From amd_fidelityfx_upscaler_dx12.dll 4.1.x (OptiScaler's FSR4_LATEST, or a game with FSR 4.1); 4.1.2 also "
+    'takes the AMD driver (Adrenalin .exe or amdxcffx64.dll). Needs GE-Proton 10+, Proton Experimental or '
+    'Proton-CachyOS; 2 to 5 minutes. Press again to cancel':
+        'Desde amd_fidelityfx_upscaler_dx12.dll 4.1.x (FSR4_LATEST de OptiScaler, o un juego con FSR 4.1); 4.1.2 '
+        'también usa el driver de AMD (el .exe de Adrenalin o amdxcffx64.dll). Necesita GE-Proton 10+, Proton '
+        'Experimental o Proton-CachyOS; de 2 a 5 minutos. Vuelve a presionar para cancelar',
+    'Choose DLL…': 'Elegir DLL…', 'Driver file (4.1.2)…': 'Archivo del driver (4.1.2)…',
+})

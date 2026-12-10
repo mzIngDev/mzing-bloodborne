@@ -4751,55 +4751,18 @@ class LauncherWindow(Adw.ApplicationWindow):
                         lambda path: self.start_fsr411_build(driver, path))
 
     def on_fsr411_dll(self, upscaler, loader=None):
-        import dll_info
         self.settings["fsr411_dll_dir"] = str(Path(upscaler).parent)
         self.settings["fsr411_dll"] = str(upscaler)
-        status, problem, details = dll_info.inspect(upscaler, loader)
-        kind = details.get("kind")
-        version = details.get("version", "?")
-        if status == dll_info.UNSUPPORTED:
-            if kind == "fsr4_0":
-                body = tr(
-                    "{}: FSR {}. Это официальная FSR 4.0.x от AMD: она включается только на "
-                    "видеокартах RDNA4 (RX 9000), а под Proton на других видеокартах не "
-                    "запускается, поэтому записать её нельзя.\n\nНужна FSR 4.1.x: например, "
-                    "FSR4_LATEST из OptiScaler или DLL из игры с FSR 4.1.").format(
-                        Path(upscaler).name, version)
-            elif kind == "not_fsr4":
-                body = tr("{}: в этой DLL нет FSR 4. Нужна amd_fidelityfx_upscaler_dx12.dll "
-                          "версии 4.1.x.").format(Path(upscaler).name)
-            else:
-                models = ", ".join(details.get("models", [])) or tr("нет")
-                body = tr(
-                    "{}: версия {}, модели FSR 4: {}.\n\nbbport повторяет только официальную FSR 4.1.x "
-                    "от AMD (модель v07_fp8_no_scale): например, FSR4_LATEST из OptiScaler или "
-                    "amd_fidelityfx_upscaler_dx12.dll из игры с FSR 4.1. Сборки сообщества (4.0.2b и "
-                    "подобные) устроены иначе и пока не поддерживаются.").format(
-                        Path(upscaler).name, version, models)
-            self.alert(tr("Эта DLL не подходит"), body)
-            return
-        if status == dll_info.NO_LOADER:
-            if kind == "loader_is_upscaler":
-                self.alert(tr("Это не загрузчик"), tr(
-                    "{} — это DLL апскейлера. Загрузчик называется amd_fidelityfx_loader_dx12.dll "
-                    "(у OptiScaler — amd_fidelityfx_dx12.dll) и лежит в той же папке игры, что и "
-                    "DLL апскейлера.").format(Path(loader).name))
-                return
-            if loader:
-                self.alert(tr("Загрузчик не подходит"), tr(
-                    "{}: версия {}. Нужен загрузчик FidelityFX 2.x — из той же игры, что и DLL "
-                    "апскейлера.").format(Path(loader).name, details.get("loader_version", "?")))
-                return
-            # A DLL without the FidelityFX API exports (AMD's own export it: no loader needed), and no
-            # loader next to it or one folder up: ask for it.
-            self.toasts.add_toast(Adw.Toast(title=tr(
-                "Рядом с DLL нет загрузчика: выберите amd_fidelityfx_loader_dx12.dll из папки игры"),
-                timeout=8))
+        answer = fsr411_dll_check(upscaler, loader)
+        if answer[0] == "alert":
+            self.alert(answer[1], answer[2])
+        elif answer[0] == "loader":
+            self.toasts.add_toast(Adw.Toast(title=answer[1], timeout=8))
             self.choose_dll(tr("Загрузчик FidelityFX (amd_fidelityfx_loader_dx12.dll или "
                                "amd_fidelityfx_dx12.dll)"),
                             lambda path: self.on_fsr411_dll(upscaler, path))
-            return
-        self.start_fsr411_build(upscaler, details.get("loader"))
+        else:
+            self.start_fsr411_build(upscaler, answer[1])
 
     def start_fsr411_build(self, upscaler, loader):
         command, env = fsr411_build_command(upscaler, loader)
@@ -4869,6 +4832,50 @@ class LauncherWindow(Adw.ApplicationWindow):
         else:
             message = FSR411_BUILD_ERRORS.get(status, "Сборка не удалась (код {}): подробности в журнале")
             self.alert(tr("FSR 4.1.1 не собран"), tr(message).format(status))
+
+
+def fsr411_dll_check(upscaler, loader=None):
+    """What to do with a chosen AMD upscaler DLL (and loader): ("alert", heading, body); ("loader", toast)
+    when its FidelityFX loader is to be chosen next; or ("build", loader). Both launchers ask this."""
+    import dll_info
+    status, problem, details = dll_info.inspect(upscaler, loader)
+    kind = details.get("kind")
+    version = details.get("version", "?")
+    if status == dll_info.UNSUPPORTED:
+        if kind == "fsr4_0":
+            body = tr(
+                "{}: FSR {}. Это официальная FSR 4.0.x от AMD: она включается только на "
+                "видеокартах RDNA4 (RX 9000), а под Proton на других видеокартах не "
+                "запускается, поэтому записать её нельзя.\n\nНужна FSR 4.1.x: например, "
+                "FSR4_LATEST из OptiScaler или DLL из игры с FSR 4.1.").format(
+                    Path(upscaler).name, version)
+        elif kind == "not_fsr4":
+            body = tr("{}: в этой DLL нет FSR 4. Нужна amd_fidelityfx_upscaler_dx12.dll "
+                      "версии 4.1.x.").format(Path(upscaler).name)
+        else:
+            models = ", ".join(details.get("models", [])) or tr("нет")
+            body = tr(
+                "{}: версия {}, модели FSR 4: {}.\n\nbbport повторяет только официальную FSR 4.1.x "
+                "от AMD (модель v07_fp8_no_scale): например, FSR4_LATEST из OptiScaler или "
+                "amd_fidelityfx_upscaler_dx12.dll из игры с FSR 4.1. Сборки сообщества (4.0.2b и "
+                "подобные) устроены иначе и пока не поддерживаются.").format(
+                    Path(upscaler).name, version, models)
+        return "alert", tr("Эта DLL не подходит"), body
+    if status == dll_info.NO_LOADER:
+        if kind == "loader_is_upscaler":
+            return "alert", tr("Это не загрузчик"), tr(
+                "{} — это DLL апскейлера. Загрузчик называется amd_fidelityfx_loader_dx12.dll "
+                "(у OptiScaler — amd_fidelityfx_dx12.dll) и лежит в той же папке игры, что и "
+                "DLL апскейлера.").format(Path(loader).name)
+        if loader:
+            return "alert", tr("Загрузчик не подходит"), tr(
+                "{}: версия {}. Нужен загрузчик FidelityFX 2.x — из той же игры, что и DLL "
+                "апскейлера.").format(Path(loader).name, details.get("loader_version", "?"))
+        # A DLL without the FidelityFX API exports (AMD's own export it: no loader needed), and no
+        # loader next to it or one folder up: ask for it.
+        return "loader", tr(
+            "Рядом с DLL нет загрузчика: выберите amd_fidelityfx_loader_dx12.dll из папки игры")
+    return "build", details.get("loader")
 
 
 def load_look(display):

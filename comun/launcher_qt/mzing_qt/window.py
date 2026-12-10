@@ -44,6 +44,7 @@ class Window(QWidget):
         super().__init__()
         self.backend = backend
         self.switches = {}  # key: Switch, for options that turn one another off
+        self.combos = {}    # key: Combo, for a choice a tool makes (FSR 4.1.1 built: the upscaler)
         self.tools = None   # the port's tools (Linux: linux_tools), once the Log exists
         self.setObjectName('window')
         self.setWindowTitle('Bloodborne')
@@ -583,6 +584,7 @@ class Window(QWidget):
                     print(f'Launcher: no {choices} list ({error})')
                     choices = [(current or '', str(current) if current else tr('Auto'))]
             control = Combo(choices, str(current) if store == 'ini' else current)
+            self.combos[key] = control
             control.changed.connect(lambda v, o=o, key=key, control=control: self.combo_chosen(o, key, v, control))
         elif o.kind == 'text':
             control = QLineEdit(str(current or ''))
