@@ -105,6 +105,8 @@ class MultiplayerPage(QWidget):
             field = text_field(str(b.app.get(key) or ''), placeholder=help)
             field.editingFinished.connect(lambda key=key, field=field: self.window.store_app(key, field.text().strip()))
             self.own_group.add(Row(title, help, field))
+        guide = 'https://github.com/mzIngDev/mzing-bloodborne/blob/main/linux/docs/SERVER.md'
+        self.own_group.add(Row('How to host your own server', guide, pill('Open', lambda: webbrowser.open(guide))))
         lay.addWidget(self.own_group)
 
         self.party_group = self.party() if platform == 'windows' else None

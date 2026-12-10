@@ -651,7 +651,7 @@ SERVER_KINDS = [
 # (BB_NET_BACKEND=thd, gpu/bbnet20/thd); the account is a Discord sign-in (online.thd_sign_in).
 THD_KIND = ("The Hunter's Dream (с игроками bbhost)", "thd",
             "Кооператив с игроками bbhost через The Hunter's Dream; вход через Discord")
-SERVER_GUIDE_URL = f"{bbport_update.REPOSITORY_URL}/blob/main/docs/SERVER.md"
+SERVER_GUIDE_URL = f"{bbport_update.REPOSITORY_URL}/blob/main/linux/docs/SERVER.md"
 
 
 def add_steam_shortcut(steam, configs):

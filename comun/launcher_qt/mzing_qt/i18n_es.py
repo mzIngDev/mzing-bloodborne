@@ -732,3 +732,4 @@ ES.update({
     'Export log…': 'Exportar registro…', 'Export log': 'Exportar registro',
     'Could not save the log: {}': 'No se pudo guardar el registro: {}', 'Log saved: {}': 'Registro guardado: {}',
 })
+ES.update({'How to host your own server': 'Cómo montar tu propio servidor'})
