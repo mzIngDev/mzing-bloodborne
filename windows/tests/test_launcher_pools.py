@@ -37,7 +37,7 @@ class PoolTests(unittest.TestCase):
         settings = {**L.APP_DEFAULTS, 'online': True, 'online_pool': 'supermedo'}
         env = L.game_environment(settings)
         self.assertEqual((env['BB_SHADNET_SERVER'], env['BB_COMMUNITY_SERVER']), (L.SUPERMEDO_SERVER, L.COMMUNITY_SERVER))
-        self.assertTrue(env['BB_CLIENT_VERSION'].startswith('bbport/'))
+        self.assertTrue(env['BB_CLIENT_VERSION'].startswith('mzing-windows/'))
 
     def test_the_game_server_is_mz_servers(self):
         self.assertEqual(L.COMMUNITY_SERVER, 'http://bb.mzing.dev')

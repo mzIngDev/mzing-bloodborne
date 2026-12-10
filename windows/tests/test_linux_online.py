@@ -71,7 +71,7 @@ class EnvironmentTests(unittest.TestCase):
         self.assertEqual((env['BB_SHADNET_NPID'], env['BB_SHADNET_PASSWORD']), ('hunter', 'secret'))
         self.assertEqual(env['BB_UPNP'], '1')
         self.assertEqual(env['BB_COMMUNITY_SERVER'], 'https://game.supermedo.com')
-        self.assertEqual(env['BB_CLIENT_VERSION'], f'bbport/{online.VERSION}')
+        self.assertEqual(env['BB_CLIENT_VERSION'], f'mzing-linux/{online.VERSION}')
         self.assertNotIn('BB_PROBE', env)  # never BBSC's launcher: Seamless co-op is Windows only
         path = Path(env['SHADPS4_HTTP_HOST_OVERRIDES_JSON'])
         self.assertEqual(path, self.user / 'host_overrides.json')
@@ -193,7 +193,7 @@ class VersionTests(unittest.TestCase):
     def test_same_version_as_the_windows_launcher(self):
         tree = ast.parse((ROOT / 'launcher' / 'bbport_launcher_win.py').read_text(encoding='utf-8'))
         version = next(node.value.value for node in tree.body if isinstance(node, ast.Assign)
-                       and any(getattr(t, 'id', None) == 'CLIENT_VERSION' for t in node.targets))
+                       and any(getattr(t, 'id', None) == 'VERSION' for t in node.targets))
         self.assertEqual(online.VERSION, version)
 
 

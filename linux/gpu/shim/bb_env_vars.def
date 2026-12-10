@@ -650,7 +650,7 @@ BB_ENV(BB_ZERO_SCAN, DEBUG, "=seconds: that long after the first mapping, how mu
 // Internal: passed between the launchers, run.py/run.sh and the game; not meant to be set by hand.
 BB_ENV(BB_BUNDLED_VK_DRIVER_FILES, INTERNAL, "the package's own Vulkan driver manifests (set by the launcher)")
 BB_ENV(BB_BUNDLED_VK_LAYER_PATH, INTERNAL, "the package's own Vulkan layers, found before the host's (set by the launcher)")
-BB_ENV(BB_CLIENT_VERSION, INTERNAL, "the online client's name for the server (bbport VERSION, set by run.py)")
+BB_ENV(BB_CLIENT_VERSION, INTERNAL, "the online client's name for the server (mzing-linux/<VERSION>, set by run.sh)")
 BB_ENV(BB_DATA_DIR, INTERNAL, "the port's data folder (set by run.py)")
 BB_ENV(BB_DEBUG_KEEP, INTERNAL, "=1: tools/debug_attach.sh leaves the process stopped after writing its report (--keep)")
 BB_ENV(BB_DEBUG_OUT, INTERNAL, "where tools/debug_attach.sh writes its report (set by the script)")

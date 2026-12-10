@@ -73,7 +73,9 @@ if [[ -f launcher/bbport_update.py ]]; then
     done < launcher/bbport_update.py
 fi
 if [[ -n $bb_version ]]; then
-    echo "bbport Linux $bb_version${bb_build:+, build $bb_build} (bbport $(<VERSION))"
+    # What the online servers log this client as (shadNet's protocol number decides compatibility).
+    export BB_CLIENT_VERSION=${BB_CLIENT_VERSION:-mzing-linux/$bb_version}
+    echo "mzing for Linux $bb_version${bb_build:+, build $bb_build} (bbport $(<VERSION))"
 elif [[ -f VERSION ]]; then
     echo "bbport $(<VERSION)${bb_build:+, build $bb_build}"
 fi

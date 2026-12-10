@@ -16,8 +16,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-# The port's version servers see (shadNet's client version, User-Agent): bbport_launcher_win.CLIENT_VERSION.
-VERSION = '1.9.9'
+# The port's version servers see (shadNet's client version, User-Agent): bbport_launcher_win.VERSION.
+VERSION = '0.1.0'
 # SuperMedo Server: supermedo.com's shadNet server and its game server (messages, bloodstains, sign-in,
 # parties); the game's own server requests go there.
 COMMUNITY_SERVER = 'https://game.supermedo.com'
@@ -94,7 +94,7 @@ def environment(s, user_dir, log=print):
            'BB_SHADNET_NPID': str(s.get('supermedo_npid', '')).strip(),
            'BB_SHADNET_PASSWORD': str(s.get('supermedo_pass', '')),
            'BB_UPNP': '1' if s.get('online_upnp', True) else '0', 'BB_COMMUNITY_SERVER': COMMUNITY_SERVER,
-           'BB_CLIENT_VERSION': f'bbport/{VERSION}'}
+           'BB_CLIENT_VERSION': f'mzing-linux/{VERSION}'}
     env['SHADPS4_HTTP_HOST_OVERRIDES_JSON'] = str(host_overrides(user_dir, COMMUNITY_SERVER, log))
     return env
 

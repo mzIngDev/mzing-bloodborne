@@ -44,8 +44,6 @@ NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 # mzing's version, shared with the Linux port (0.1.0); a change for Windows alone adds -windows.<N>
 # (0.1.0-windows.1). GitHub release tags are windows-v<VERSION>.
 VERSION = '0.1.0'
-# The version servers know this port by (shadNet's client version): Supermedo's 1.9.9, which mzing is built on.
-CLIENT_VERSION = '1.9.9'
 # A beta of VERSION (its number), or 0: shown as 'v1.9.5 beta 1', and the release of VERSION itself is
 # offered as its update.
 BETA = 0
@@ -1524,7 +1522,7 @@ def game_environment(s, graphics=None):
             env.update(bbport_seamless.environment(s))  # the difficulty and options chosen on the Online page
     # Which build a server sees (shadNet's client version).
     # The servers tell clients apart by this User-Agent: name/version (bbport/1.9.1).
-    env.setdefault('BB_CLIENT_VERSION', f'bbport/{CLIENT_VERSION}')
+    env.setdefault('BB_CLIENT_VERSION', f'mzing-windows/{VERSION}')  # what servers log: compatibility is shadNet's protocol number
     # Started from Steam, the game gets Steam's Vulkan layers. Its shader pre-caching (Fossilize) cannot record
     # the port's pipelines ("Fossilize ERROR: Cannot copy unknown pNext"), and a tester's AMD driver crashed
     # right after; the port keeps its own pipeline cache. Steam's overlay stays.
