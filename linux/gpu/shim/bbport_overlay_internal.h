@@ -49,6 +49,10 @@ bool UpscalerSection(BbSettings::Values& s);
 void ReactiveMaskSection(BbSettings::Values& s, bool taa);
 void OutputSection(BbSettings::Values& s);
 void GameEffectsSection(BbSettings::Values& s);
+/// Settings changed in the game (this menu or the game's own menu) that apply only after a restart.
+bool RestartPending();
+/// What the pending changes are, as one number: a new one while one was pending shows the notice again.
+uint64_t RestartSignature();
 void FrameRateLimitSection(BbSettings::Values& s);
 
 } // namespace BbOverlay::detail

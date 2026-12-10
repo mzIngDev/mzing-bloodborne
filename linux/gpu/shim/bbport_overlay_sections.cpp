@@ -764,13 +764,7 @@ void GameEffectsSection(BbSettings::Values& s) {
         "Кадр показывает только затенение, которое использует освещение (белое = без "
         "затенения): VBAO, если включено, иначе SSAO игры."));
 
-    bool restart =
-        s.object_motion != s.startup_object_motion || s.model_lod != s.startup_model_lod ||
-        BbSettings::ResolutionNeedsRestart();
-    for (int e = 0; e < BbSettings::EffectCount; ++e) {
-        restart |= !BbSettings::IsHotEffect(e) && s.effects[e] != s.startup_effects[e];
-    }
-    if (restart) {
+    if (RestartPending()) {
         ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.3f, 1.0f), "%s",
                            BbSettings::MenuText("Changes apply after restarting the game",
                                                 "Изменения применятся после перезапуска игры"));
@@ -780,6 +774,31 @@ void GameEffectsSection(BbSettings::Values& s) {
             runtime_restart();
         }
     }
+}
+
+bool RestartPending() {
+    const auto& s = BbSettings::Get();
+    bool restart =
+        s.object_motion != s.startup_object_motion || s.model_lod != s.startup_model_lod ||
+        BbSettings::ResolutionNeedsRestart();
+    for (int e = 0; e < BbSettings::EffectCount; ++e) {
+        restart |= !BbSettings::IsHotEffect(e) && s.effects[e] != s.startup_effects[e];
+    }
+    return restart;
+}
+
+uint64_t RestartSignature() {
+    const auto& s = BbSettings::Get();
+    uint64_t h = 1469598103934665603ull;
+    auto mix = [&h](int64_t v) { h = (h ^ uint64_t(v)) * 1099511628211ull; };
+    mix(s.object_motion);
+    mix(s.model_lod);
+    mix(s.upscaler);
+    mix(s.preset);
+    for (int e = 0; e < BbSettings::EffectCount; ++e) {
+        mix(s.effects[e]);
+    }
+    return h;
 }
 
 /// The menu's "Frame rate limit (now)" section.

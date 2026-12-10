@@ -485,6 +485,71 @@ void Fsr41Settings() {
     ImGui::EndPopup();
 }
 
+// Settings changed in the game (this menu or the game's PC Settings page) that apply only after
+// a restart of the game.
+bool RestartPending() {
+    const auto& s = BbSettings::Get();
+    bool restart = BbSettings::FsrSettingsNeedRestart() || s.object_motion != s.startup_object_motion ||
+                   s.model_lod != s.startup_model_lod ||
+                   s.live_resolution != s.startup_live_resolution ||
+                   s.fps_mode != s.startup_fps_mode || s.frame_cap != s.startup_frame_cap ||
+                   BbSettings::ResolutionNeedsRestart();
+    for (int e = 0; e < BbSettings::EffectCount; ++e) {
+        restart |= s.effects[e] != s.startup_effects[e];
+    }
+    return restart;
+}
+
+// What the pending changes are, as one number: a new change while one was pending shows the notice again.
+uint64_t RestartSignature() {
+    const auto& s = BbSettings::Get();
+    uint64_t h = 1469598103934665603ull;
+    auto mix = [&h](int64_t v) { h = (h ^ uint64_t(v)) * 1099511628211ull; };
+    mix(s.object_motion); mix(s.model_lod); mix(s.live_resolution); mix(s.fps_mode); mix(s.frame_cap);
+    mix(s.upscaler); mix(s.preset); mix(s.output_res);
+    for (int e = 0; e < BbSettings::EffectCount; ++e) {
+        mix(s.effects[e]);
+    }
+    return h;
+}
+
+// The restart notice over the game: for a few seconds each time a change that needs a restart is
+// made (the game's PC page only marks those in its help text), whether the menu is open or not.
+constexpr auto kRestartNoticeTime = std::chrono::seconds(8);
+std::chrono::steady_clock::time_point restart_notice_until{};
+uint64_t restart_signature = 0;
+bool restart_was_pending = false;
+
+bool RestartNoticeActive() {
+    const bool pending = RestartPending();
+    const auto now = std::chrono::steady_clock::now();
+    if (pending) {
+        const uint64_t signature = RestartSignature();
+        if (!restart_was_pending || signature != restart_signature) {
+            restart_notice_until = now + kRestartNoticeTime;
+        }
+        restart_signature = signature;
+    }
+    restart_was_pending = pending;
+    return pending && now < restart_notice_until;
+}
+
+void RestartBanner() {
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(ImVec2(viewport->WorkPos.x + viewport->WorkSize.x * 0.5f,
+                                   viewport->WorkPos.y + 24.0f * base_scale),
+                            ImGuiCond_Always, ImVec2(0.5f, 0.0f));
+    ImGui::SetNextWindowBgAlpha(0.85f);
+    if (ImGui::Begin("##restart-banner", nullptr,
+                     ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
+                         ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoNav |
+                         ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing)) {
+        ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.3f, 1.0f), "Restart the game to apply the change");
+        ImGui::TextDisabled("PC Settings: Restart Game, or this menu (%s): Apply and restart", MenuOpeners().c_str());
+    }
+    ImGui::End();
+}
+
 void Menu() {
     auto& s = BbSettings::Get();
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
@@ -504,6 +569,14 @@ void Menu() {
         return;
     }
     ImGui::Text("%s", FpsText().c_str());
+    if (RestartPending()) {  // on every visit, not only at the end of the graphics settings
+        ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.3f, 1.0f), "Changes will apply after restarting the game");
+        ImGui::SameLine();
+        if (ImGui::SmallButton("Apply and restart##top")) {
+            BbSettings::Save();
+            runtime_restart();
+        }
+    }
 
     ImGui::SeparatorText("Temporal upscaling");
     static const char* upscalers[] = {"Off", "FSR 3.1", "FSR 4 (INT8)", "FSR 4.1.1 (experimental)",
@@ -877,15 +950,7 @@ void Menu() {
     Hint("Effects are applied through game patches at startup (patches/Bloodborne.xml). Motion blur and dynamic shadows can increase GPU load.");
     Hint("Free camera: hold Cross and press L3 (keyboard: Space + Z). Debug menu: left touchpad / Tab. Requires DbgFont14h.ccm and DbgFont14h.tpf in dvdroot_ps4/font from the debug-font mod. Right touchpad: Backspace.");
 
-    bool restart = BbSettings::FsrSettingsNeedRestart() || s.object_motion != s.startup_object_motion ||
-                   s.model_lod != s.startup_model_lod ||
-                   s.live_resolution != s.startup_live_resolution ||
-                   s.fps_mode != s.startup_fps_mode || s.frame_cap != s.startup_frame_cap ||
-                   BbSettings::ResolutionNeedsRestart();
-    for (int e = 0; e < BbSettings::EffectCount; ++e) {
-        restart |= s.effects[e] != s.startup_effects[e];
-    }
-    if (restart) {
+    if (RestartPending()) {
         ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.3f, 1.0f),
                            "Changes will apply after restarting the game");
         if (ImGui::Button("Apply and restart")) {
@@ -1923,9 +1988,10 @@ bool Visible() {
     // First and every frame: it also retires a pop-up whose time is up (and starts BB_TROPHY_TEST),
     // which an FPS counter that is on must not skip.
     const bool trophy = TrophyActive();
+    const bool restart = RestartNoticeActive();
     return initialized &&
            (trophy || menu_open || text_entry_active || WarningActive() || ReadoutsOn() ||
-            module_banner_active);
+            module_banner_active || restart);
 }
 
 bool CapturesInput() {
@@ -2056,6 +2122,9 @@ void Render(vk::CommandBuffer cmdbuf, vk::ImageView view, vk::Extent2D extent) {
     }
     if (module_banner_active) {
         ModuleBanner();
+    }
+    if (restart_was_pending && std::chrono::steady_clock::now() < restart_notice_until && !WarningActive()) {
+        RestartBanner();  // RestartNoticeActive (Visible, this frame) keeps the state
     }
     TrophyPopup();
     ImGui::Render();

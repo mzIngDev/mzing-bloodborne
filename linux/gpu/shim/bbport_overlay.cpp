@@ -463,6 +463,18 @@ void Menu() {
         BbSettings::Save();
     }
     ImGui::TextUnformatted(FpsText().c_str());
+    if (RestartPending()) {  // on every visit, not only under Game effects
+        ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.3f, 1.0f), "%s",
+                           BbSettings::MenuText("Changes apply after restarting the game",
+                                                "Изменения применятся после перезапуска игры"));
+        ImGui::SameLine();
+        const std::string button = std::string(BbSettings::MenuText("Apply and restart game",
+                                                                     "Применить и перезапустить игру")) + "##top";
+        if (ImGui::SmallButton(button.c_str())) {
+            BbSettings::Save();
+            runtime_restart();
+        }
+    }
 
     const bool taa = UpscalerSection(s);
     ReactiveMaskSection(s, taa);
@@ -1362,6 +1374,47 @@ void TrophyNotice(int id, char grade, std::string name, std::vector<u8> icon, in
     notice_busy = true;
 }
 
+// The restart notice over the game: for a few seconds each time a change that needs a restart is made
+// (the game's own menu only says "after a restart" in its help), whether this menu is open or not.
+constexpr auto kRestartNoticeTime = std::chrono::seconds(8);
+std::chrono::steady_clock::time_point restart_notice_until{};
+uint64_t restart_signature = 0;
+bool restart_was_pending = false;
+
+bool RestartNoticeActive() {
+    const bool pending = RestartPending();
+    const auto now = std::chrono::steady_clock::now();
+    if (pending) {
+        const uint64_t signature = RestartSignature();
+        if (!restart_was_pending || signature != restart_signature) {
+            restart_notice_until = now + kRestartNoticeTime;
+        }
+        restart_signature = signature;
+    }
+    restart_was_pending = pending;
+    return pending && now < restart_notice_until;
+}
+
+void RestartBanner() {
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(ImVec2(viewport->WorkPos.x + viewport->WorkSize.x * 0.5f,
+                                   viewport->WorkPos.y + 24.0f * base_scale),
+                            ImGuiCond_Always, ImVec2(0.5f, 0.0f));
+    ImGui::SetNextWindowBgAlpha(0.85f);
+    if (ImGui::Begin("##restart-banner", nullptr,
+                     ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
+                         ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoNav |
+                         ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing)) {
+        ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.3f, 1.0f), "%s",
+                           BbSettings::MenuText("Restart the game to apply the change",
+                                                "Перезапустите игру, чтобы применить изменение"));
+        ImGui::TextDisabled("%s", BbSettings::MenuText(
+                                      "Port menu (Insert / hold L3+R3): Apply and restart game",
+                                      "Меню порта (Insert / удерживать L3+R3): Применить и перезапустить игру"));
+    }
+    ImGui::End();
+}
+
 bool Visible() {
     // BB_OVERLAY_OPEN=1 (tests): the menu open from the start, its sections unfolded.
     static bool open_at_start = bb_env_on("BB_OVERLAY_OPEN");
@@ -1375,7 +1428,8 @@ bool Visible() {
         open_requested = true;
     }
     const bool shader_progress = ShaderProgressShown();
-    return initialized && (menu_open || open_requested || prompt_active || banner_active ||
+    const bool restart = initialized && RestartNoticeActive();
+    return initialized && (menu_open || open_requested || prompt_active || banner_active || restart ||
                            trophy_active || notice_busy || BbSettings::Get().show_fps || shader_progress ||
                            (AtlasOn() && (BbMap::IsOpen() || BbAtlasMenu::Visible())));
 }
@@ -1505,6 +1559,9 @@ void Render(vk::CommandBuffer cmdbuf, vk::ImageView view, vk::Extent2D extent) {
     }
     if (trophy_active) {
         TrophyWindow(io.DeltaTime);
+    }
+    if (restart_was_pending && std::chrono::steady_clock::now() < restart_notice_until) {
+        RestartBanner();  // RestartNoticeActive (Visible, this frame) keeps the state
     }
     if (banner_active) {
         std::string text;
