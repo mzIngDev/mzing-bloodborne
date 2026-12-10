@@ -24,6 +24,8 @@
 #include <time.h>
 
 #define DISCORD_APPLICATION_ID "1580399019534852158" /* mzing's "Bloodborne" (comun/README.md) */
+/* Always on the status: the repository (Discord shows buttons to the others, not on your own profile). */
+#define DISCORD_BUTTONS "[{\"label\":\"mzing \xC2\xB7 GitHub\",\"url\":\"https://github.com/mzIngDev/mzing-bloodborne\"}]"
 #define GAME_DATA_MAN 0x553B130u            /* -> +8 player data (runtime_rebirth.c) */
 #define CURRENT_MAP_LIST 0x553B148u         /* -> +0x10 maps, +0x20 index; entries 0xA0 apart */
 #define BOSS_GAUGE 0x5562878u               /* -> slots 0x14 apart: +0x1658 name id, +0x165C handle */
@@ -274,7 +276,8 @@ static DWORD WINAPI discord_thread(LPVOID application_arg) {
         if (details[0]) used += snprintf(activity + used, sizeof(activity) - used, "\"details\":%s,", details);
         if (state[0]) used += snprintf(activity + used, sizeof(activity) - used, "\"state\":%s,", state);
         snprintf(activity + used, sizeof(activity) - used,
-                 "\"timestamps\":{\"start\":%" PRId64 "},\"assets\":{\"large_image\":\"bloodborne\",\"large_text\":%s}}",
+                 "\"timestamps\":{\"start\":%" PRId64 "},\"assets\":{\"large_image\":\"bloodborne\",\"large_text\":%s},"
+                 "\"buttons\":" DISCORD_BUTTONS "}",
                  boss != -1 ? boss_start : game_start, large);
         /* In the log when it changes (reports show what Discord was told). */
         char line[384];

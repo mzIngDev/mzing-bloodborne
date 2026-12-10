@@ -68,6 +68,11 @@ class ActivityTests(unittest.TestCase):
         self.assertNotIn('state', value)
         self.assertEqual(value['assets'], {'large_image': 'bloodborne', 'large_text': 'Bloodborne'})
 
+    def test_the_repository_button_is_always_there(self):
+        for value in (presence.activity(100), presence.activity(100, 'm21_00', [], -1, None, show_stats=False)):
+            self.assertEqual(value['buttons'], [{'label': 'mzing \u00b7 GitHub',
+                                                 'url': 'https://github.com/mzIngDev/mzing-bloodborne'}])
+
     def test_area_build_and_level(self):
         value = presence.activity(100, 'm21_00', [], -1, (20, 9, 16, 9, 9))
         self.assertEqual((value['details'], value['state']), ("Hunter's Dream", 'Skill build \u2022 Level 20'))

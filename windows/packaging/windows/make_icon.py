@@ -7,7 +7,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter
 
 ART = Path(__file__).resolve().parents[2] / 'launcher' / 'assets' / 'background.jpg'
-MOON = (0.305, 0.05, 0.695, 0.68)  # the moon and the hunter, as fractions of the art
+MOON = (0.33, 0.04, 0.69, 0.68)  # the moon and the hunter, as fractions of the art
 SIZES = (16, 20, 24, 32, 40, 48, 64, 96, 128, 256)  # what Windows asks for at 100-200 % scaling
 TILE = (13, 16, 20, 255)  # the launcher's background
 

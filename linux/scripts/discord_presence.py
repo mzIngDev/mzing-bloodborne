@@ -200,6 +200,10 @@ def place_name(map_id, names):
     return area_name(map_id)
 
 
+# Always on the status: the repository (Discord shows buttons to the others, not on your own profile).
+BUTTONS = [{'label': 'mzing \u00b7 GitHub', 'url': 'https://github.com/mzIngDev/mzing-bloodborne'}]
+
+
 def activity(start, area=None, partners=(), boss=-1, stats=None, names=None, show_stats=True, boss_start=None):
     """The boss (in a fight) or the area first; then build, level and the co-op session's hunters."""
     names = names or read_names(None)
@@ -216,6 +220,7 @@ def activity(start, area=None, partners=(), boss=-1, stats=None, names=None, sho
     value = {
         'timestamps': {'start': boss_start if fighting and boss_start else start},
         'assets': {'large_image': 'bloodborne', 'large_text': place if fighting and place else 'Bloodborne'},
+        'buttons': BUTTONS,
     }
     if details:
         value['details'] = details
