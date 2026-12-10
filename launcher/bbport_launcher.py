@@ -1197,7 +1197,7 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.split = Adw.NavigationSplitView(min_sidebar_width=210, max_sidebar_width=260,
                                              sidebar_width_fraction=0.26)
         self.stack = Adw.ViewStack()
-        content = Adw.ToolbarView()
+        content = Adw.ToolbarView(css_classes=["mz-content"])  # mzing.css: the art behind the page's head
         header = Adw.HeaderBar()
         self.section_title = Adw.WindowTitle(title="Bloodborne")
         header.set_title_widget(self.section_title)
@@ -4863,6 +4863,13 @@ class LauncherWindow(Adw.ApplicationWindow):
             self.alert(tr("FSR 4.1.1 не собран"), tr(message).format(status))
 
 
+def load_look(display):
+    """mzing's look (launcher/mzing.css), the same as the Windows launcher's: its colours and the art."""
+    css = Gtk.CssProvider()
+    css.load_from_path(str(PORT_DIR / "launcher" / "mzing.css"))
+    Gtk.StyleContext.add_provider_for_display(display, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+
 class LauncherApp(Adw.Application):
     def __init__(self):
         super().__init__(application_id="io.github.bbport.Launcher",
@@ -4873,6 +4880,7 @@ class LauncherApp(Adw.Application):
         display = Gdk.Display.get_default()
         if display:
             Gtk.IconTheme.get_for_display(display).add_search_path(str(PORT_DIR / "launcher" / "icons"))
+            load_look(display)
         window = self.get_active_window() or LauncherWindow(self)
         window.present()
 
