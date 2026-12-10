@@ -140,7 +140,6 @@ cp docs/benchmarks/fsr411-vulkan-20261016.json docs/benchmarks/object-motion-cac
    docs/benchmarks/fsr-sewer-20261016.json docs/benchmarks/fsr411-sharpen-warehouse-20261020.json \
    docs/benchmarks/ml-fg401-20261017.json docs/benchmarks/mlfg-sharpen-warehouse-20261020.json \
    docs/benchmarks/ml-fg401-profile.ini "$dest/docs/benchmarks/"
-cp launcher/assets/fonts/Cinzel-OFL.txt "$dest/licenses/Cinzel-OFL.txt"
 cp launcher/assets/fonts/Inter-LICENSE.txt "$dest/licenses/Inter-OFL.txt"
 cp gpu/bbnet/SHADNET-PORT.md "$dest/licenses/online-code-NOTICE.md"
 for package in protobuf abseil-cpp openssl miniupnpc zlib; do
