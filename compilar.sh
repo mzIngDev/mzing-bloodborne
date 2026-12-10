@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Compila un port de mzing con podman: ./compilar.sh linux | windows
+# Compila los ports de mzing con podman: ./compilar.sh (los dos, Linux y luego Windows) | linux | windows
 #   linux:   contenedor de Arch, como sus releases. Deja el AppImage en salida/ y lo instala en Quiver
 #            (QUIVER_DIR cambia la carpeta). Si esa versión (commit y cambios locales) ya está compilada,
 #            solo la instala; para recompilarla igual, borrar salida/.linux-version.
@@ -8,8 +8,14 @@
 set -euo pipefail
 
 readonly CARPETA="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-readonly PORT="${1:-}"
-[[ "$PORT" == linux || "$PORT" == windows ]] || { echo "uso: $0 linux|windows" >&2; exit 1; }
+if [[ $# -eq 0 ]]; then  # los dos, cada uno en su propio proceso; si uno falla, el otro se intenta igual
+	fallo=0
+	"$0" linux || { echo "==> ERROR: falló la compilación de Linux" >&2; fallo=1; }
+	"$0" windows || { echo "==> ERROR: falló la compilación de Windows" >&2; fallo=1; }
+	exit $fallo
+fi
+readonly PORT="$1"
+[[ "$PORT" == linux || "$PORT" == windows ]] || { echo "uso: $0 [linux|windows]" >&2; exit 1; }
 command -v podman > /dev/null || { echo "ERROR: falta podman (sudo pacman -S podman)" >&2; exit 1; }
 readonly FUENTE="$CARPETA/$PORT"
 readonly CACHE="$CARPETA/.cache-compilacion-$PORT"
