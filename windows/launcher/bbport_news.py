@@ -535,12 +535,14 @@ NOTES['1.9.9'] = (
 NOTES['0.1.3'] = (
     None,
     [('Launcher', [
-        "The new launcher has everything the classic one had: the first-start guide, the Saves page, Help with "
-        "each problem's fix, Your PC, the benchmark for bug reports and the settings it was still missing.",
+        "A new launcher, the same on Windows and Linux, with everything the classic one had. The classic one is "
+        "still under Setup > Classic launcher.",
+        "Mz UI 2K: sharper menus and HUD with one switch (Mods).",
         "Before Play it warns about what would stop the game; after a crash it names the cause and its fix.",
         "After an update, what changed is shown in the pop-up itself.",
      ]), ('In the game', [
-        "The L3 run-jump tweak is gone: Jump on L3 is the one to use.",
+        "Jump on L3 is built in (Mods); the older L3 run-jump tweak is gone.",
+        "Live resolution changes are off by default (faster); the game says when a change needs a restart.",
      ])])
 NOTES['0.1.2'] = (
     None,
