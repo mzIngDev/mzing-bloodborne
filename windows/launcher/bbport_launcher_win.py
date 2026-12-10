@@ -41,8 +41,11 @@ CONFIG_FILE = CONFIG_DIR / 'settings.json'
 PATCH_VERSION = '01.09'
 MAX_LOG_LINES = 6000
 NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
-# This build; GitHub release tags are windows-v<VERSION>.
-VERSION = '1.9.9'
+# mzing's version, shared with the Linux port (0.1.0); a change for Windows alone adds -windows.<N>
+# (0.1.0-windows.1). GitHub release tags are windows-v<VERSION>.
+VERSION = '0.1.0'
+# The version servers know this port by (shadNet's client version): Supermedo's 1.9.9, which mzing is built on.
+CLIENT_VERSION = '1.9.9'
 # A beta of VERSION (its number), or 0: shown as 'v1.9.5 beta 1', and the release of VERSION itself is
 # offered as its update.
 BETA = 0
@@ -101,7 +104,7 @@ BETAS_API = RELEASES_LIST_API
 BETA_PAGE = RELEASES_PAGE
 # The oldest version Advanced > Other versions offers: older ones cannot read today's settings. (A copy of
 # this launcher installs it, whatever version: update_installer.)
-OLDEST_INSTALLABLE = '1.8.2'
+OLDEST_INSTALLABLE = '0.1.0'  # mzing's first release
 # The downloads, one folder per update (install_version); cleared at a start without an update underway.
 UPDATE_DIR = Path(tempfile.gettempdir()) / 'bbport-update'
 # Never put in place by an update (bbport_update.stage), whatever the package holds.
@@ -1521,7 +1524,7 @@ def game_environment(s, graphics=None):
             env.update(bbport_seamless.environment(s))  # the difficulty and options chosen on the Online page
     # Which build a server sees (shadNet's client version).
     # The servers tell clients apart by this User-Agent: name/version (bbport/1.9.1).
-    env.setdefault('BB_CLIENT_VERSION', f'bbport/{VERSION}')
+    env.setdefault('BB_CLIENT_VERSION', f'bbport/{CLIENT_VERSION}')
     # Started from Steam, the game gets Steam's Vulkan layers. Its shader pre-caching (Fossilize) cannot record
     # the port's pipelines ("Fossilize ERROR: Cannot copy unknown pNext"), and a tester's AMD driver crashed
     # right after; the port keeps its own pipeline cache. Steam's overlay stays.
@@ -7214,6 +7217,10 @@ def version_tuple(text):
     return tuple(int(number) for number in re.findall(r'\d+', text or ''))
 
 
+# A Windows release's tag: windows-v0.1.0, windows-v0.1.0-windows.1 (the Linux port's are linux-v...).
+RELEASE_TAG = re.compile(r'windows-v\d+(?:\.\d+)*(?:-windows\.\d+)?')
+
+
 def latest_release():
     """(version, zip URL, page URL) of the newest published windows-v release ('0', None, the releases page
     without one): the repository's newest release may be the Linux port's."""
@@ -7224,9 +7231,9 @@ def latest_release():
     best = ('0', None, RELEASES_PAGE)
     for release in releases:
         tag = release.get('tag_name', '')
-        if release.get('draft') or release.get('prerelease') or not re.fullmatch(r'windows-v\d+(?:\.\d+)*', tag):
+        if release.get('draft') or release.get('prerelease') or not RELEASE_TAG.fullmatch(tag):
             continue
-        version = '.'.join(re.findall(r'\d+', tag))
+        version = tag[len('windows-v'):]
         if version_tuple(version) > version_tuple(best[0]):
             best = (version, game_zip(release), release.get('html_url') or RELEASES_PAGE)
     return best
@@ -7243,7 +7250,7 @@ def newer_beta():
         releases = json.load(response)
     best = None
     for release in releases:
-        found = re.fullmatch(r'windows-v(\d+(?:\.\d+)*)-beta\.(\d+)', release.get('tag_name', ''))
+        found = re.fullmatch(r'windows-v(\d+(?:\.\d+)*(?:-windows\.\d+)?)-beta\.(\d+)', release.get('tag_name', ''))
         if release.get('draft') or not found:
             continue
         key = (version_tuple(found[1]), int(found[2]))
@@ -7302,9 +7309,9 @@ def installable_releases():
     found = {}
     for release in releases:
         tag = release.get('tag_name', '')
-        if release.get('draft') or release.get('prerelease') or not tag.startswith('windows-v'):
+        if release.get('draft') or release.get('prerelease') or not RELEASE_TAG.fullmatch(tag):
             continue
-        version = '.'.join(re.findall(r'\d+', tag))
+        version = tag[len('windows-v'):]
         if not version or version_tuple(version) < version_tuple(OLDEST_INSTALLABLE):
             continue
         url = game_zip(release)

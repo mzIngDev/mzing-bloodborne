@@ -3422,7 +3422,7 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.version_row.connect("notify::selected", lambda *_: self.show_update_state())
         updates.add(self.version_row)
         # What changed in the version installed: its release notes on GitHub.
-        notes_url = f"{bbport_update.REPOSITORY_URL}/releases/tag/{bbport_update.VERSION}"
+        notes_url = f"{bbport_update.REPOSITORY_URL}/releases/tag/linux-v{bbport_update.VERSION}"
         notes = Adw.ActionRow(title=tr("Что нового в этой версии"),
                               subtitle=tr("Изменения версии {} на GitHub").format(bbport_update.VERSION),
                               activatable=True)

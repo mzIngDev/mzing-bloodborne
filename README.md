@@ -14,6 +14,9 @@ gains is carried to the other by hand. Their READMEs say what each does and who 
 
 **[Download](../../releases)**: releases are tagged `linux-v…` and `windows-v…`.
 
+**Versions.** Both ports share one version number (`0.1.0`). A release that changes one port alone
+adds a suffix: `0.1.0-linux.1`, `0.1.0-windows.1`; the next shared release (`0.2.0`) drops it.
+
 > **No game files are included.** You need your own decrypted dump of Bloodborne. This project is
 > not affiliated with Sony Interactive Entertainment or FromSoftware.
 

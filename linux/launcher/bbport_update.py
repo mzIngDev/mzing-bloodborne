@@ -14,7 +14,9 @@ import re
 import tempfile
 import urllib.request
 
-VERSION = "0.70-linux.11"
+# mzing's version, shared with the Windows port (0.1.0); a change for Linux alone adds -linux.<N>
+# (0.1.0-linux.1). GitHub release tags are linux-v<VERSION>.
+VERSION = "0.1.0"
 
 
 def _build():
@@ -29,7 +31,7 @@ def _build():
 BUILD = _build()
 # The version as the About page shows it: a test build (a branch other than main) says which.
 VERSION_TEXT = f"{VERSION} (build {BUILD})" if BUILD else VERSION
-# mzing's repository: both ports' releases, the Linux ones tagged linux-v<VERSION> (linux-v0.70-linux.12).
+# mzing's repository: both ports' releases, the Linux ones tagged linux-v<VERSION>.
 REPOSITORY = "mzIngDev/mzing-bloodborne"
 REPOSITORY_URL = f"https://github.com/{REPOSITORY}"
 UPSTREAM_URL = "https://github.com/deadinside28/bloodborne_pc"
@@ -41,16 +43,17 @@ KOFI_URL = "https://ko-fi.com/ayozetr"
 RELEASES_URL = f"{REPOSITORY_URL}/releases"
 RELEASES_API = f"https://api.github.com/repos/{REPOSITORY}/releases?per_page=100"
 # The first release whose launcher updates itself: an older one (0.4-linux.1) could not come back.
-OLDEST_CHOICE = "0.5-linux.1"
+OLDEST_CHOICE = "0.1.0"  # mzing's first release
 
 
 def version_key(tag):
-    """Comparable key of a tag (0.5-linux.1 -> (0, 5, 1)); None for another scheme."""
-    match = re.fullmatch(r"(?:linux-)?v?(\d+)\.(\d+)(?:\.(\d+))?-linux\.(\d+)", tag.strip())
+    """Comparable key of a version or tag (0.1.0 -> (0, 1, 0, 0), linux-v0.1.0-linux.2 -> (0, 1, 0, 2));
+    None for another scheme."""
+    match = re.fullmatch(r"(?:linux-)?v?(\d+)\.(\d+)(?:\.(\d+))?(?:-linux\.(\d+))?", tag.strip())
     if not match:
         return None
     major, minor, patch, build = match.groups()
-    return int(major), int(minor), int(patch or 0), int(build)
+    return int(major), int(minor), int(patch or 0), int(build or 0)
 
 
 def is_newer(tag, current=VERSION):
@@ -68,7 +71,8 @@ def fetch_json(url, timeout=10):
 def release_info(data):
     """{"tag", "url", "appimage", "size", "date"} of one release ("appimage" None without one)."""
     asset = next((a for a in data.get("assets", []) if a.get("name", "").endswith(".AppImage")), None)
-    return {"tag": data.get("tag_name", ""), "url": data.get("html_url", RELEASES_URL),
+    # "tag" is the version (linux-v dropped), as VERSION is written: the launcher compares the two.
+    return {"tag": re.sub(r"^linux-v", "", data.get("tag_name", "")), "url": data.get("html_url", RELEASES_URL),
             "appimage": asset and asset.get("browser_download_url"),
             "size": asset and asset.get("size"), "date": (data.get("published_at") or "")[:10]}
 

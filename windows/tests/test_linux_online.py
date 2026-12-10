@@ -193,7 +193,7 @@ class VersionTests(unittest.TestCase):
     def test_same_version_as_the_windows_launcher(self):
         tree = ast.parse((ROOT / 'launcher' / 'bbport_launcher_win.py').read_text(encoding='utf-8'))
         version = next(node.value.value for node in tree.body if isinstance(node, ast.Assign)
-                       and any(getattr(t, 'id', None) == 'VERSION' for t in node.targets))
+                       and any(getattr(t, 'id', None) == 'CLIENT_VERSION' for t in node.targets))
         self.assertEqual(online.VERSION, version)
 
 

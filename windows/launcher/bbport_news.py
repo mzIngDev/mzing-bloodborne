@@ -532,6 +532,21 @@ NOTES['1.9.9'] = (
         'could hide the NVIDIA card ("no graphics card found").',
      ])])
 
+NOTES['0.1.0'] = (
+    None,
+    [('mzing', [
+        "mzing's first release: Supermedo's Windows port 1.9.9 with mzing's changes. Its version is shared "
+        'with the Linux port; updates come from github.com/mzIngDev/mzing-bloodborne.',
+        'The Mz Server (bb.mzing.dev) is the default online server.',
+     ]),
+     ('Discord', [
+        'The Discord status shows the area or the boss, your build, your level and co-op.',
+     ]),
+     ('Launcher', [
+        'A new look: the blood moon in the headers and plainer type. The Saves page reads the disk only when '
+        'opened, so the launcher starts faster.',
+     ])])
+
 
 
 class NewsPanel:

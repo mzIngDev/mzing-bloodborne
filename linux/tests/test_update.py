@@ -18,6 +18,9 @@ class VersionTests(unittest.TestCase):
         self.assertEqual(bbport_update.version_key('0.5-linux.1'), (0, 5, 0, 1))
         self.assertEqual(bbport_update.version_key('v0.5.2-linux.3'), (0, 5, 2, 3))
         self.assertIsNone(bbport_update.version_key('0.5-pre4'))
+        self.assertEqual(bbport_update.version_key('0.1.0'), (0, 1, 0, 0))
+        self.assertEqual(bbport_update.version_key('linux-v0.1.0-linux.2'), (0, 1, 0, 2))
+        self.assertIsNone(bbport_update.version_key('windows-v0.1.0'))
 
     def test_newer(self):
         self.assertTrue(bbport_update.is_newer('0.5-linux.2', '0.5-linux.1'))
@@ -41,20 +44,21 @@ class ReleaseTests(unittest.TestCase):
             reply.write_text(json.dumps([
                 {'tag_name': 'windows-v1.9.9.1', 'html_url': 'https://example.invalid/w',
                  'assets': [{'name': 'mzing-bloodborne-windows-x64.zip', 'browser_download_url': 'z', 'size': 5}]},
-                {'tag_name': 'linux-v0.70-linux.12', 'html_url': 'https://example.invalid/r',
+                {'tag_name': 'linux-v0.1.0-linux.1', 'html_url': 'https://example.invalid/r',
                  'assets': [{'name': 'notes.txt', 'browser_download_url': 'x', 'size': 1}, appimage]},
-                {'tag_name': '0.70-linux.11', 'html_url': 'https://example.invalid/o', 'assets': [appimage]}]))
+                {'tag_name': '0.1.0', 'html_url': 'https://example.invalid/o', 'assets': [appimage]}]))
             latest = bbport_update.latest_release(reply.as_uri())
             reply.write_text('[]')
             nothing = bbport_update.latest_release(reply.as_uri())
-        self.assertEqual(latest, {'tag': 'linux-v0.70-linux.12', 'url': 'https://example.invalid/r',
+        self.assertEqual(latest, {'tag': '0.1.0-linux.1', 'url': 'https://example.invalid/r',
                                   'appimage': 'https://example.invalid/a', 'size': 9, 'date': ''})
         self.assertFalse(bbport_update.is_newer(nothing['tag']))
-        self.assertTrue(bbport_update.is_newer('linux-v0.70-linux.12', '0.70-linux.11'))
+        self.assertTrue(bbport_update.is_newer('linux-v0.1.0-linux.1', '0.1.0'))
 
     def test_releases_to_choose_from(self):
-        # This fork's /releases reply of 2026-10-15, trimmed to the fields the launcher reads.
-        found = bbport_update.releases((ROOT / 'tests/data/github_releases.json').as_uri())
+        # ayozetr's /releases reply of 2026-10-15, trimmed to the fields the launcher reads; its oldest choice then.
+        with mock.patch.object(bbport_update, 'OLDEST_CHOICE', '0.5-linux.1'):
+            found = bbport_update.releases((ROOT / 'tests/data/github_releases.json').as_uri())
         self.assertEqual([r['tag'] for r in found],
                          ['0.51-linux.6', '0.51-linux.5', '0.51-linux.4', '0.51-linux.3',
                           '0.51-linux.2', '0.51-linux.1', '0.5-linux.1'])
