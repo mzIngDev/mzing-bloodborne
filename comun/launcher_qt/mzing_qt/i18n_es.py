@@ -737,3 +737,11 @@ ES.update({
         'Según la revisión del hardware de este PC; todos los ajustes de abajo los sigues pudiendo cambiar',
     'Checking your PC…': 'Revisando tu PC…',
 })
+
+ES.update({
+    'Seamless co-op shortcuts': 'Accesos directos de Seamless co-op',
+    "Seamless co-op straight away, with its own characters: a desktop shortcut and a Steam entry beside the normal "
+    "game's": 'Seamless co-op directamente, con sus propios personajes: un acceso directo en el escritorio y una '
+              'entrada en Steam junto a la del juego normal',
+    'Seamless co-op is not in this installation.': 'Seamless co-op no está en esta instalación.',
+})

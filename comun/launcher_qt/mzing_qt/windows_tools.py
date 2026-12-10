@@ -190,7 +190,19 @@ class WindowsTools:
         Alert(self.window, 'Bloodborne', done, [('ok', 'OK', True)]).exec()
         self.window.show_trophies()
 
-    ACTIONS = {'import_trophies': lambda self: self.import_trophies()}
+    ACTIONS = {'import_trophies': lambda self: self.import_trophies(),
+               'steam': lambda self: self.pc.add_to_steam(),
+               'seamless_shortcut': lambda self: self.seamless(self.pc.seamless_shortcut),
+               'seamless_steam': lambda self: self.seamless(lambda: self.pc.add_to_steam(seamless=True))}
+
+    def seamless(self, make):
+        """A Seamless co-op shortcut, once it is there (as the Tk launcher's buttons, grey without it)."""
+        import bbport_yharnam
+        if not bbport_yharnam.available(self.port.PORT_DIR):
+            Alert(self.window, 'Seamless co-op shortcuts', 'Seamless co-op is not in this installation.',
+                  [('ok', 'OK', True)]).exec()
+            return
+        make()
 
     # ---- controls (windows_input.py: input.ini) -------------------------------------------------
     def input(self):

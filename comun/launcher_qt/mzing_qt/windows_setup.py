@@ -69,6 +69,9 @@ class MessageBox:
     def askyesno(self, _title, text):
         return self.ask(text, [('no', 'No', False), ('yes', 'Yes', True)]) == 'yes'
 
+    def askokcancel(self, _title, text, **_options):
+        return self.ask(text, [('cancel', 'Cancel', False), ('ok', 'OK', True)]) == 'ok'
+
 
 class FileDialog:
     """tkinter.filedialog's calls the mixin makes, as Qt's file dialogs."""
@@ -102,6 +105,7 @@ class PcSetup(bbport_setup.SetupMixin):
         self.fsr411_support = self.fg401_support = None
         self.GOAL_TEXTS = self.port.Launcher.GOAL_TEXTS
         self.messagebox, self.filedialog = MessageBox(self.window), FileDialog(self.window)
+        self.root = None  # the Tk window the message boxes are given as their parent
         self.saves_views = []  # redraws of the Saves page (refresh_saves)
         self.init_hardware()
 
@@ -142,6 +146,18 @@ class PcSetup(bbport_setup.SetupMixin):
 
     def trophies_changed(self, *_args, **_kwargs):
         pass  # the Trophies page reads them again when it is shown
+
+    def collect(self):
+        pass  # the shared launcher saves every change at once
+
+    def seamless_saves_said(self):
+        return self.port.Launcher.seamless_saves_said(self)
+
+    def add_to_steam(self, seamless=False):
+        self.port.Launcher.add_to_steam(self, seamless)
+
+    def seamless_shortcut(self):
+        self.port.Launcher.seamless_shortcut(self)
 
     def open_path(self, path, key=None):
         self.port.Launcher.open_path(self, path, key)

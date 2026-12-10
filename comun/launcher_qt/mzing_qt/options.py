@@ -336,7 +336,7 @@ SETUP = [
         app_switch('steam_overlay', 'Steam overlay', "Steam's button, FPS counter and screenshots when the game "
                    'starts from Steam', LINUX),
         Action('Add to Steam', 'The game in the Steam library starts at once, with these settings',
-               [('steam', 'Add')], LINUX),
+               [('steam', 'Add')]),
         app_combo('on_play', 'When the game starts', '', [('stay', 'Keep the launcher open'),
                   ('minimize', 'Minimize it'), ('close', 'Close it')], WINDOWS),
         app_switch('reopen_after_game', 'Open the launcher again when the game closes', 'With "Minimize it"',
@@ -475,6 +475,9 @@ COOP = [
         app_switch('yt_vote', 'With a vote', 'The team has 20 s; one No stops the trip.', WINDOWS),
         app_switch('yt_revive', 'Revival: a fallen hunter goes down and teammates strike them back up',
                    'Off: a fallen hunter dies for real, as in the normal game.', WINDOWS),
+        Action('Seamless co-op shortcuts', 'Seamless co-op straight away, with its own characters: a desktop '
+               'shortcut and a Steam entry beside the normal game\'s',
+               [('seamless_shortcut', 'Desktop'), ('seamless_steam', 'Steam')], WINDOWS),
     ]),
 ]
 
