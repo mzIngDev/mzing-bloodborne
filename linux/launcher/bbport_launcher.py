@@ -2562,7 +2562,6 @@ class LauncherWindow(Adw.ApplicationWindow):
         s["discord"] = self.discord_row.get_active()
         s["steam_overlay"] = self.steam_overlay_row.get_active()
         s["gestures_no_motion"] = self.gestures_row.get_active()
-        s["trophy_key"] = self.trophy_key_row.get_text().strip()
         s["online"] = self.online_row.get_active()
         s.update(self.online_settings())
         s["atlas"] = self.atlas_row.get_active()
@@ -3670,16 +3669,9 @@ class LauncherWindow(Adw.ApplicationWindow):
     # --- trophies page -------------------------------------------------------------------
 
     def build_trophies_page(self):
+        # mzing: no trophy key field; PSN's names in the game's language come without it
+        # (scripts/trophies.py). A key saved by an earlier launcher is still used.
         page = Adw.PreferencesPage()
-        key = Adw.PreferencesGroup(title=tr("Ключ трофеев"), description=tr(
-            "Ключ трофеев PS4 (TrophyKey в shadPS4), 32 шестнадцатеричных символа: с ним названия и "
-            "описания на языке игры. Хранится на этом компьютере. Без него они на английском"))
-        self.trophy_key_row = Adw.PasswordEntryRow(title=tr("Ключ трофеев"),
-                                                   text=self.settings.get("trophy_key", ""),
-                                                   show_apply_button=True)
-        self.trophy_key_row.connect("apply", lambda _row: (self.store(), self.refresh_trophies()))
-        key.add(self.trophy_key_row)
-        page.add(key)
         self.trophy_group = Adw.PreferencesGroup(title=tr("Трофеи"), description=tr(
             "Записываются, когда игра их открывает, и показываются в игре"))
         # The ⋮ menu marks trophies earned on a PS4 (a save carried over): a check per trophy,
@@ -3716,7 +3708,7 @@ class LauncherWindow(Adw.ApplicationWindow):
     def refresh_trophies(self):
         game = Path(self.settings.get("game_dir") or "").expanduser()
         user = self.user_dir()
-        key = trophies.parse_key(self.trophy_key_row.get_text())
+        key = trophies.parse_key(self.settings.get("trophy_key", ""))
         language = number(self.settings.get("language") or system_game_language(),
                           system_game_language(), int, "settings.json", "language")
 

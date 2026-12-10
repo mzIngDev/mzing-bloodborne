@@ -217,3 +217,31 @@ class TrophyFileTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class KeylessRuntimeTest(unittest.TestCase):
+    """Without a key, the runtime's folder gets PSN's names (translated) and the icons."""
+
+    def test_names_and_icons_for_the_runtime(self):
+        import tempfile
+        entries = {f'TROP{i:03d}.PNG': b'png%d' % i for i in range(40)}
+        with tempfile.TemporaryDirectory() as user:
+            trophies.write_keyless_runtime(user, entries)
+            folder = Path(user) / 'trophy' / trophies.BLOODBORNE
+            english = (folder / 'TROP.XML').read_text(encoding='utf-8')
+            spanish = (folder / 'TROP_03.XML').read_text(encoding='utf-8')
+            self.assertIn('<trophy id="000" hidden="no" ttype="P" pid="-1"><name>Bloodborne</name>', english)
+            self.assertIn('ttype="B" pid="0"><name>Father Gascoigne</name>', english)
+            self.assertIn('<name>Padre Gascoigne</name>', spanish)
+            self.assertEqual((folder / 'TROP039.PNG').read_bytes(), b'png39')
+            self.assertEqual(english.count('<trophy '), 40)
+
+    def test_decrypted_lists_are_kept(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as user:
+            folder = Path(user) / 'trophy' / trophies.BLOODBORNE
+            folder.mkdir(parents=True)
+            (folder / 'TROP.XML').write_text('<trophyconf>decrypted</trophyconf>')
+            trophies.write_keyless_runtime(user, {'TROP000.PNG': b'x'})
+            self.assertEqual((folder / 'TROP.XML').read_text(), '<trophyconf>decrypted</trophyconf>')
+            self.assertFalse((folder / 'TROP_03.XML').exists())

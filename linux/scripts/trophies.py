@@ -31,6 +31,7 @@ import xml.etree.ElementTree as ET
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from game_check import SUPPORTED_TITLES  # noqa: E402
 from prepare import sfo  # noqa: E402
+from trophy_texts import TRANSLATIONS  # noqa: E402  (PSN's names in 11 languages, from the Windows port)
 
 TRP_MAGIC = 0xDCA24D00
 NOTICE_ICON = 128  # pixels, the overlay's icon (gpu/shim/bbport_overlay.cpp)
@@ -300,6 +301,24 @@ BLOODBORNE_ENGLISH = (
 )
 
 
+# PS4 language numbers (BB_LANGUAGE) -> trophy_texts.TRANSLATIONS; the others read English.
+PS4_LANGUAGES = {0: 'ja', 2: 'fr', 3: 'es', 4: 'de', 5: 'it', 7: 'pt', 8: 'ru', 9: 'ko', 10: 'zh', 11: 'zh',
+                 16: 'pl', 17: 'pt', 19: 'tr', 20: 'es'}
+
+
+def _key(text):
+    return ' '.join(text.lower().split())
+
+
+_LOOKUP = {code: {_key(english): ' '.join(text.split()) for english, text in table.items()}
+           for code, table in TRANSLATIONS.items()}
+
+
+def translated(text, language):
+    """PSN's `text` (English) in PS4 language `language`; English where there is none."""
+    return _LOOKUP.get(PS4_LANGUAGES.get(language), {}).get(_key(text), text)
+
+
 def trophy_list(entries, key=None, comm_id=None, language=None):
     """{id: {grade, hidden, name, detail, platinum}} from a TRP's entries: names in the game language
     (TROP_xx, xx the PS4 language number) or the default list; without a key, the icons' ids
@@ -308,11 +327,11 @@ def trophy_list(entries, key=None, comm_id=None, language=None):
     trophies = {i: {'grade': '-', 'hidden': False, 'name': '', 'detail': '', 'platinum': False}
                 for i in icons}
     if key is None or comm_id is None:
-        if comm_id == BLOODBORNE:  # without the key: PSN's English list, the platinum's 1-33
+        if comm_id == BLOODBORNE:  # without the key: PSN's list in the game's language, the platinum's 1-33
             for i, (grade, hidden, name, detail) in enumerate(BLOODBORNE_ENGLISH):
                 if i in trophies:
-                    trophies[i] = {'grade': grade, 'hidden': hidden, 'name': name,
-                                   'detail': detail, 'platinum': 1 <= i <= 33}
+                    trophies[i] = {'grade': grade, 'hidden': hidden, 'name': translated(name, language),
+                                   'detail': translated(detail, language), 'platinum': 1 <= i <= 33}
         return trophies
     _title, config = parse_sfm(decrypt_esfm(entries['TROPCONF.ESFM'], key, comm_id))
     trophies.update(config)
@@ -443,6 +462,40 @@ def _clean(text):
     return ' '.join(str(text).split())
 
 
+KEYLESS_MARK = '<!-- mzing: PSN names, no trophy key -->'
+
+
+def _escape(text):
+    return text.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;').replace('"', '&quot;')
+
+
+def write_keyless_runtime(user, entries):
+    """Without a key, Bloodborne's <user>/trophy/NPWR05818_00/ as the runtime extracts it with one
+    (gpu/shim/bbport_trophies.cpp): TROP.XML (English), TROP_xx.XML per translated language, and the
+    icons; so the game's notices show names and icons. Files the key decrypted are left alone."""
+    folder = Path(user) / 'trophy' / BLOODBORNE
+    english = folder / 'TROP.XML'
+    try:
+        if english.is_file() and KEYLESS_MARK not in english.read_text(encoding='utf-8', errors='replace'):
+            return
+    except OSError:
+        return
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, data in entries.items():
+        if re.fullmatch(r'TROP\d{3}\.PNG', name):
+            target = folder / name
+            if not target.is_file() or target.stat().st_size != len(data):
+                target.write_bytes(data)
+    for number in (None, *sorted(PS4_LANGUAGES)):
+        listed = trophy_list(entries, comm_id=BLOODBORNE, language=number)
+        rows = [f'<trophy id="{i:03d}" hidden="{"yes" if t["hidden"] else "no"}" ttype="{t["grade"]}" '
+                f'pid="{0 if t["platinum"] else -1}"><name>{_escape(t["name"])}</name>'
+                f'<detail>{_escape(t["detail"])}</detail></trophy>' for i, t in sorted(listed.items())]
+        text = '<?xml version="1.0" encoding="UTF-8"?>\n' + KEYLESS_MARK + '\n<trophyconf>\n' + \
+            '\n'.join(rows) + '\n</trophyconf>\n'
+        (folder / ('TROP.XML' if number is None else f'TROP_{number:02d}.XML')).write_text(text, encoding='utf-8')
+
+
 def prepare(game, user, key=None, language=None):
     """Writes the trophy directory for a game (icons, trophies.tsv); returns it, or None when the
     dump has no trophies. A wrong key raises ValueError."""
@@ -466,6 +519,8 @@ def prepare(game, user, key=None, language=None):
         pass
     entries = read_trp(trp)
     trophies = trophy_list(entries, key, comm_id, language)
+    if key is None and comm_id == BLOODBORNE:
+        write_keyless_runtime(user, entries)
     icons = directory / 'icons'
     icons.mkdir(parents=True, exist_ok=True)
     for name, data in entries.items():
