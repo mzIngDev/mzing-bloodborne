@@ -532,6 +532,17 @@ NOTES['1.9.9'] = (
         'could hide the NVIDIA card ("no graphics card found").',
      ])])
 
+NOTES['0.1.1'] = (
+    None,
+    [('In the game', [
+        "The System menu has a mzing page, as on Linux: display type, field of view and camera fade.",
+     ]),
+     ('Seamless co-op', [
+        'The Kin Bell and the other co-op bells need no Insight: a new hunter can join others from the start.',
+     ]),
+     ('Launcher', [
+        'mzing on GitHub and Downloads in the side bar; updates come from mzing\'s releases.',
+     ])])
 NOTES['0.1.0'] = (
     None,
     [('mzing', [
