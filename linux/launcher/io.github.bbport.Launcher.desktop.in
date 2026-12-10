@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Bloodborne
+Comment=Native Bloodborne port launcher
+Exec=@LAUNCHER@
+Icon=@ICON@
+StartupWMClass=io.github.bbport.Launcher
+Categories=Game;

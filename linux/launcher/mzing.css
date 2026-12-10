@@ -1,0 +1,54 @@
+/* mzing's look, shared with the Windows launcher (launcher/bbport_theme.py there): charcoal,
+   bone text, gold headings, blood red for Play, the blood moon fading into the page. */
+@define-color window_bg_color #0d0e10;
+@define-color window_fg_color #d9d4ca;
+@define-color view_bg_color #121316;
+@define-color view_fg_color #d9d4ca;
+@define-color headerbar_bg_color #08090a;
+@define-color headerbar_fg_color #ece7dd;
+@define-color headerbar_backdrop_color #08090a;
+@define-color sidebar_bg_color #08090a;
+@define-color sidebar_fg_color #d9d4ca;
+@define-color sidebar_backdrop_color #08090a;
+@define-color card_bg_color #16171a;
+@define-color card_fg_color #d9d4ca;
+@define-color popover_bg_color #16171a;
+@define-color popover_fg_color #d9d4ca;
+@define-color dialog_bg_color #121316;
+@define-color dialog_fg_color #d9d4ca;
+@define-color accent_bg_color #8a1118;
+@define-color accent_fg_color #ece7dd;
+@define-color accent_color #c2a878;
+@define-color destructive_bg_color #a3161e;
+@define-color destructive_color #c94a44;
+@define-color borders #25272b;
+
+/* Section and page titles in gold. */
+preferencesgroup label.heading, .title-1, .title-2 {
+  color: #c2a878;
+}
+
+/* Descriptions: brighter than libadwaita's 55 % so they read on the dark cards (about 5.5:1). */
+row .subtitle, preferencesgroup label.dim-label, .dim-label { opacity: 0.72; }
+
+list.boxed-list { background-color: #16171a; box-shadow: 0 0 0 1px #25272b; }
+list.boxed-list > row:hover { background-color: #1c1d21; }
+
+.navigation-sidebar > row:selected { background-color: #1c1d21; color: #ece7dd; }
+.navigation-sidebar > row:selected image { color: #c2a878; }
+
+button.suggested-action { background-color: #8a1118; color: #ece7dd; }
+button.suggested-action:hover { background-color: #a3161e; }
+
+/* The page's head: the art behind the header bar and the first rows, solid from 340 px down. */
+.mz-content {
+  background-image: linear-gradient(to bottom, alpha(#0d0e10, 0.35) 0px, alpha(#0d0e10, 0.82) 200px, #0d0e10 340px),
+                    url("assets/background.jpg");
+  background-size: cover;
+  background-position: center 28%;
+}
+.mz-content headerbar, .mz-content preferencespage, .mz-content scrolledwindow,
+.mz-content viewport, .mz-content stack { background: transparent; box-shadow: none; }
+
+/* The game folder's notice: a dark bar over the art, not libadwaita's grey. */
+.mz-content banner > revealer > widget { background-color: alpha(#08090a, 0.88); color: #ece7dd; box-shadow: inset 0 -1px #25272b; }
