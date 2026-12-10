@@ -347,8 +347,10 @@ SETUP = [
         Action('Shortcut', 'Start the game from your desktop or the applications menu', {
             'linux': [('shortcut_menu', 'Applications menu'), ('shortcut_desktop', 'Desktop')],
             'windows': [('shortcut_menu', 'Start menu'), ('shortcut_desktop', 'Desktop')]}),
-        Action('Classic launcher', 'The previous launcher, with what this one does not have yet (button and key '
-               'editor, BBSC options, ...); this one closes', [('classic', 'Open')]),
+        Action('Classic launcher', {'linux': 'The previous launcher; this one closes',
+                                    'windows': 'The previous launcher, with what this one does not have yet (the '
+                                               'graphics goal and automatic settings, the benchmark, the first-start '
+                                               'guide); this one closes'}, [('classic', 'Open')]),
     ]),
 ]
 

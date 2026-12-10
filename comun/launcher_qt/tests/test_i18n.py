@@ -18,7 +18,8 @@ class SpanishTest(unittest.TestCase):
                     if text and text not in ES:
                         missing.add(text)
                 for option in spec.options:
-                    for text in (option.label, option.help):
+                    helps = option.help.values() if isinstance(option.help, dict) else [option.help]
+                    for text in (option.label, *helps):
                         if text and text not in ES:
                             missing.add(text)
         self.assertEqual(missing, set())

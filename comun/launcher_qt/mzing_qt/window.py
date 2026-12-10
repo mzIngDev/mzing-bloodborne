@@ -598,7 +598,7 @@ class Window(QWidget):
                 b.setCursor(Qt.CursorShape.PointingHandCursor)
                 b.clicked.connect(lambda _c=False, name=name: self.act(name))
                 hl.addWidget(b)
-            return Row(o.label, o.help, holder)
+            return Row(o.label, o.help.get(platform, '') if isinstance(o.help, dict) else o.help, holder)
         store = o.store_for(platform)
         current = self.backend.get(store, key)
         if o.kind == 'switch':
