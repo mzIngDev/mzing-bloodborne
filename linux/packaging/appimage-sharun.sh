@@ -2,12 +2,12 @@
 # SPDX-FileCopyrightText: Copyright 2026 bbport contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Builds dist/mzing-bloodborne-x86_64.AppImage without Nix: the port's current build (run
-# build.sh first), its scripts and the GTK4 launcher, with every library they load (glibc, Python
-# and PyGObject, GTK 4, libadwaita, SDL3, FFmpeg, Mesa's Vulkan drivers) collected from this
+# build.sh first), its scripts, the shared Qt launcher and the GTK4 one, with every library they load
+# (glibc, Python, PySide6 and Qt 6, PyGObject, GTK 4, libadwaita, SDL3, FFmpeg, Mesa's Vulkan drivers) collected from this
 # system by quick-sharun (github.com/pkgforge-dev/Anylinux-AppImages). The AppImage then runs on
 # other distributions too; build it on an up-to-date Arch Linux (or CachyOS) with the launcher's
 # dependencies installed. NVIDIA's driver comes from the host at run time.
-# Running it opens the launcher; `--play` starts the game with the launcher's saved settings.
+# Running it opens the shared launcher (MZING_GTK_LAUNCHER=1: the GTK one); `--play` starts the game with the launcher's saved settings.
 # Data (generated files, saves, bbport.ini): ~/.local/share/bbport (BB_DATA_DIR).
 set -euo pipefail
 cd -- "$(dirname -- "$0")/.."
@@ -56,6 +56,9 @@ cp -r tools/fsr4cap "$d/tools/"
 # Hunter's Atlas's map generator and art: the launcher's Prepare maps runs it (bbport_atlas_maps.py).
 cp -r tools/hunters-atlas "$d/tools/"
 rm -rf "$d/tools/hunters-atlas/__pycache__"
+# The shared launcher (Qt), which the AppImage opens; the GTK one stays for --play and as fallback.
+mkdir -p "$d/launcher_qt"
+cp -r ../comun/launcher_qt/{mzing_launcher.py,mzing_qt,icons,fonts} "$d/launcher_qt/"
 find "$d" -name __pycache__ -type d -prune -exec rm -rf {} +
 ln -s ../../bin "$d/bin"
 
@@ -97,6 +100,13 @@ for pair in VK_DRIVER_FILES:BB_HOST_VK_DRIVER_FILES VK_ICD_FILENAMES:BB_HOST_VK_
     esac
 done
 [ -n "${pressure_vessel-}" ] && export DISABLE_GAMESCOPE_WSI=1
+# No arguments: the shared launcher (Qt), unless MZING_GTK_LAUNCHER is set or Qt does not load here;
+# then, and with --play or RecompLauncher's arguments, the GTK launcher.
+if [ $# -eq 0 ] && [ -z "${MZING_GTK_LAUNCHER-}" ] &&
+        "$APPDIR/bin/python3" -c 'import PySide6.QtWidgets, PySide6.QtSvg' 2>/dev/null; then
+    export MZING_PORT_LAUNCHER="$APPDIR/share/bbport/launcher"
+    exec "$APPDIR/bin/python3" "$APPDIR/share/bbport/launcher_qt/mzing_launcher.py"
+fi
 exec "$APPDIR/bin/python3" "$APPDIR/share/bbport/launcher/bbport_launcher.py" "$@"
 EOF
 chmod +x "$appdir/bin/bloodborne"
@@ -146,10 +156,14 @@ METAINFO
 # copied with Python) is named too, for the libraries its modules link.
 pydyn=$(python3 -c 'import sysconfig; print(sysconfig.get_path("platstdlib"))')/lib-dynload
 pil=$(python3 -c 'import os, PIL; print(os.path.dirname(PIL.__file__))')
+# PySide6's modules the shared launcher imports, named so their Qt libraries come along.
+pyside=$(python3 -c 'import os, PySide6; print(os.path.dirname(PySide6.__file__))')
+shiboken=$(python3 -c 'import os, shiboken6; print(os.path.dirname(shiboken6.__file__))')
 cd "$work"
 export APPDIR=$appdir TMPDIR=$work/tmp OUTPATH=$work
 export MAIN_BIN=bloodborne DESKTOP=$work/bloodborne.desktop ICON=$root/launcher/bloodborne.png
 export DEPLOY_PYTHON=1 DEPLOY_GTK=1 GTK_DIR=gtk-4.0 DEPLOY_SDL=1 DEPLOY_VULKAN=1 DEPLOY_PIPEWIRE=1
+export DEPLOY_QT=1 QT_DIR=qt6 DEPLOY_QML=0 DEPLOY_QT_WEB_ENGINE=0
 # Strace mode starts the programs to find what they dlopen: the game needs its game files.
 export STRACE_MODE=0
 # The AppDir first, the AppImage once the build host's NVIDIA driver is out of it (below).
@@ -169,7 +183,8 @@ bash "$root/tools/fsr4cap/build_tools.sh" "$root/out/fsr4cap-tools"
     "$root/out/fsr4cap-tools/dxil-spirv/build/dxil-spirv" "$(command -v spirv-dis)" "$(command -v spirv-as)" \
     "$(command -v python3)" "$(command -v vulkaninfo)" \
     /usr/lib/libgtk-4.so* /usr/lib/libadwaita-1.so* /usr/lib/libgirepository-*.so* \
-    "$pydyn"/_ssl.*.so "$pydyn"/_hashlib.*.so "$pil"/_imaging.*.so "$pil"/_imagingft.*.so
+    "$pydyn"/_ssl.*.so "$pydyn"/_hashlib.*.so "$pil"/_imaging.*.so "$pil"/_imagingft.*.so \
+    "$pyside"/Qt{Core,Gui,Widgets,Svg}.*.so "$shiboken"/Shiboken.*.so
 
 # quick-sharun's OpenGL and Vulkan deployment copies every libEGL*/libGLX* and every ICD manifest
 # of the build host: on a host with NVIDIA's driver, its user-space libraries (one exact driver
@@ -179,11 +194,17 @@ bash "$root/tools/fsr4cap/build_tools.sh" "$root/out/fsr4cap-tools"
 find "$appdir" \( -iname '*nvidia*' \( -name '*.so*' -o -name '*.json' \) -o -name 'libcuda.so*' \
        -o -name 'libnvcuvid.so*' \) -print -exec rm -f {} +
 # DEPLOY_PYTHON copies the build host's whole site-packages (scipy, Qt bindings, ... 431 MB on
-# the build PC). The launcher imports only PyGObject (gi, with pycairo) and Pillow.
+# the build PC). The launchers import only PyGObject (gi, with pycairo), Pillow and PySide6 (its
+# Core, Gui, Widgets and Svg: the other modules' Qt libraries are not in the AppDir).
 for site in "$appdir"/lib/python3*/site-packages; do
-    find "$site" -mindepth 1 -maxdepth 1 ! -name gi ! -name cairo ! -name PIL \
+    find "$site" -mindepth 1 -maxdepth 1 ! -name gi ! -name cairo ! -name PIL ! -name PySide6 ! -name shiboken6 \
         ! -name 'PyGObject-*.dist-info' ! -name 'pycairo-*.dist-info' ! -name 'pillow-*.dist-info' \
         -exec rm -rf {} +
+    [[ -d $site/PySide6 ]] || { echo 'PySide6 is missing from the AppDir' >&2; exit 1; }
+    find "$site/PySide6" -mindepth 1 -maxdepth 1 ! -name '__init__.py' ! -name '_config.py' \
+        ! -name '_git_pyside_version.py' ! -name support ! -name 'Qt*.so' -exec rm -rf {} +
+    find "$site/PySide6" -maxdepth 1 -name 'Qt*.so' ! -name 'QtCore.*' ! -name 'QtGui.*' ! -name 'QtWidgets.*' \
+        ! -name 'QtSvg.*' -delete
 done
 # DLSS (NVIDIA RTX), when tools/build_dlss.sh has built the bridge: it and NVIDIA's library, copied
 # after quick-sharun, which strips and patches every library in the AppDir. NVIDIA's DLSS library

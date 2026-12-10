@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Plain Arch Linux with what build.sh and packaging/appimage-sharun.sh need (see
 # packaging/appimage-in-arch.sh). Arch's packages are built for any x86-64 processor.
+# PySide6, Qt's SVG and Wayland: the shared launcher (comun/launcher_qt).
 # MinGW and SPIRV-Tools: the FSR 4.1.1 build's tools, which go into the AppImage
 # (tools/fsr4cap/build_tools.sh, spirv-dis/spirv-as).
 FROM archlinux:base-devel
@@ -14,6 +15,7 @@ RUN pacman -Syu --noconfirm --needed git cmake ninja python python-gobject gtk4 
         ttf-dejavu vulkan-radeon vulkan-intel mesa rust curl wget file patchelf zsync squashfs-tools \
         python-cairo librsvg gdk-pixbuf2 alsa-plugins pipewire-alsa \
         mingw-w64-gcc spirv-tools \
+        pyside6 qt6-svg qt6-wayland \
     && pacman -Scc --noconfirm
 # Header-only libraries the Linux fork's build takes from the AUR, at the versions it was tested
 # with: VulkanMemoryAllocator 3.5.0 and xbyak 7.43.
