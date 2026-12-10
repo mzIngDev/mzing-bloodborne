@@ -758,3 +758,66 @@ ES.update({
 })
 
 ES.update({'Help': 'Ayuda', 'Check this installation': 'Revisar esta instalación', 'Upkeep': 'Mantenimiento'})
+
+# Windows settings that were only in the classic launcher.
+ES.update({
+    'FPS counter': 'Contador de FPS',
+    'One switch per line of the counter in the top right; also in the in-game menu':
+        'Un interruptor por línea del contador de arriba a la derecha; también en el menú del juego',
+    'Frame time': 'Tiempo de fotograma', 'The time between two frames': 'El tiempo entre dos fotogramas',
+    'Render latency': 'Latencia de renderizado',
+    'From the game starting a frame to it being shown; Low latency lowers it':
+        'Desde que el juego empieza un fotograma hasta que se muestra; Baja latencia la reduce',
+    'Video memory (VRAM)': 'Memoria de vídeo (VRAM)', 'GPU usage': 'Uso de GPU', 'CPU usage': 'Uso de CPU',
+    'RAM usage': 'Uso de RAM', 'Frame time graph': 'Gráfica del tiempo de fotograma',
+    'Value colours': 'Colores de los valores',
+    'Colour-coded shows at a glance how each value stands':
+        'Con colores se ve de un vistazo cómo está cada valor',
+    'Colour-coded (green, orange, red)': 'Con colores (verde, naranja, rojo)', 'Plain (grey)': 'Sencillo (gris)',
+    'Sharp UI': 'Interfaz nítida',
+    'Menus, HUD and text drawn at the output resolution instead of 1080p stretched up: much sharper at 1440p and 4K. '
+    'From the next start, with live resolution changes off; not on ultrawide screens yet':
+        'Menús, HUD y texto dibujados a la resolución de salida en vez de 1080p estirado: mucho más nítidos en 1440p '
+        'y 4K. Desde el próximo inicio, con el cambio de resolución en vivo apagado; aún no en pantallas ultrapanorámicas',
+    'Live resolution changes': 'Cambio de resolución en vivo',
+    'Off: outputs other than 1080p are set by a patch at start (fastest). On: change output and preset in the game '
+    'without a restart, at a cost':
+        'Apagado: las salidas distintas de 1080p se fijan con un parche al inicio (lo más rápido). Encendido: cambia la '
+        'salida y el preset en el juego sin reiniciar, a cambio de rendimiento',
+    'Auto (by graphics card)': 'Automático (según la tarjeta gráfica)', 'Off (faster)': 'Apagado (más rápido)',
+    'On (change without restarting)': 'Encendido (cambiar sin reiniciar)',
+    'Less input lag: each frame starts just in time. Boost keeps the GPU clocks up':
+        'Menos retraso de entrada: cada fotograma empieza justo a tiempo. Boost mantiene altas las frecuencias de la GPU',
+    'Auto (NVIDIA: On + Boost)': 'Automático (NVIDIA: Encendido + Boost)', 'On + Boost': 'Encendido + Boost',
+    'Frames ahead of the GPU': 'Fotogramas por delante de la GPU',
+    '1 keeps frame pacing even; more can raise FPS when the graphics card is the limit':
+        '1 mantiene un ritmo de fotogramas parejo; más puede subir los FPS cuando la tarjeta gráfica es el límite',
+    '1 (default)': '1 (predeterminado)', 'Unbounded': 'Sin límite',
+    'Send frames to the GPU in parts': 'Enviar los fotogramas a la GPU por partes',
+    'About 2 ms less lag; a little more CPU. Turn it off if you see flickering or missing objects. Not on Radeon cards':
+        'Unos 2 ms menos de retraso; algo más de CPU. Apágalo si ves parpadeos u objetos que faltan. No en tarjetas '
+        'Radeon',
+    'On (about 2 ms less lag)': 'Encendido (unos 2 ms menos de retraso)',
+    'New shaders while playing': 'Shaders nuevos durante el juego',
+    'In the background: a new place does not stutter while its shaders are compiled; things drawn with them appear '
+    'a moment later':
+        'En segundo plano: un lugar nuevo no da tirones mientras se compilan sus shaders; lo que se dibuja con ellos '
+        'aparece un momento después',
+    'In the background (no stutter)': 'En segundo plano (sin tirones)', 'Wait for each (exact)': 'Esperar a cada uno (exacto)',
+    'Quit to Desktop': 'Salir al escritorio', 'In the title menu and in the System menu':
+        'En el menú de título y en el menú Sistema',
+    'PC Settings in the System menu': 'Ajustes de PC en el menú Sistema',
+    'Graphics, frame rate, effects and camera in the game': 'Gráficos, FPS, efectos y cámara dentro del juego',
+    'Rebirth at the Doll': 'Renacer con la Muñeca',
+    "Back to your origin's attributes for 5 Insight, levels regained free":
+        'Vuelves a los atributos de tu origen por 5 de Perspicacia; los niveles se recuperan gratis',
+    'Cloth as on PS4': 'Ropa como en PS4',
+    'At higher frame rates capes and coats hang and move as at 30 FPS':
+        'Con más FPS, capas y abrigos cuelgan y se mueven como a 30 FPS',
+    "The game's own anti-aliasing": 'El antialiasing propio del juego',
+})
+
+ES.update({'Benchmark for bug reports': 'Benchmark para reportar errores',
+           'A fixed route in Cathedral Ward with your settings (about 3 minutes): one zip to send':
+               'Una ruta fija en el Distrito de la Catedral con tus ajustes (unos 3 minutos): un zip para enviar',
+           'Start': 'Iniciar'})

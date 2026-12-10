@@ -200,6 +200,7 @@ class WindowsTools:
 
     ACTIONS = {'import_trophies': lambda self: self.import_trophies(),
                'steam': lambda self: self.pc.add_to_steam(),
+               'bug_benchmark': lambda self: self.pc.run_bug_benchmark(),
                'seamless_shortcut': lambda self: self.seamless(self.pc.seamless_shortcut),
                'seamless_steam': lambda self: self.seamless(lambda: self.pc.add_to_steam(seamless=True))}
 

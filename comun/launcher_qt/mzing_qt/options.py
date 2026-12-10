@@ -81,7 +81,7 @@ PRESETS = [('0', 'Native AA (×1.0)'), ('1', 'Quality (×1.5)'), ('2', 'Balanced
            ('4', 'Ultra Performance (×3)')]
 EFFECTS = [('effect_chromatic_aberration', 'Chromatic aberration', BOTH),
            ('effect_dof', 'Depth of field (DoF)', BOTH), ('effect_motion_blur', 'Motion blur', BOTH),
-           ('effect_ssao', 'SSAO', BOTH), ('effect_bloom', 'Bloom', ('linux',)),
+           ('effect_ssao', 'SSAO', BOTH), ('effect_game_aa', "The game's own anti-aliasing", WINDOWS), ('effect_bloom', 'Bloom', ('linux',)),
            ('effect_dynamic_shadows', 'Dynamic light shadows', BOTH),
            ('effect_ssr', 'SSR reflections (not in the original game)', BOTH)]
 
@@ -124,6 +124,13 @@ GRAPHICS = [
         Option('display', 'Display type', 'Picture for a TV, a PC monitor (darker shadows) or a dark monitor', 'combo',
                choices=[('monitor', 'PC monitor'), ('tv', 'TV'), ('dark', 'Dark monitor')]),
         Option('camera_fade', 'Camera fade', 'Characters close to the camera turn see-through'),
+        Option('sharp_ui', 'Sharp UI', 'Menus, HUD and text drawn at the output resolution instead of 1080p '
+               'stretched up: much sharper at 1440p and 4K. From the next start, with live resolution changes off; '
+               'not on ultrawide screens yet', platforms=WINDOWS),
+        Option('live_resolution', 'Live resolution changes', 'Off: outputs other than 1080p are set by a patch at '
+               'start (fastest). On: change output and preset in the game without a restart, at a cost', 'combo',
+               platforms=WINDOWS, choices=[('auto', 'Auto (by graphics card)'), ('0', 'Off (faster)'),
+                                           ('1', 'On (change without restarting)')]),
     ]),
     GroupSpec('Upscaler', 'Stored in bbport.ini; in game, change it in the menu (Insert or L3+R3)', [
         Option('upscaler', 'Upscaler', '', 'combo', choices={
@@ -151,6 +158,16 @@ GRAPHICS = [
                'extra VRAM. Requires object motion vectors. Applies at next game start.', platforms=WINDOWS),
         Option('show_fps', 'Show FPS'),
     ]),
+    GroupSpec('FPS counter', 'One switch per line of the counter in the top right; also in the in-game menu', [
+        *[Option(key, label, help, platforms=WINDOWS) for key, label, help in (
+            ('show_frame_times', 'Frame time', 'The time between two frames'),
+            ('show_latency', 'Render latency', 'From the game starting a frame to it being shown; Low latency '
+             'lowers it'),
+            ('show_vram', 'Video memory (VRAM)', ''), ('show_gpu', 'GPU usage', ''), ('show_cpu', 'CPU usage', ''),
+            ('show_ram', 'RAM usage', ''), ('show_fps_graph', 'Frame time graph', ''))],
+        Option('counter_colors', 'Value colours', 'Colour-coded shows at a glance how each value stands', 'combo',
+               platforms=WINDOWS, choices=[('1', 'Colour-coded (green, orange, red)'), ('0', 'Plain (grey)')]),
+    ]),
     GroupSpec('Frame rate', options=[
         Option('fps_mode', 'Mode', 'Which frame rate patch to apply to the game', 'combo', store='app',
                choices=[('uncap', 'Unlocked (patch)'), ('60', '60'), ('90', '90'), ('30', '30 (as on PS4)')]),
@@ -177,10 +194,25 @@ GRAPHICS = [
         Option('low_latency', 'Low latency (NVIDIA Reflex / AMD Anti-Lag 2)', 'Fewer frames queue up before the '
                'graphics card: less input lag. NVIDIA: driver 550 or newer', 'combo', platforms=LINUX,
                choices=[('on', 'On'), ('boost', 'On + Boost'), ('off', 'Off')]),
+        app_combo('low_latency', 'Low latency (NVIDIA Reflex / AMD Anti-Lag 2)', 'Less input lag: each frame starts '
+                  'just in time. Boost keeps the GPU clocks up', [('auto', 'Auto (NVIDIA: On + Boost)'),
+                                                                  ('off', 'Off'), ('on', 'On'),
+                                                                  ('boost', 'On + Boost')], WINDOWS),
+        app_combo('frames_ahead', 'Frames ahead of the GPU', '1 keeps frame pacing even; more can raise FPS when the '
+                  'graphics card is the limit', [('', '1 (default)'), ('2', '2'), ('0', 'Unbounded')], WINDOWS),
+        app_combo('early_submit', 'Send frames to the GPU in parts', 'About 2 ms less lag; a little more CPU. Turn '
+                  'it off if you see flickering or missing objects. Not on Radeon cards',
+                  [('', 'Off'), ('1', 'On (about 2 ms less lag)')], WINDOWS),
+        app_combo('async_pipelines', 'New shaders while playing', 'In the background: a new place does not stutter '
+                  'while its shaders are compiled; things drawn with them appear a moment later',
+                  [('', 'In the background (no stutter)'), ('0', 'Wait for each (exact)')], WINDOWS),
         app_combo('draw_pipe', 'Two-stage GPU pipeline', '20–30% faster; turn it off if the game is unstable',
-                  [('', 'Auto (on with 8 or more CPU threads)'), ('1', 'On'), ('0', 'Off (steadier, slower)')], LINUX),
-        app_combo('readbacks', 'GPU data read by the CPU', '', [('', 'Soft (default)'), ('0', 'Off (faster; '
-                  'characters may warp)'), ('2', 'Exact (slowest, for finding bugs)')], LINUX),
+                  [('', 'Auto (on with 8 or more CPU threads)'), ('1', 'On'), ('0', 'Off (steadier, slower)')],
+                  ('linux', 'windows')),
+        Option('readbacks', 'GPU data read by the CPU', '', 'combo', store='app', choices={
+            'linux': [('', 'Soft (default)'), ('0', 'Off (faster; characters may warp)'),
+                      ('2', 'Exact (slowest, for finding bugs)')],
+            'windows': [('', 'Soft (default)'), ('2', 'Exact (slowest, for finding bugs)')]}),
         app_combo('low_vram', 'Low-VRAM profile', 'A larger texture budget and, at 1080p with an upscaler, a smaller '
                   'scene from the start', [('', 'Auto (cards up to 6 GB)'), ('1', 'On'), ('0', 'Off')], WINDOWS),
         app_switch('vram_warning', 'Warn when video memory runs low', 'Off: no "Video memory is running low" banner '
@@ -371,6 +403,13 @@ ADVANCED = [
         Option('tweak_ragdoll', 'Dark Souls body physics', 'Bodies and things fly from hits'),
         Option('tweak_circle_confirm', 'Circle confirms', 'Japanese buttons: Circle confirms, Cross goes back',
                platforms=('windows',)),
+        Option('quit_to_desktop', 'Quit to Desktop', 'In the title menu and in the System menu', platforms=WINDOWS),
+        Option('pc_menu', 'PC Settings in the System menu', 'Graphics, frame rate, effects and camera in the game',
+               platforms=WINDOWS),
+        Option('rebirth', 'Rebirth at the Doll', "Back to your origin's attributes for 5 Insight, levels regained "
+               'free', platforms=WINDOWS),
+        Option('steady_cloth', 'Cloth as on PS4', 'At higher frame rates capes and coats hang and move as at 30 FPS',
+               platforms=WINDOWS),
     ]),
     GroupSpec('Loading and smoothness', "bbhost's game patches; they apply when the game starts", [
         Option('tweak_quick_reentry', 'Quick loading after death', 'Loading after a death or a lamp trip lasts as long '
@@ -406,10 +445,12 @@ ADVANCED.append(GroupSpec('For developers', options=[
                'and crashes', LINUX),
     app_switch('crash_diag', 'Crash diagnostics', "Checks the game's heap and records writes to its memory; a "
                'little slower', LINUX),
-    app_switch('frame_stats', 'Frame stats in the log', platforms=LINUX),
-    app_switch('gpu_profile', 'GPU profile in the log', platforms=LINUX),
-    app_switch('vk_validation', 'Vulkan validation layers', 'Much slower', LINUX),
-    Option('extra_env', 'Extra variables', 'NAME=value, separated by spaces', 'text', store='app', platforms=LINUX),
+    app_switch('frame_stats', 'Frame stats in the log', platforms=BOTH),
+    app_switch('gpu_profile', 'GPU profile in the log', platforms=BOTH),
+    app_switch('vk_validation', 'Vulkan validation layers', 'Much slower', BOTH),
+    Option('extra_env', 'Extra variables', 'NAME=value, separated by spaces', 'text', store='app', platforms=BOTH),
+    Action('Benchmark for bug reports', 'A fixed route in Cathedral Ward with your settings (about 3 minutes): one '
+           'zip to send', [('bug_benchmark', 'Start')], WINDOWS),
 ]))
 
 MODS = [

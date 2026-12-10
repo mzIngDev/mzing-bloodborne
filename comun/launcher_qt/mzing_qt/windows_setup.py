@@ -65,7 +65,7 @@ class MessageBox:
     def showinfo(self, _title, text):
         self.ask(text, [('ok', 'OK', True)])
 
-    showerror = showinfo
+    showerror = showwarning = showinfo
 
     def askyesno(self, _title, text):
         return self.ask(text, [('no', 'No', False), ('yes', 'Yes', True)]) == 'yes'
@@ -105,6 +105,16 @@ class Clipboard:
         QGuiApplication.clipboard().setText(QGuiApplication.clipboard().text() + text)
 
 
+class PlayButton:
+    """The Tk Play button's configure(state=) for a game test: the shared launcher's Play."""
+
+    def __init__(self, window):
+        self.window = window
+
+    def configure(self, state='normal', **_options):
+        self.window.play.setEnabled(state != 'disabled')
+
+
 class PcSetup(bbport_setup.SetupMixin, bbport_help.HelpMixin):
     def __init__(self, tools):
         self.window, self.backend, self.port = tools.window, tools.backend, tools.port
@@ -118,6 +128,7 @@ class PcSetup(bbport_setup.SetupMixin, bbport_help.HelpMixin):
         self.messagebox, self.filedialog = MessageBox(self.window), FileDialog(self.window)
         self.root = Clipboard()  # the Tk window: its clipboard (and the message boxes' parent)
         self.help_results = []  # the Help page's last check (a report has them)
+        self.play_button = PlayButton(self.window)
         self.saves_views = []  # redraws of the Saves page (refresh_saves)
         self.init_hardware()
 
@@ -136,6 +147,8 @@ class PcSetup(bbport_setup.SetupMixin, bbport_help.HelpMixin):
     def refresh_status(self):
         self.save()
         self.window.settings_changed()
+        window = self.window
+        window.play.setEnabled(window.process is None and not self.test_running() and self.backend.game_found())
 
     def append(self, text):
         self.window.log.appendPlainText(text.rstrip())
@@ -158,6 +171,16 @@ class PcSetup(bbport_setup.SetupMixin, bbport_help.HelpMixin):
 
     def trophies_changed(self, *_args, **_kwargs):
         pass  # the Trophies page reads them again when it is shown
+
+    def update_installing(self):
+        return False  # the shared launcher closes for an update at once (install_update)
+
+    def run_bug_benchmark(self):
+        """Cathedral Ward with the player's settings, one zip to send at the end (the Tk launcher's)."""
+        self.port.Launcher.run_bug_benchmark(self)
+
+    def bug_benchmark_event(self, kind, data):
+        self.port.Launcher.bug_benchmark_event(self, kind, data)
 
     def help_check(self):
         page = getattr(self.window, 'help_page', None)
