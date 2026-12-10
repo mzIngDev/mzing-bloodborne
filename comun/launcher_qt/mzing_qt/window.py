@@ -41,6 +41,7 @@ class Relay(QObject):
     ui_2k = Signal(str)  # '' or the error
     ended = Signal(int)
     front = Signal()  # another start asked for this window
+    call = Signal(object)  # a callback, run on the window's thread
 
 
 class Window(QWidget):
@@ -131,6 +132,7 @@ class Window(QWidget):
         self.relay.line.connect(self.log.appendPlainText)
         self.relay.ended.connect(self.game_ended)
         self.relay.ui_2k.connect(self.ui_2k_done)
+        self.relay.call.connect(lambda function: function())
         if backend.app.get('check_updates', True):
             QTimer.singleShot(1500, self.check_update)
         QTimer.singleShot(400, self.whats_new)
@@ -148,11 +150,65 @@ class Window(QWidget):
             return
         if not seen:
             return
-        alert = Alert(self, tr('mzing {} is installed').format(version), 'See what changed in this version?',
-                      [('later', 'Later', False), ('news', "What's new", True)])
-        alert.exec()
-        if alert.choice == 'news':
-            webbrowser.open(f'{self.REPOSITORY}/releases/tag/{self.backend.platform}-v{version}')
+        self.show_news(version.split(' ')[0], tr('mzing {} is installed').format(version))  # its release: no build/beta
+
+    def show_news(self, version, title, page=None, buttons=()):
+        """A version's changes in the window itself, read from its release on GitHub while it is open. `buttons`:
+        [(key, text)] beside OK; returns the key pressed (None: OK or closed)."""
+        from PySide6.QtWidgets import QDialog, QTextBrowser
+        page = page or f'{self.REPOSITORY}/releases/tag/{self.backend.platform}-v{version}'
+        chosen = [None]
+        dialog = QDialog(self)
+        dialog.setObjectName('alert')
+        dialog.setWindowTitle('Bloodborne')
+        dialog.resize(620, 480)
+        lay = QVBoxLayout(dialog)
+        lay.setContentsMargins(26, 24, 26, 22)
+        head = QLabel(title)
+        head.setObjectName('alertTitle')
+        f = head.font()
+        f.setPointSizeF(f.pointSizeF() * 1.25)
+        head.setFont(f)
+        lay.addWidget(head)
+        notes = QTextBrowser()
+        notes.setOpenExternalLinks(True)
+        notes.setPlainText(tr('Reading what changed…'))
+        lay.addWidget(notes, 1)
+        row = QHBoxLayout()
+        github = QPushButton(tr('On GitHub'))
+        github.setObjectName('pill')
+        github.clicked.connect(lambda: webbrowser.open(page))
+        row.addWidget(github)
+        row.addStretch(1)
+        for key, text in buttons:
+            button = QPushButton(tr(text))
+            button.setObjectName('pill')
+            button.clicked.connect(lambda _c=False, key=key: (chosen.__setitem__(0, key), dialog.accept()))
+            row.addWidget(button)
+        ok = QPushButton(tr('OK'))
+        ok.setObjectName('play')
+        ok.setDefault(True)
+        ok.clicked.connect(dialog.accept)
+        row.addWidget(ok)
+        lay.addLayout(row)
+
+        def work():
+            try:
+                text, failed = self.backend.release_notes(version), False
+            except Exception as error:  # offline, GitHub's limit, a release not published yet
+                text, failed = str(error), True
+            self.relay.call.emit(lambda: shown(text, failed))
+
+        def shown(text, failed):
+            if not isValid(notes):
+                return
+            if failed:
+                notes.setPlainText(tr('What changed could not be read ({}). It is on GitHub.').format(text))
+            else:
+                notes.setMarkdown(text)
+        threading.Thread(target=work, daemon=True).start()
+        dialog.exec()
+        return chosen[0]
 
     # ---- about ----------------------------------------------------------------------------------
     REPOSITORY = 'https://github.com/mzIngDev/mzing-bloodborne'
@@ -163,6 +219,12 @@ class Window(QWidget):
                      'copy of the game. No game files are included. Not affiliated with Sony Interactive '
                      'Entertainment or FromSoftware.').format(port))
         links = Group('Links')
+        news = QPushButton(tr('Show'))
+        news.setObjectName('pill')
+        news.setCursor(Qt.CursorShape.PointingHandCursor)
+        news.clicked.connect(lambda: self.show_news(self.backend.version().split(' ')[0], tr("What's new in this "
+                                                                                           'version')))
+        links.add(Row("What's new in this version", '', news))
         for title, help, url in (('mzing on GitHub', 'The code, the issues and the releases', self.REPOSITORY),
                                  ('Downloads', 'Every version, with what changed', self.REPOSITORY + '/releases'),
                                  ('Credits and licences', 'The projects mzing builds on',
@@ -526,9 +588,13 @@ class Window(QWidget):
                       [('news', "What's new", False), ('later', 'Later', False),
                        ('update', 'Update' if install else 'Download', True)])
         alert.exec()
-        if alert.choice == 'update' and install:
+        choice = alert.choice
+        if choice == 'news':  # what changed, here; Update from there too
+            choice = self.show_news(offer['version'], tr('Version {} is available').format(offer['version']),
+                                    offer['page'], [('update', 'Update' if install else 'Download')])
+        if choice == 'update' and install:
             self.install_update(offer)
-        elif alert.choice in ('update', 'news'):
+        elif choice == 'update':
             webbrowser.open(offer['page'])
 
     def install_update(self, offer):

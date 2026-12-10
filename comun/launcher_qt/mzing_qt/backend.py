@@ -222,6 +222,25 @@ class Backend:
                 for i, name, detail, grade, _group in bbport_trophies.TROPHIES]
 
     # ---- about ----------------------------------------------------------------------------------
+    def release_notes(self, version=None):
+        """The changes of a version (the one installed by default), from its release on GitHub (Markdown): its list of changes,
+        without the download notes below it. Raises OSError (or ValueError) when it cannot be read."""
+        import json
+        import urllib.request
+        if self.platform == 'linux':
+            import bbport_update
+            installed, opener = bbport_update.VERSION, urllib.request.urlopen
+        else:
+            installed, opener = self.port.VERSION, self.port.bbport_tls.urlopen
+        version = str(version or installed)
+        tag = version if version.startswith(f'{self.platform}-v') else f'{self.platform}-v{version}'
+        request = urllib.request.Request(
+            f'https://api.github.com/repos/mzIngDev/mzing-bloodborne/releases/tags/{tag}',
+            headers={'Accept': 'application/vnd.github+json', 'User-Agent': 'mzing-launcher'})
+        with opener(request, timeout=15) as reply:
+            body = str(json.load(reply).get('body') or '')
+        return changes_only(body)
+
     def version(self):
         if self.platform == 'linux':
             import bbport_update
@@ -436,3 +455,17 @@ class Backend:
         else:
             self.app['online_npid'], self.app['online_password'] = npid, password
             self.port.write_settings(self.app)
+
+
+def changes_only(body):
+    """A release's notes as the launcher shows them: its list of changes (the "- " lines and what continues them);
+    the whole text when it has no list."""
+    lines, kept, inside = body.replace('\r', '').split('\n'), [], False
+    for line in lines:
+        if line.startswith('- '):
+            inside = True
+        elif not line.strip() or not line.startswith(' '):
+            inside = False
+        if inside:
+            kept.append(line)
+    return '\n'.join(kept).strip() or body.strip()

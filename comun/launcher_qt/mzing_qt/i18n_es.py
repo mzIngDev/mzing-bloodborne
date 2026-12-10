@@ -745,3 +745,9 @@ ES.update({
               'entrada en Steam junto a la del juego normal',
     'Seamless co-op is not in this installation.': 'Seamless co-op no está en esta instalación.',
 })
+
+ES.update({
+    'Reading what changed…': 'Leyendo qué cambió…', 'On GitHub': 'En GitHub', 'Show': 'Mostrar',
+    'What changed could not be read ({}). It is on GitHub.': 'No se pudo leer qué cambió ({}). Está en GitHub.',
+    "What's new in this version": 'Novedades de esta versión',
+})
