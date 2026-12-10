@@ -465,3 +465,10 @@ ES.update({
     "DualShock 4 and DualSense; off: the player's colour. Applies when the game starts":
         'DualShock 4 y DualSense; apagado: el color del jugador. Se aplica al iniciar el juego',
 })
+
+ES.update({
+    'Patches folder': 'Carpeta de parches', 'Third-party patches': 'Parches de terceros', 'No patches': 'Sin parches',
+    'shadPS4-format XML patches for version 01.09 from the patches folder. Applies when the game starts.':
+        'Parches XML en formato shadPS4 para la versión 01.09, de la carpeta de parches. Se aplican al iniciar el juego.',
+    'Author: {}': 'Autor: {}',
+})

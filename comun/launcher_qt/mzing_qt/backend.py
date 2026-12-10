@@ -253,6 +253,42 @@ class Backend:
         config.write_text(json.dumps({'order': [n for n, _a in listed], 'disabled': disabled}, indent=2,
                                      ensure_ascii=False) + '\n', encoding='utf-8')
 
+    # ---- third-party patches --------------------------------------------------------------------
+    def patches_dir(self):
+        return Path(str(self.app.get('patches_dir') or '') or self.port.DATA_DIR / 'patches').expanduser()
+
+    def patch_list(self):
+        """[(key, metadata, default, on)] of the XML patches for 1.09 in the patches folder; patches.json
+        ({"enabled": [...], "disabled": [...]}) overrides each one's isEnabled, as both launchers keep it."""
+        import json
+        from patches import external_patches
+        try:
+            profile = json.loads((self.port.DATA_DIR / 'patches.json').read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            profile = {}
+        listed = []
+        for key, _path, meta in external_patches(self.patches_dir()):
+            default = meta.get('isEnabled', 'false').lower() == 'true'
+            on = key in profile.get('enabled', []) or (default and key not in profile.get('disabled', []))
+            listed.append((key, meta, default, on))
+        return listed
+
+    def set_patch(self, key, on, default):
+        """patches.json keeps only the switches that differ from the file's isEnabled."""
+        import json
+        path = self.port.DATA_DIR / 'patches.json'
+        try:
+            profile = json.loads(path.read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            profile = {}
+        enabled = set(profile.get('enabled', [])) - {key}
+        disabled = set(profile.get('disabled', [])) - {key}
+        if on != default:
+            (enabled if on else disabled).add(key)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({'enabled': sorted(enabled), 'disabled': sorted(disabled)}, indent=2,
+                                   ensure_ascii=False) + '\n', encoding='utf-8')
+
     # ---- Mz UI 2K -------------------------------------------------------------------------------
     # The textures, a release asset of their own (they are not in the packages); the icon atlas patch
     # is in each port's patches/Bloodborne.xml, applied while bbport.ini ui_2k=1.

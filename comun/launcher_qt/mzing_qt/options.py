@@ -369,6 +369,7 @@ MODS = [
     GroupSpec('Mods', 'Folders of your mods folder, each with dvdroot_ps4 (or chr/, parts/, ...) inside', [
         app_switch('mods_enabled', 'Load mods', 'Off: the game as it is, with the included mods only'),
         folder('mods_dir', 'Mods folder', 'Empty: the launcher\'s own'),
+        folder('patches_dir', 'Patches folder', 'Empty: the launcher\'s own'),
     ]),
     GroupSpec("Map (Hunter's Atlas)", 'Made from your game files once (about 600 MB, a few minutes)', [
         app_switch('atlas', 'Map in the game', platforms=LINUX),

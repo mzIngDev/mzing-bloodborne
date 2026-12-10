@@ -225,6 +225,39 @@ class Window(QWidget):
         for name, problem in bad:
             group.add(Row(name, tr('Not a mod: {}').format(tr(self.MOD_PROBLEMS.get(problem, problem))), None))
         lay.addWidget(group)
+        lay.addWidget(self.patch_group())
+
+    def patch_group(self):
+        """Third-party XML patches (shadPS4's format) of the patches folder, each with its switch."""
+        folder = self.backend.patches_dir()
+        try:
+            listed = self.backend.patch_list()
+        except (OSError, ValueError) as error:
+            listed = []
+            print(f'Launcher: patches: {error}')
+        group = Group('Third-party patches', 'shadPS4-format XML patches for version 01.09 from the patches '
+                                             'folder. Applies when the game starts.')
+        open_button = QPushButton(tr('Open folder'))
+        open_button.setObjectName('pill')
+        open_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        open_button.clicked.connect(lambda: self.open_folder(folder))
+        group.add(Row('Patches folder', str(folder) if listed else f"{folder} — {tr('No patches')}", open_button))
+        for key, meta, default, on in listed:
+            switch = Switch(on)
+            switch.toggled.connect(lambda v, key=key, default=default: self.patch_switched(key, v, default))
+            about = key.split('/', 1)[0] + (' · ' + tr('Author: {}').format(meta.get('Author'))
+                                            if meta.get('Author') else '')
+            row = Row(meta.get('Name') or key, about, switch)
+            if meta.get('Note'):
+                row.setToolTip(meta.get('Note').replace('\\n', '\n'))
+            group.add(row)
+        return group
+
+    def patch_switched(self, key, on, default):
+        try:
+            self.backend.set_patch(key, on, default)
+        except (OSError, ValueError) as error:
+            self.toast.show_text(tr('Not saved: {}').format(error), 6)
 
     # mods.problem's reasons (Linux's codes; Windows already writes these texts).
     MOD_PROBLEMS = {'empty': 'empty', 'archive': 'still an archive: extract it here',
@@ -345,8 +378,9 @@ class Window(QWidget):
         def read():
             for line in process.stdout:
                 self.relay.line.emit(line.rstrip('\n'))
-            self.relay.ended.emit(process.wait())
+        # The end is the game's exit, not its output's: a helper it leaves running can keep the pipe open.
         threading.Thread(target=read, daemon=True).start()
+        threading.Thread(target=lambda: self.relay.ended.emit(process.wait()), daemon=True).start()
 
     def to_front(self):
         self.showNormal()
