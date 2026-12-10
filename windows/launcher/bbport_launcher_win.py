@@ -572,7 +572,7 @@ BBSC_OPTION_TEXTS = {
     'free_bell': ('Free Beckoning Bell',
                    'The bell costs no Insight'),
     'bells_anywhere': ('Bells anywhere',
-                        "BBSC's bells ring anywhere, the Hunter's Dream included (your role, Insight and being online still count)"),
+                        "BBSC's bells ring anywhere, the Hunter's Dream included, and without Insight (your role and being online still count)"),
     'five_hunters': ('Five hunters',
                       'The host may summon up to 4 guests'),
     'messages': ('Co-op texts',

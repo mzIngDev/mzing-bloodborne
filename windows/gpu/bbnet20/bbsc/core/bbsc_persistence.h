@@ -50,7 +50,7 @@ inline constexpr std::array<std::string_view, 36> DefaultOnSwitches{
     "SHADPS4_BBSC_AREA_LIST_CAP",        // fewer messages/bloodstains per request (Panic 265 crash)
     "SHADPS4_BBSC_WORLD_SYNC_ALL",       // the host's flags for every area, not just the one it is in
     "SHADPS4_BBSC_TIMELINE",             // a short bbsc-timeline-*.txt of what happened, next to the logs
-    "SHADPS4_BBSC_BELLS_ANYWHERE",       // the kit's bells ring anywhere (Dream too); role / Insight still count
+    "SHADPS4_BBSC_BELLS_ANYWHERE",       // the kit's bells ring anywhere (Dream too), without Insight; role still counts
 };
 
 // False in the vanilla build (CMake BBSC_VANILLA): the emulator carries no BBSC of its own and

@@ -116,7 +116,7 @@
   {
    "id": "bells_anywhere",
    "name": "Bells anywhere",
-   "description": "The kit's bells ring anywhere, the Hunter's Dream included (your role, Insight and being online still count)",
+   "description": "The kit's bells ring anywhere, the Hunter's Dream included, and without Insight (your role and being online still count)",
    "type": "bool",
    "default": true,
    "env": "SHADPS4_BBSC_BELLS_ANYWHERE"

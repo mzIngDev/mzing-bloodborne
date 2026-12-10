@@ -16515,14 +16515,14 @@ void TickBbscTimelineContext() {
 //   [chr+0x1E1] & 0x400 (?); [rbp-0x1C8] online-only item while offline (global+0x1590, set by
 //   the network state machine 0x01E57170); [rbp-0x1DA] a co-op session is on and the row is not
 //   for co-op (enable bit 4; the slot table 0x0186FE40 / member count); [rbp-0x1F8] / [rbp-0x1FC]
-//   the menu manager [0x05540508] (+0x400C = 0.5 s after a menu closes); [rbp-0x200] Insight;
+//   the menu manager [0x05540508] (+0x400C = 0.5 s after a menu closes);
 //   [rbp-0x1B8] bullets; [rbp-0x1D9] stats; [rbp-0x1E8] key-item type; weapon flags [rbp-0x1D8],
 //   [rbp-0x1D4], [rbp-0x1B9]; at the end r15b, [rbp-0x1B4] and sil & r8b (weapon / SpEffect
 //   state 232).
 //   Lifted for the kit bells - where you are: [rbp-0x1E0] the character's SpEffect holder refuses
 //   the goods ([chr+0x1C8] vfunc +0x10, ?); [rbp-0x1E1] candidate state (goods 9998/9999);
 //   [rbp-0x1EC] / [rbp-0x1BA] the bell branches (area check 0x0191A750, the Blank's session tests);
-//   [rbp-0x1F4] goods 120; [rbp-0x1F0] the Beckoning Bell's area result.
+//   [rbp-0x1F4] goods 120; [rbp-0x1F0] the Beckoning Bell's area result; [rbp-0x200] Insight (bbport).
 // Only the local, living player's kit bells (rows with BBSC's sortId 240010-240013: Hunt, Kin,
 // Bloodlust, Duel Bell), only when the game said no and nothing in the kept list did. Switch
 // SHADPS4_BBSC_BELLS_ANYWHERE. Logs 'BBSC bells anywhere:' on every change of bell / reasons / map.
@@ -16561,7 +16561,6 @@ void ApplyBbscBellsAnywhere(const GuestRegisterSnapshot* registers) {
     keep((low(0x1C8) & 1) != 0, "offline");
     keep(low(0x1DA) != 0, "in a co-op session");
     keep(low(0x1F8) != 0 || low(0x1FC) != 0, "menu just closed");
-    keep(low(0x200) != 0, "Insight");
     keep(low(0x1B8) != 0, "bullets");
     keep(low(0x1D9) != 0, "stats");
     keep(low(0x1E8) != 0, "item type");
@@ -16580,6 +16579,9 @@ void ApplyBbscBellsAnywhere(const GuestRegisterSnapshot* registers) {
     lift(low(0x1E1) == 0, "candidate state");
     lift(low(0x1EC) == 0, "bell branch");
     lift((low(0x1F4) & 1) != 0, "goods 120 rule");
+    // bbport: mzing's choice, the kit's bells need no Insight either (a new hunter had none and
+    // could not ring the Kin Bell; the Small Resonant Bell it copies wants at least one).
+    lift(low(0x200) != 0, "Insight");
     lift((low(0x1F0) & 1) != 0, "area");
     lift(low(0x1BA) == 0, "session branch");
     const bool allow = kept.empty() && !lifted.empty();
