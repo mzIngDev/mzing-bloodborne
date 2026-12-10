@@ -238,3 +238,58 @@ class Backend:
                 package.extractall(unpacked)
             shutil.rmtree(target, ignore_errors=True)
             unpacked.rename(target)
+
+    # ---- online ---------------------------------------------------------------------------------
+    # The server choice: Linux online_server_kind, Windows online_pool; (value, text, help).
+    SERVERS = {
+        'linux': [('mz', 'Mz Server', "bb.mzing.dev: Mz's server, with BBSC seamless co-op"),
+                  ('seamlesshunt', 'Seamless Hunt', 'play.seamlesshunt.com: the BBSC community server'),
+                  ('own', 'shadNet personalizado', 'A shadNet server of your own (shadnet-p2p), or a friend\'s'),
+                  ('thd', "The Hunter's Dream", "Co-op with bbhost's players; sign in with Discord")],
+        'windows': [('supermedo', 'Mz Server', "bb.mzing.dev: Mz's server, with BBSC seamless co-op"),
+                    ('seamless', 'Seamless Hunt', 'play.seamlesshunt.com: the BBSC community server'),
+                    ('shadnet', 'shadNet personalizado', 'A shadNet server of your own, or a friend\'s')],
+    }
+    OWN_SERVER = {'linux': 'own', 'windows': 'shadnet'}
+    MZ_REGISTER_URL = 'https://bbregister.mzing.dev'
+
+    def server_key(self):
+        return 'online_server_kind' if self.platform == 'linux' else 'online_pool'
+
+    def server_kind(self):
+        if self.platform == 'linux':
+            import online
+            return online.server_kind(self.app)  # unset or the old "public": Mz Server, as the GTK launcher shows it
+        return self.port.chosen_pool(self.app)
+
+    def set_server_kind(self, kind):
+        if self.platform == 'linux':  # the game signs in with the chosen server's own account
+            self.app['online_npid'], self.app['online_password'] = self.account(kind)
+        self.set('app', self.server_key(), kind)
+        if self.platform == 'windows':  # the port reads the address fields only with this on (game_server)
+            self.set('app', 'online_custom_servers', kind == 'shadnet')
+
+    def account(self, kind):
+        """(online ID, password) kept for one server: Linux keeps one per server (online_accounts),
+        Windows one for Mz Server and Seamless Hunt, another for shadNet's boxes."""
+        if self.platform == 'linux':
+            import online
+            return online.account(self.app, kind)
+        if kind in ('supermedo', 'seamless'):
+            return str(self.app.get('supermedo_npid') or ''), str(self.app.get('supermedo_pass') or '')
+        return str(self.app.get('online_npid') or ''), str(self.app.get('online_password') or '')
+
+    def set_account(self, kind, npid, password):
+        if self.platform == 'linux':
+            accounts = dict(self.app.get('online_accounts') or {})
+            accounts[kind] = {'npid': npid, 'password': password}
+            self.app['online_accounts'] = accounts
+            if kind == self.server_kind():  # what the game signs in with (online.account of the chosen one)
+                self.app['online_npid'], self.app['online_password'] = npid, password
+            self.port.save_settings(self.app)
+        elif kind in ('supermedo', 'seamless'):
+            self.app['supermedo_npid'], self.app['supermedo_pass'] = npid, password
+            self.port.write_settings(self.app)
+        else:
+            self.app['online_npid'], self.app['online_password'] = npid, password
+            self.port.write_settings(self.app)

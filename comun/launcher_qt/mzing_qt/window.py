@@ -77,6 +77,9 @@ class Window(QWidget):
                 self.pages[name] = self.log_page()
             elif name == 'about':
                 self.pages[name] = self.scrolled(self.about_page())
+            elif name == 'multiplayer':
+                from .multiplayer import MultiplayerPage
+                self.pages[name] = self.scrolled(MultiplayerPage(self))
             elif name == 'mods':
                 body = self.schema_page(O.MODS)
                 self.mod_group_holder = QWidget()
@@ -525,6 +528,12 @@ class Window(QWidget):
         stored = shown * factor + offset
         text = f'{stored:.{o.digits}f}' if o.digits else str(int(round(stored)))
         return text if o.store == 'ini' else stored
+
+    def store_app(self, key, value):
+        try:
+            self.backend.set('app', key, value)
+        except OSError as error:
+            self.toast.show_text(f'Not saved: {error}', 6)
 
     def store(self, o, key, value):
         try:
