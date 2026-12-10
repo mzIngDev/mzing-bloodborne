@@ -2355,13 +2355,13 @@ NUMERALS = ('I', 'II', 'III', 'IV', 'V')
 
 
 class SetupGuide:
-    """The first start, over the whole window: a rail with the emblem that fills with blood step by
-    step, and one page per step. Back and Next (Esc / Enter); the launcher is right behind it."""
+    """The first start, over the whole window: a rail with mzing's word mark and the steps, and one
+    page per step. Back and Next (Esc / Enter); the launcher is right behind it."""
 
     def __init__(self, app):
         self.app, self.tk, self.ttk, self.px = app, app.tk, app.ttk, app.px
         tk, px = self.tk, self.px
-        self.step, self.fill, self.phase, self.choice, self.closed = 0, 0.0, 0.0, None, False
+        self.step, self.choice, self.closed = 0, None, False
         self.fsr4_download = tk.BooleanVar(value=True)
         self.frame_gen = tk.BooleanVar(value=False)
         self.fullscreen_offered = False  # the picture step turns fullscreen on once (its default)
@@ -2384,9 +2384,8 @@ class SetupGuide:
         rail.pack(side='left', fill='y')
         rail.pack_propagate(False)
         tk.Frame(self.frame, bg=theme.BORDER, width=1).pack(side='left', fill='y')
-        self.mark = 140 if app.compact else 196  # the emblem's height
-        self.emblem = tk.Canvas(rail, width=px(292), height=px(self.mark + 16), bg=theme.DEEP, highlightthickness=0, bd=0)
-        self.emblem.pack(pady=(px(14 if app.compact else 26), 0))
+        tk.Label(rail, text='mzing', bg=theme.DEEP, fg=theme.TEXT_STRONG, font=(theme.HEAD_BOLD, 26)).pack(
+            pady=(px(22 if app.compact else 40), px(18 if app.compact else 30)))
         tk.Label(rail, text=_('FIRST AWAKENING'), bg=theme.DEEP, fg=theme.GOLD, font=(theme.HEAD, 9)).pack()
         tk.Label(rail, text=_('Setup'), bg=theme.DEEP, fg=theme.TEXT_STRONG, font=(theme.HEAD_BOLD, 19)).pack(
             pady=(0, px(18)))
@@ -2430,7 +2429,6 @@ class SetupGuide:
         root.bind_all('<MouseWheel>', self.wheel)
         root.bind_all('<Return>', lambda _e: self.next())
         root.bind_all('<Escape>', lambda _e: self.back())
-        self.wave_until = 0.0
         self.show(min(int(resume.get('step') or 0), len(STEPS) - 1))
 
     # -- frame --
@@ -2447,31 +2445,6 @@ class SetupGuide:
         self.wheel_pixels -= pixels
         if pixels and not self.closed and self.body.winfo_height() > self.canvas.winfo_height():
             self.canvas.yview_scroll(pixels, 'units')
-
-    def animate(self):
-        """The blood rises to the current step and its surface waves for a moment; then the
-        emblem stands still (no work while the guide only waits for the player)."""
-        self.animating = None
-        if self.closed:
-            return
-        target = self.step / (len(STEPS) - 1)
-        moving = abs(target - self.fill) > 0.004
-        self.fill = self.fill + (target - self.fill) * 0.18 if moving else target
-        self.phase += 0.12
-        image = theme.emblem_fill(self.px(self.mark), self.fill, self.phase)
-        self.emblem_image = ImageTk.PhotoImage(theme.solid(image, theme.DEEP), master=self.app.root)
-        if not self.emblem.find_all():
-            self.emblem.create_image(self.px(146), self.px(self.mark / 2 + 8), image=self.emblem_image, tags='mark')
-        else:
-            self.emblem.itemconfigure('mark', image=self.emblem_image)
-        if moving or time.monotonic() < self.wave_until:
-            self.animating = self.app.root.after(40 if moving else 70, self.animate)
-
-    def wake(self):
-        """Starts the emblem's animation for a step change."""
-        self.wave_until = time.monotonic() + 2.5
-        if not getattr(self, 'animating', None):
-            self.animate()
 
     def draw_steps(self):
         c, px = self.steps, self.px
@@ -2552,7 +2525,6 @@ class SetupGuide:
         self.draw_steps()
         self.draw_head()
         self.update_next()
-        self.wake()
 
     def update_next(self):
         if STEPS[self.step][0] == 'check':

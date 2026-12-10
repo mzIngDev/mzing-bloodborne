@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The launcher's look, after bbport.de: its colours, the Inter font,
-the emblem and the Yharnam art, and the antialiased images (rounded buttons and fields,
+the blood moon art, and the antialiased images (rounded buttons and fields,
 switches, scroll bars, cards) that ttk's clam theme draws the widgets with.
 
 Images are drawn by Pillow at four times their size and scaled down, so their corners stay
@@ -156,58 +156,9 @@ def art(name):
     return _art[name]
 
 
-def emblem(height, glow=True):
-    """The community emblem `height` px tall, with a faint blood-red glow behind it."""
-    source = art('emblem.png')
-    if source is None:
-        return None
-    width = round(source.width * height / source.height)
-    pad = round(height * 0.12) if glow else 0
-    image = Image.new('RGBA', (width + 2 * pad, height + 2 * pad), (0, 0, 0, 0))
-    mark = source.resize((width, height), Image.LANCZOS)
-    if glow:
-        halo = Image.new('RGBA', image.size, rgba(BLOOD, 0))
-        alpha = Image.new('L', image.size, 0)
-        alpha.paste(mark.getchannel('A'), (pad, pad))
-        halo.putalpha(alpha.filter(ImageFilter.GaussianBlur(height * 0.06)).point(lambda a: a * 0.55))
-        image = Image.alpha_composite(image, halo)
-    image.alpha_composite(mark, (pad, pad))
-    return image
-
-
-_layers = {}
-BLOOD_TOP, BLOOD_BOTTOM = 244 / 866, 478 / 866  # the blood's extent in the emblem art
-
-
-def emblem_fill(height, fraction, phase=0.0):
-    """The emblem with its chalice filled to `fraction` (0..1), a wave on the blood's surface:
-    the setup guide fills it step by step, as the website's emblem rises."""
-    import math
-    bone, blood = art('emblem-bone.png'), art('emblem-blood.png')
-    if bone is None or blood is None:
-        return emblem(height, glow=False)
-    if height not in _layers:
-        width = round(bone.width * height / bone.height)
-        _layers[height] = (bone.resize((width, height), Image.LANCZOS), blood.resize((width, height), Image.LANCZOS))
-    bone, blood = _layers[height]
-    w, h = bone.size
-    top, bottom = BLOOD_TOP * h, BLOOD_BOTTOM * h
-    level = bottom - (bottom - top) * max(0.0, min(1.0, fraction)) - (2 if fraction >= 1 else 0)
-    amp = 0 if fraction <= 0 or fraction >= 1 else h * 0.008
-    mask = Image.new('L', (w * 2, h * 2), 0)
-    points = [(x, 2 * (level + amp * math.sin(x / (w * 2) * 2 * math.pi * 2 + phase))) for x in range(0, w * 2 + 8, 8)]
-    ImageDraw.Draw(mask).polygon(points + [(w * 2, h * 2), (0, h * 2)], fill=255)
-    mask = mask.resize((w, h), Image.LANCZOS)
-    layer = blood.copy()
-    layer.putalpha(Image.composite(blood.getchannel('A'), Image.new('L', (w, h), 0), mask))
-    out = bone.copy()
-    out.alpha_composite(layer)
-    return out
-
-
 def hero(size, panel, focus=(0.5, 0.30)):
     """The Play page's banner: the hunter under the blood moon, darker on the left for the title,
-    fading into the page at the bottom. The emblem is in the side bar (the moon is the centre here)."""
+    fading into the page at the bottom."""
     moon = art('background.jpg')
     base = cover(moon, size, focus) if moon else Image.new('RGBA', size, rgba(DEEP))
     base = fade(base, DEEP, [(0, 225), (0.35, 150), (0.6, 60), (1, 90)], horizontal=True)

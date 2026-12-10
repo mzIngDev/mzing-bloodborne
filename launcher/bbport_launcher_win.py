@@ -2267,16 +2267,11 @@ class Launcher(bbport_setup.SetupMixin, bbport_help.HelpMixin, bbport_search.Sea
         brand = tk.Frame(side, bg=BG)
         brand.pack(fill='x', padx=px(20), pady=(px(20), px(4)))
         self.brand = brand
-        mark = theme.emblem(px(48), glow=False)
-        if mark is not None:
-            self.brand_mark = self.theme.photo(mark, BG)
-            tk.Label(brand, image=self.brand_mark, bg=BG, bd=0).pack(side='left', padx=(0, px(10)))
-        words = tk.Frame(brand, bg=BG)
+        words = tk.Frame(brand, bg=BG)  # mzing's word mark: no emblem
         words.pack(side='left', fill='x')
-        tk.Label(words, text='BLOODBORNE', bg=BG, fg=theme.TEXT_STRONG, font=(theme.HEAD_BOLD, 14)).pack(anchor='w')
-        tk.Label(words, text='PC PORT', bg=BG, fg=GOLD, font=(theme.HEAD, 8)).pack(anchor='w')
-        self.byline = tk.Label(side, text='mzing' + f'  ·  v{VERSION_TEXT}' +
-                               ('\n' + _('co-op test build') if COOP_TEST else ''),
+        tk.Label(words, text='mzing', bg=BG, fg=theme.TEXT_STRONG, font=(theme.HEAD_BOLD, 18)).pack(anchor='w')
+        tk.Label(words, text='BLOODBORNE', bg=BG, fg=GOLD, font=(theme.HEAD, 8)).pack(anchor='w')
+        self.byline = tk.Label(side, text=f'v{VERSION_TEXT}' + ('\n' + _('co-op test build') if COOP_TEST else ''),
                                bg=BG, fg=MUTED, justify='left', font=(theme.BODY, 9))
         self.byline_pads = ((px(2), px(8)), (0, px(4)))  # its gaps under the full head and the narrower ones
         self.byline.pack(anchor='w', padx=px(22), pady=self.byline_pads[0])
