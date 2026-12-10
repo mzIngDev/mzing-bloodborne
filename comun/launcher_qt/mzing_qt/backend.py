@@ -66,3 +66,28 @@ class Backend:
     def game_found(self):
         folder = Path(str(self.app.get('game_dir') or '')).expanduser()
         return (folder / 'eboot.bin').is_file()
+
+    # ---- updates --------------------------------------------------------------------------------
+    def update_offer(self):
+        """{'version', 'page', 'download'} of a newer published release of this port, or None. Asks
+        GitHub with the port's own check (its tag prefix, pre-releases left out); raises when it cannot."""
+        if self.platform == 'linux':
+            import bbport_update
+            latest = bbport_update.latest_release()
+            if not bbport_update.is_newer(latest['tag']):
+                return None
+            return {'version': latest['tag'], 'page': latest['url'], 'download': latest['appimage']}
+        offer = self.port.update_to_offer()
+        return offer and {'version': offer[0], 'page': offer[2], 'download': offer[1]}
+
+    def can_install(self, offer):
+        """Whether the launcher puts `offer` in place itself: the Linux AppImage, over the running one."""
+        if self.platform != 'linux' or not offer.get('download'):
+            return False
+        import bbport_update
+        return bool(bbport_update.running_appimage())
+
+    def install(self, offer, progress):
+        """Downloads the new AppImage over the running one; progress(done, total). Raises OSError."""
+        import bbport_update
+        bbport_update.install(offer['download'], bbport_update.running_appimage(), progress)

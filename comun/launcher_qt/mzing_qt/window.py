@@ -1,13 +1,16 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The shared launcher's window: the Linux launcher's layout (sections in a sidebar, each page
 beside it, Play in the head) with pages built from options.py."""
-from PySide6.QtCore import QSize, Qt
+import threading
+import webbrowser
+
+from PySide6.QtCore import QObject, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QIcon
-from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton, QScrollArea,
-                               QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton,
+                               QScrollArea, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
 
 from . import options as O
-from .widgets import C, Combo, Content, Group, Row, Stepper, Switch, Toast, symbolic
+from .widgets import C, Alert, Combo, Content, Group, Row, Stepper, Switch, Toast, symbolic
 
 SECTIONS = [('graphics', 'Graphics', 'video-display'), ('controls', 'Controls', 'input-gaming'),
             ('multiplayer', 'Multiplayer', 'system-users'), ('mods', 'Mods', 'application-x-addon'),
@@ -20,6 +23,13 @@ def art_path(backend):
     """The page art: the port's launcher/assets/background.jpg."""
     from .backend import port_launcher_dir
     return port_launcher_dir(backend.platform) / 'assets' / 'background.jpg'
+
+
+class Relay(QObject):
+    """Brings a helper thread's results to the window's thread."""
+    offer = Signal(object)
+    progress = Signal(str)
+    installed = Signal(str)  # '' or the error
 
 
 class Window(QWidget):
@@ -63,6 +73,54 @@ class Window(QWidget):
             self.stack.addWidget(self.pages[name])
         self.nav.currentRowChanged.connect(self.show_row)
         self.nav.setCurrentRow(0)
+
+        self.relay = Relay()
+        self.relay.offer.connect(self.offer_update)
+        self.relay.progress.connect(lambda text: self.toast.show_text(text, 30))
+        self.relay.installed.connect(self.update_installed)
+        if backend.app.get('check_updates', True):
+            QTimer.singleShot(1500, self.check_update)
+
+    # ---- updates --------------------------------------------------------------------------------
+    def check_update(self):
+        def work():
+            try:
+                offer = self.backend.update_offer()
+            except Exception:  # offline, GitHub's limit, a broken reply: the next start asks again
+                return
+            if offer:
+                self.relay.offer.emit(offer)
+        threading.Thread(target=work, daemon=True).start()
+
+    def offer_update(self, offer):
+        """The pop-up: a newer version, with Update (or Download, where the launcher cannot put it in
+        place itself) and Later."""
+        install = self.backend.can_install(offer)
+        alert = Alert(self, f'Version {offer["version"]} is available', 'Saves and settings are kept.',
+                      [('news', "What's new", False), ('later', 'Later', False),
+                       ('update', 'Update' if install else 'Download', True)])
+        alert.exec()
+        if alert.choice == 'update' and install:
+            self.install_update(offer)
+        elif alert.choice in ('update', 'news'):
+            webbrowser.open(offer['page'])
+
+    def install_update(self, offer):
+        def progress(done, total):
+            self.relay.progress.emit(f'Downloading… {done * 100 // total} %' if total else
+                                     f'Downloading… {done >> 20} MB')
+
+        def work():
+            try:
+                self.backend.install(offer, progress)
+                self.relay.installed.emit('')
+            except OSError as failure:
+                self.relay.installed.emit(str(getattr(failure, 'reason', None) or failure))
+        threading.Thread(target=work, daemon=True).start()
+
+    def update_installed(self, error):
+        self.toast.show_text(f'Could not update: {error}' if error else
+                             'Updated: the new version opens next time', 6)
 
     # ---- the sidebar ----------------------------------------------------------------------------
     def build_sidebar(self):

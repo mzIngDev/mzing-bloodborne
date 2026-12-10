@@ -5,7 +5,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QRectF, QSize, Qt, QTimer, Property, Signal
 from PySide6.QtGui import QColor, QIcon, QLinearGradient, QPainter, QPixmap
-from PySide6.QtWidgets import (QAbstractButton, QFrame, QHBoxLayout, QLabel, QMenu, QPushButton, QToolButton,
+from PySide6.QtWidgets import (QAbstractButton, QDialog, QFrame, QHBoxLayout, QLabel, QMenu, QPushButton, QToolButton,
                                QVBoxLayout, QWidget)
 
 HERE = Path(__file__).resolve().parent.parent
@@ -52,6 +52,12 @@ QScrollArea, #scrollBody {{ background: transparent; border: none; }}
 QScrollBar:vertical {{ background: transparent; width: 8px; margin: 4px 2px; }}
 QScrollBar::handle:vertical {{ background: rgba(217,212,202,0.28); border-radius: 3px; min-height: 30px; }}
 QScrollBar::add-line, QScrollBar::sub-line, QScrollBar::add-page, QScrollBar::sub-page {{ height: 0; background: none; }}
+QDialog#alert {{ background: {C['card_bg']}; }}
+#alertTitle {{ color: {C['fg_strong']}; font-weight: bold; }}
+QDialog#alert QPushButton {{ background: {C['button_bg']}; border: none; border-radius: 9px; padding: 8px 18px; }}
+QDialog#alert QPushButton:hover {{ background: {C['button_hover']}; }}
+QDialog#alert QPushButton#play {{ background: {C['accent_bg']}; color: {C['fg_strong']}; font-weight: bold; }}
+QDialog#alert QPushButton#play:hover {{ background: {C['accent_hover']}; }}
 #toast {{ background: #2a2b30; color: {C['fg_strong']}; border-radius: 18px; padding: 9px 18px; }}
 """
 
@@ -296,3 +302,45 @@ class Toast(QLabel):
         self.show()
         self.raise_()
         self.timer.start(int(seconds * 1000))
+
+
+class Alert(QDialog):
+    """libadwaita's alert dialog: a title, a body and a row of buttons, the suggested one in the
+    accent. `buttons`: [(key, text, suggested)]; exec() leaves the chosen key in .choice (None: closed)."""
+
+    def __init__(self, parent, title, body, buttons):
+        super().__init__(parent)
+        self.setObjectName('alert')
+        self.setWindowTitle('Bloodborne')
+        self.choice = None
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(26, 24, 26, 22)
+        lay.setSpacing(10)
+        head = QLabel(title)
+        head.setObjectName('alertTitle')
+        head.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        f = head.font()
+        f.setPointSizeF(f.pointSizeF() * 1.25)
+        head.setFont(f)
+        lay.addWidget(head)
+        text = QLabel(body)
+        text.setWordWrap(True)
+        text.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        lay.addWidget(text)
+        lay.addSpacing(12)
+        row = QHBoxLayout()
+        row.setSpacing(10)
+        for key, label, suggested in buttons:
+            b = QPushButton(label)
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            if suggested:
+                b.setObjectName('play')
+                b.setDefault(True)
+            b.clicked.connect(lambda _c=False, key=key: self.pick(key))
+            row.addWidget(b, 1)
+        lay.addLayout(row)
+        self.setMinimumWidth(380)
+
+    def pick(self, key):
+        self.choice = key
+        self.accept()
