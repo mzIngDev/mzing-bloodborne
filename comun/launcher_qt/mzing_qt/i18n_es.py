@@ -174,8 +174,6 @@ ES = {
     'About 70% tilt runs, not 90%': 'Se corre con un 70 % de inclinación, no un 90 %',
     'Dark Souls body physics': 'Física de cuerpos de Dark Souls', 'Bodies and things fly from hits':
         'Los cuerpos y objetos salen volando con los golpes',
-    'L3: jump while running': 'L3: saltar al correr',
-    "With Circle held, L3 jumps. Kyo's patch (from bbhost)": 'Con Círculo apretado, L3 salta. Parche de Kyo (de bbhost)',
     'Circle confirms': 'Círculo confirma',
     'Japanese buttons: Circle confirms, Cross goes back': 'Botones japoneses: Círculo confirma, Equis vuelve',
     'Cheats': 'Trucos', 'Immortal': 'Inmortal', 'Damage lands, but health stays at 1 or more':

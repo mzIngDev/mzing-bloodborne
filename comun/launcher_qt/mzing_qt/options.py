@@ -368,7 +368,6 @@ ADVANCED = [
                'The camera does not turn by itself as you move; the stick and lock-on still work'),
         Option('tweak_easy_run', 'Run with less stick tilt', 'About 70% tilt runs, not 90%'),
         Option('tweak_ragdoll', 'Dark Souls body physics', 'Bodies and things fly from hits'),
-        Option('tweak_l3_run_jump', 'L3: jump while running', 'With Circle held, L3 jumps. Kyo\'s patch (from bbhost)'),
         Option('tweak_circle_confirm', 'Circle confirms', 'Japanese buttons: Circle confirms, Cross goes back',
                platforms=('windows',)),
     ]),

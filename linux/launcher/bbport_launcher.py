@@ -165,8 +165,6 @@ TWEAKS = [
      "Камера не поворачивается сама при движении; ручное управление и захват цели работают"),
     ("tweak_easy_run", "Бег с меньшим наклоном стика", "Бег примерно с 70% наклона стика вместо 90%"),
     ("tweak_ragdoll", "Физика тел как в Dark Souls", "Тела и предметы разлетаются от ударов"),
-    ("tweak_l3_run_jump", "L3: прыжок на бегу",
-     "На бегу с зажатым кругом L3 прыгает, как повторное нажатие круга. Патч Kyo (из bbhost)"),
 ]
 # Loading and smoothness (patches from bbhost, applied at start): bbport.ini key, title, subtitle,
 # default.

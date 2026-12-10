@@ -61,7 +61,6 @@ inline constexpr Effect Effects[] = {
     {"tweak_no_camera_rotation", "Disable automatic camera rotation", false},
     {"tweak_easy_run", "Run with less stick tilt", false},
     {"tweak_ragdoll", "Dark Souls-style ragdoll physics", false},
-    {"tweak_l3_run_jump", "L3 jumps while running", false},
     {"ui_2k", "Mz UI 2K (sharper menus)", false},
     {"tweak_circle_confirm", "Japanese/Asian buttons (Circle confirms)", false},
     {"quit_to_desktop", "Quit to Desktop in the title and System menus", true},
