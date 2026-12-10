@@ -12,7 +12,7 @@
 - the port's own files are there (bb-probe, libbbgpu, the launcher, the FSR 4.1.1 build's tools);
 - RecompLauncher's recomplauncher.json is at its root (#66).
 
-    python3 packaging/check-appimage.py dist/Bloodborne-bbport-x86_64.AppImage
+    python3 packaging/check-appimage.py dist/mzing-bloodborne-x86_64.AppImage
 
 Needs objdump (binutils). Exits 1 with a list of what is wrong.
 """

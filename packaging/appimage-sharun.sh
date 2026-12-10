@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: Copyright 2026 bbport contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Builds dist/Bloodborne-bbport-x86_64.AppImage without Nix: the port's current build (run
+# Builds dist/mzing-bloodborne-x86_64.AppImage without Nix: the port's current build (run
 # build.sh first), its scripts and the GTK4 launcher, with every library they load (glibc, Python
 # and PyGObject, GTK 4, libadwaita, SDL3, FFmpeg, Mesa's Vulkan drivers) collected from this
 # system by quick-sharun (github.com/pkgforge-dev/Anylinux-AppImages). The AppImage then runs on
@@ -219,5 +219,5 @@ done
 "$quick" --make-appimage
 
 mkdir -p "$root/dist"
-mv -f "$work"/*.AppImage "$root/dist/Bloodborne-bbport-x86_64.AppImage"
-ls -lh "$root/dist/Bloodborne-bbport-x86_64.AppImage"
+mv -f "$work"/*.AppImage "$root/dist/mzing-bloodborne-x86_64.AppImage"
+ls -lh "$root/dist/mzing-bloodborne-x86_64.AppImage"

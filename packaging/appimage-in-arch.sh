@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: Copyright 2026 bbport contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Builds dist/Bloodborne-bbport-x86_64.AppImage in a container of plain Arch Linux, the way the
+# Builds dist/mzing-bloodborne-x86_64.AppImage in a container of plain Arch Linux, the way the
 # releases are made. packaging/appimage-sharun.sh takes the system libraries the launcher and the
 # game load from the build PC: on CachyOS those come from its x86-64-v3 repositories, and the
 # AppImage then stopped at once ("illegal instruction", no message) on processors without AVX2
@@ -36,6 +36,6 @@ docker run --rm --network host --user "$(id -u):$(id -g)" -e HOME=/home/builder 
 mkdir -p dist
 # Renamed into place: an AppImage of the last build that is still open keeps running from the
 # old file (copying over it would change the image under its mount).
-cp "$work/src/dist/Bloodborne-bbport-x86_64.AppImage" dist/.Bloodborne-bbport-x86_64.AppImage.new
-mv -f dist/.Bloodborne-bbport-x86_64.AppImage.new dist/Bloodborne-bbport-x86_64.AppImage
-sha256sum dist/Bloodborne-bbport-x86_64.AppImage
+cp "$work/src/dist/mzing-bloodborne-x86_64.AppImage" dist/.mzing-bloodborne-x86_64.AppImage.new
+mv -f dist/.mzing-bloodborne-x86_64.AppImage.new dist/mzing-bloodborne-x86_64.AppImage
+sha256sum dist/mzing-bloodborne-x86_64.AppImage
