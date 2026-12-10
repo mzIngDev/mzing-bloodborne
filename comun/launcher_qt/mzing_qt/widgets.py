@@ -208,11 +208,12 @@ class Row(QFrame):
         lay.setSpacing(16)
         text = QVBoxLayout()
         text.setSpacing(3)
-        self.title = QLabel(tr(title))
+        # The row as their parent from the start: shown without one, Windows opened each as a window of its own.
+        self.title = QLabel(tr(title), self)
         self.title.setWordWrap(True)
         self.title.setMinimumWidth(220)  # a long choice on the right never squeezes the title to a column
         text.addWidget(self.title)
-        self.subtitle = QLabel(tr(subtitle))
+        self.subtitle = QLabel(tr(subtitle), self)
         self.subtitle.setObjectName('rowSub')
         self.subtitle.setWordWrap(True)
         f = self.subtitle.font()
