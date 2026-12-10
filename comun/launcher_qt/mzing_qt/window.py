@@ -19,7 +19,8 @@ from .i18n import tr
 from .widgets import C, Alert, Combo, Content, Group, Row, Stepper, Switch, Toast, symbolic
 
 SECTIONS = [('graphics', 'Graphics', 'video-display'), ('controls', 'Controls', 'input-gaming'),
-            ('multiplayer', 'Multiplayer', 'system-users'), ('mods', 'Mods', 'application-x-addon'),
+            ('multiplayer', 'Multiplayer', 'system-users'), ('saves', 'Saves', 'document-save'),
+            ('mods', 'Mods', 'application-x-addon'),
             ('trophies', 'Trophies', 'starred'), None, ('setup', 'Setup', 'folder'),
             ('advanced', 'Advanced', 'preferences-other'), ('log', 'Log', 'utilities-terminal'),
             ('about', 'About', 'help-about')]
@@ -104,6 +105,10 @@ class Window(QWidget):
                 QVBoxLayout(self.mod_group_holder).setContentsMargins(0, 0, 0, 0)
                 body.layout().insertWidget(body.layout().count() - 1, self.mod_group_holder)
                 self.pages[name] = self.scrolled(body)
+            elif name == 'saves':
+                from .windows_saves import SavesPage
+                self.saves_page = SavesPage(self.tools.pc)
+                self.pages[name] = self.scrolled(self.saves_page.body)
             elif name == 'trophies':
                 self.trophy_holder = QWidget()
                 self.trophy_holder.setObjectName('scrollBody')
@@ -571,6 +576,8 @@ class Window(QWidget):
         self.nav.setIconSize(QSize(16, 16))
         self.names = []
         for entry in SECTIONS:
+            if entry and entry[0] == 'saves' and self.backend.platform != 'windows':
+                continue  # Linux: Export and Import saves on Setup
             if entry is None:  # the line between the game's sections and the launcher's
                 sep = QListWidgetItem()
                 sep.setFlags(Qt.ItemFlag.NoItemFlags)
@@ -600,6 +607,8 @@ class Window(QWidget):
                 self.show_trophies()
             elif name == 'mods':
                 self.show_mods()
+            elif name == 'saves':
+                self.saves_page.shown()
             self.stack.setCurrentWidget(self.pages[name])
             self.page_title.setText(tr(next(e[1] for e in SECTIONS if e and e[0] == name)))
 

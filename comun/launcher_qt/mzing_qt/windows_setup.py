@@ -7,12 +7,13 @@ goal_entries ...) and its detect_gpu run here on a stand-in for its window, whos
 launcher's settings. Only the drawing is new, so both launchers change a player's settings the same way."""
 import threading
 import types
+from pathlib import Path
 
 from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import QHBoxLayout, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QPushButton, QVBoxLayout, QWidget
 
 from .i18n import tr
-from .widgets import Combo, Row, Switch
+from .widgets import Alert, Combo, Row, Switch
 
 import bbport_display as display  # noqa: E402 (the port's folder is on the path once Backend exists)
 import bbport_setup
@@ -49,6 +50,47 @@ class Status:
             self.window.toast.show_text(text, 10)
 
 
+class MessageBox:
+    """tkinter.messagebox's calls the mixin makes, as the shared launcher's alerts."""
+
+    def __init__(self, window):
+        self.window = window
+
+    def ask(self, text, buttons):
+        alert = Alert(self.window, 'Bloodborne', text, buttons)
+        alert.exec()
+        return alert.choice
+
+    def showinfo(self, _title, text):
+        self.ask(text, [('ok', 'OK', True)])
+
+    showerror = showinfo
+
+    def askyesno(self, _title, text):
+        return self.ask(text, [('no', 'No', False), ('yes', 'Yes', True)]) == 'yes'
+
+
+class FileDialog:
+    """tkinter.filedialog's calls the mixin makes, as Qt's file dialogs."""
+
+    def __init__(self, window):
+        self.window = window
+
+    @staticmethod
+    def filters(filetypes):
+        return ';;'.join(f'{name} ({pattern})' for name, pattern in filetypes or [])
+
+    def askdirectory(self, title='', initialdir=''):
+        return QFileDialog.getExistingDirectory(self.window, title, str(initialdir or ''))
+
+    def askopenfilename(self, title='', initialdir='', filetypes=None):
+        return QFileDialog.getOpenFileName(self.window, title, str(initialdir or ''), self.filters(filetypes))[0]
+
+    def asksaveasfilename(self, title='', initialfile='', defaultextension='', filetypes=None):
+        chosen = QFileDialog.getSaveFileName(self.window, title, str(initialfile or ''), self.filters(filetypes))[0]
+        return chosen + defaultextension if chosen and defaultextension and '.' not in Path(chosen).name else chosen
+
+
 class PcSetup(bbport_setup.SetupMixin):
     def __init__(self, tools):
         self.window, self.backend, self.port = tools.window, tools.backend, tools.port
@@ -59,6 +101,8 @@ class PcSetup(bbport_setup.SetupMixin):
         self.ini_new = self.backend.ini_new
         self.fsr411_support = self.fg401_support = None
         self.GOAL_TEXTS = self.port.Launcher.GOAL_TEXTS
+        self.messagebox, self.filedialog = MessageBox(self.window), FileDialog(self.window)
+        self.saves_views = []  # redraws of the Saves page (refresh_saves)
         self.init_hardware()
 
     # ---- what the mixin and the port's detect_gpu use of the Tk window ----------------------------------------
@@ -82,6 +126,32 @@ class PcSetup(bbport_setup.SetupMixin):
 
     def refresh_fsr411(self):
         pass
+
+    @property
+    def process(self):
+        return self.window.process
+
+    @property
+    def tracker(self):
+        """The achievements of the saves the next start plays (import_save brings them along)."""
+        import bbport_trophies
+        user = self.normal_user_dir()
+        if getattr(self, '_tracker', None) is None or self._tracker.user_dir != user:
+            self._tracker = bbport_trophies.Tracker(user)
+        return self._tracker
+
+    def trophies_changed(self, *_args, **_kwargs):
+        pass  # the Trophies page reads them again when it is shown
+
+    def open_path(self, path, key=None):
+        self.port.Launcher.open_path(self, path, key)
+
+    def refresh_saves(self, only_if_changed=False):
+        for view in list(self.saves_views):
+            try:
+                view()
+            except RuntimeError:  # its widgets are gone
+                self.saves_views.remove(view)
 
     refresh_motion = refresh_fg401 = refresh_fsr411
 
