@@ -12,7 +12,7 @@ from mzing_qt.i18n_es import ES  # noqa: E402
 class SpanishTest(unittest.TestCase):
     def test_schema_is_translated(self):
         missing = set()
-        for specs in O.PAGES.values():
+        for specs in [*O.PAGES.values(), O.COOP]:
             for spec in specs:
                 for text in (spec.title, spec.description):
                     if text and text not in ES:

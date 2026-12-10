@@ -528,3 +528,41 @@ ES.update({
     'Play together': 'Jugar juntos', 'Player 1 starts first, the others a few seconds apart':
         'El jugador 1 empieza primero y los demás unos segundos después',
 })
+
+ES.update({
+    'Motion-vector cache (experimental)': 'Caché de vectores de movimiento (experimental)',
+    'May solve general FSR FPS drops; uses extra VRAM. Requires object motion vectors. Applies at next game start.':
+        'Puede resolver caídas de FPS generales con FSR; usa VRAM extra. Requiere vectores de movimiento de objetos. '
+        'Se aplica al iniciar el juego.',
+    'Host rules': 'Reglas del anfitrión',
+    "The team leader's rules count for the whole team. Changes count from the next start.":
+        'Las reglas del líder valen para todo el equipo. Los cambios cuentan desde el próximo inicio.',
+    'Enemies': 'Enemigos',
+    'Harder: enemy health ×3, damage ×1.5, poise ×3 (a bit harder: ×1.5, ×1.25, ×1.5; much harder: ×5, ×2, ×5). Auto '
+    'goes up to Harder for a full team.':
+        'Más difíciles: vida ×3, daño ×1,5 y aguante ×3 de los enemigos (un poco más difíciles: ×1,5, ×1,25, ×1,5; '
+        'mucho más difíciles: ×5, ×2, ×5). Automático llega a Más difíciles con el equipo completo.',
+    'Auto: stronger with each hunter on the same map': 'Automático: más fuertes con cada cazador en el mismo mapa',
+    'A bit harder': 'Un poco más difíciles', 'Harder': 'Más difíciles', 'Much harder': 'Mucho más difíciles',
+    "Custom: your own, each from 1 (the game's own) to 10.":
+        'Personalizado: los tuyos, cada uno de 1 (el del juego) a 10.',
+    'Health ×': 'Vida ×', 'Damage ×': 'Daño ×', 'Poise ×': 'Aguante ×',
+    'Boss tempo': 'Ritmo de los jefes',
+    "Bosses rest less between their attacks and turn faster; their moves and damage stay the game's.":
+        'Los jefes descansan menos entre ataques y giran más rápido; sus movimientos y daño siguen siendo los del juego.',
+    "Vanilla: the game's own": 'Original: el del juego', 'Aggressive: half the pauses, turns ×1.3':
+        'Agresivo: la mitad de las pausas, giros ×1,3', 'Relentless: a quarter of the pauses, turns ×1.6':
+        'Implacable: un cuarto de las pausas, giros ×1,6',
+    'Rot: each real death adds a penalty (up to 5)': 'Podredumbre: cada muerte real suma una penalización (hasta 5)',
+    'A lamp, a level up, a boss, your killer or your bloodstain takes it away.':
+        'Una lámpara, subir de nivel, un jefe, tu asesino o tu mancha de sangre la quitan.',
+    'Travel together': 'Viajar juntos',
+    'A lamp or headstone asks to take the whole team with you. Off: everyone travels on their own.':
+        'Una lámpara o lápida pregunta si llevar a todo el equipo contigo. Apagado: cada uno viaja por su cuenta.',
+    'With a vote': 'Con votación', 'The team has 20 s; one No stops the trip.':
+        'El equipo tiene 20 s; un solo No detiene el viaje.',
+    'Revival: a fallen hunter goes down and teammates strike them back up':
+        'Reanimación: un cazador caído queda en el suelo y sus compañeros lo levantan de un golpe',
+    'Off: a fallen hunter dies for real, as in the normal game.':
+        'Apagado: un cazador caído muere de verdad, como en el juego normal.',
+})

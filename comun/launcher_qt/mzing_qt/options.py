@@ -141,6 +141,8 @@ GRAPHICS = [
         Option('sharpen', 'Sharpening (RCAS)', "Without an upscaler too: over the game's AA or FXAA"),
         Option('sharpness', 'Sharpness', '', 'spin', low=0, high=1, step=0.05, digits=2),
         Option('object_motion', 'Object motion vectors', 'Less ghosting on characters; costs about 10% FPS'),
+        Option('object_motion_cache', 'Motion-vector cache (experimental)', 'May solve general FSR FPS drops; uses '
+               'extra VRAM. Requires object motion vectors. Applies at next game start.', platforms=WINDOWS),
         Option('show_fps', 'Show FPS'),
     ]),
     GroupSpec('Frame rate', options=[
@@ -414,6 +416,30 @@ COOP = [
                                             ('coop_saves_4', 'To player 4')], LINUX),
         Action('Play together', 'Player 1 starts first, the others a few seconds apart',
                [('coop_play', 'Play together')], LINUX),
+    ]),
+    # Seamless co-op's host rules (bbport_yharnam), as the Tk launcher's Seamless co-op page has them.
+    GroupSpec('Host rules', "The team leader's rules count for the whole team. Changes count from the next start.", [
+        app_combo('yt_enemies', 'Enemies', 'Harder: enemy health ×3, damage ×1.5, poise ×3 (a bit harder: ×1.5, '
+                  '×1.25, ×1.5; much harder: ×5, ×2, ×5). Auto goes up to Harder for a full team.',
+                  [('off', 'Normal'), ('auto', 'Auto: stronger with each hunter on the same map'),
+                   ('bit', 'A bit harder'), ('on', 'Harder'), ('much', 'Much harder'), ('custom', 'Custom')], WINDOWS),
+        *[Option(key, label, "Custom: your own, each from 1 (the game's own) to 10.", 'spin', store='app', low=1,
+                 high=10, step=0.25, digits=2, platforms=WINDOWS)
+          for key, label in (('yt_custom_hp', 'Health ×'), ('yt_custom_damage', 'Damage ×'),
+                             ('yt_custom_poise', 'Poise ×'))],
+        app_combo('yt_tempo', 'Boss tempo', "Bosses rest less between their attacks and turn faster; their moves and "
+                  "damage stay the game's.", [('', "Vanilla: the game's own"),
+                                               ('aggressive', 'Aggressive: half the pauses, turns ×1.3'),
+                                               ('relentless', 'Relentless: a quarter of the pauses, turns ×1.6')],
+                  WINDOWS),
+        app_switch('yt_rot', 'Rot: each real death adds a penalty (up to 5)',
+                   'A lamp, a level up, a boss, your killer or your bloodstain takes it away.', WINDOWS),
+        app_switch('yt_travel', 'Travel together',
+                   'A lamp or headstone asks to take the whole team with you. Off: everyone travels on their own.',
+                   WINDOWS),
+        app_switch('yt_vote', 'With a vote', 'The team has 20 s; one No stops the trip.', WINDOWS),
+        app_switch('yt_revive', 'Revival: a fallen hunter goes down and teammates strike them back up',
+                   'Off: a fallen hunter dies for real, as in the normal game.', WINDOWS),
     ]),
 ]
 

@@ -88,7 +88,7 @@ class Window(QWidget):
             elif name == 'multiplayer':
                 from .multiplayer import MultiplayerPage
                 body = MultiplayerPage(self)
-                coop = self.schema_page(O.COOP)  # local co-op (Linux), moved under the online groups
+                coop = self.schema_page(O.COOP)  # local co-op (Linux), host rules (Windows): under the online groups
                 for group in coop.findChildren(Group, options=Qt.FindChildOption.FindDirectChildrenOnly):
                     body.layout().insertWidget(body.layout().count() - 1, group)
                 self.pages[name] = self.scrolled(body)

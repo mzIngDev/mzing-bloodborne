@@ -25,6 +25,10 @@ def default_keys(platform):
             for target in node.targets:
                 if isinstance(target, ast.Name) and target.id in names:
                     keys[names[target.id]] |= {k.value for k in node.value.keys if isinstance(k, ast.Constant)}
+    if platform == 'windows':  # APP_DEFAULTS.update(bbport_yharnam.DEFAULTS): Seamless co-op's host rules
+        yharnam = ast.parse((REPO / 'windows/launcher/bbport_yharnam.py').read_text(encoding='utf-8'))
+        keys['app'] |= {k.value for node in yharnam.body if isinstance(node, ast.Assign) and isinstance(node.value, ast.Dict)
+                        and any(getattr(t, 'id', '') == 'DEFAULTS' for t in node.targets) for k in node.value.keys}
     lists = {}
     for node in ast.walk(tree):  # keys spread in from lists of (key, ...) tuples: EFFECTS, CHEATS, ...
         if isinstance(node, ast.Assign) and isinstance(node.value, ast.List):
@@ -42,7 +46,7 @@ class OptionsTest(unittest.TestCase):
     def test_keys_exist_in_each_port(self):
         for platform in O.BOTH:
             known = default_keys(platform)
-            for page, specs in O.PAGES.items():
+            for page, specs in [*O.PAGES.items(), ('multiplayer', O.COOP)]:
                 for spec in specs:
                     for option in spec.options:
                         key = option.key_for(platform)
@@ -53,7 +57,7 @@ class OptionsTest(unittest.TestCase):
 
     def test_combo_choices_unique(self):
         for platform in O.BOTH:
-            for specs in O.PAGES.values():
+            for specs in [*O.PAGES.values(), O.COOP]:
                 for spec in specs:
                     for option in spec.options:
                         if getattr(option, 'kind', '') == 'combo' and option.key_for(platform) and \
