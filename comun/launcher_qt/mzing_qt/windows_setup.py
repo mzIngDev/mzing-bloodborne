@@ -238,6 +238,11 @@ class PcSetup(bbport_setup.SetupMixin, bbport_help.HelpMixin):
         memory); then the rating and, on new hardware, the automatic settings (hardware_ready)."""
         threading.Thread(target=self.port.Launcher.detect_gpu, args=(self,), daemon=True).start()
 
+    def detect_hardware(self):
+        """The Tk launcher's: the card (bb-gpu-capabilities), the Vulkan check, FSR 4.1 and frame generation support,
+        the firewall, the processor and the memory, onto this stand-in."""
+        self.port.Launcher.detect_hardware(self)
+
     def hardware_ready(self):
         super().hardware_ready()
         self.save()
