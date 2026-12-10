@@ -16,7 +16,7 @@ import urllib.request
 
 # mzing's version, shared with the Windows port (0.1.0); a change for Linux alone adds -linux.<N>
 # (0.1.0-linux.1). GitHub release tags are linux-v<VERSION>.
-VERSION = "0.1.2"
+VERSION = "0.1.3"
 
 
 def _build():

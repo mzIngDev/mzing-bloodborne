@@ -532,6 +532,16 @@ NOTES['1.9.9'] = (
         'could hide the NVIDIA card ("no graphics card found").',
      ])])
 
+NOTES['0.1.3'] = (
+    None,
+    [('Launcher', [
+        "The new launcher has everything the classic one had: the first-start guide, the Saves page, Help with "
+        "each problem's fix, Your PC, the benchmark for bug reports and the settings it was still missing.",
+        "Before Play it warns about what would stop the game; after a crash it names the cause and its fix.",
+        "After an update, what changed is shown in the pop-up itself.",
+     ]), ('In the game', [
+        "The L3 run-jump tweak is gone: Jump on L3 is the one to use.",
+     ])])
 NOTES['0.1.2'] = (
     None,
     [('Seamless co-op', [
