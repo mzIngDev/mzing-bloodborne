@@ -16534,24 +16534,46 @@ void TickBbscTimelineContext() {
 constexpr u64 ItemUsableResultOffset = 0x015800D1;
 void ApplyBbscBellsAnywhere(const GuestRegisterSnapshot* registers) {
     static const bool enabled = EnvFlagEnabled("SHADPS4_BBSC_BELLS_ANYWHERE");
-    if (!enabled || (registers->rcx & 0xFF) != 0) {
-        return; // off, or the game already says yes
+    // bbport: why a kit bell (resolved goods id in r12, as the trace capture reads it) was left as the
+    // game said, once per reason: a greyed Kin / Bloodlust Bell in the Dream on Windows left no line.
+    const s32 goods = static_cast<s32>(registers->r12);
+    const auto skipped = [goods](std::string_view why) {
+        if (goods != 4016 && goods != 4121 && goods != 11201 && goods != 4313) {
+            return;
+        }
+        static std::mutex skipped_mutex;
+        static std::string skipped_last;
+        const std::string line = fmt::format("goods {} in map {:#x} left as the game said - {}", goods,
+                                             GetCurrentPackedMap(), why);
+        std::scoped_lock lock{skipped_mutex};
+        if (line != skipped_last) {
+            skipped_last = line;
+            LOG_INFO(Debug, "BBSC bells anywhere: {}", line);
+            BBSC_TIMELINE("BELL", "{}", line);
+        }
+    };
+    if (!enabled) {
+        return skipped("switched off");
+    }
+    if ((registers->rcx & 0xFF) != 0) {
+        return skipped("the game says usable");
     }
     const u64 row = registers->r13;
     if (!ReadablePointer(row, 0x48)) {
-        return;
+        return skipped(fmt::format("its row (r13 {:#x}) is not readable", row));
     }
     static constexpr std::array<std::string_view, 4> Bells{"Hunt Bell", "Kin Bell",
                                                            "Bloodlust Bell", "Duel Bell"};
     const s32 sort_id = ReadValue<s32>(row, 28);
     if (sort_id < 240010 || sort_id > 240013) {
-        return; // not one of the kit's bells
+        return skipped(fmt::format("its row's sortId is {}, not the kit's 240010-240013", sort_id));
     }
     const std::string_view bell = Bells[static_cast<size_t>(sort_id - 240010)];
     const u64 frame = registers->rbp;
     if (registers->r14 == 0 || registers->r14 != GetLocalPlayerCharacter() ||
         GetCharacterHp(registers->r14) <= 0 || !ReadablePointer(frame - 0x200, 0x200)) {
-        return;
+        return skipped(fmt::format("not the local living player (r14 {:#x}, local {:#x})", registers->r14,
+                                   GetLocalPlayerCharacter()));
     }
     const auto low = [frame](u64 off) { return ReadValue<u8>(frame - off, 0); };
     std::string kept;
