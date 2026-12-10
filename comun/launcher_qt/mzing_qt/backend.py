@@ -126,6 +126,36 @@ class Backend:
             return [sys.executable, '--play-only']
         return [sys.executable, str(Path(self.port.__file__)), '--play-only']
 
+    # ---- lists made at run time (options.py: choices given as a str) -----------------------------------
+    def listed(self, name, current):
+        """[(value, text)] of 'monitors', 'gpus' or 'gamepads' on this PC, the chosen one kept while it is gone."""
+        from .i18n import tr
+        p = self.port
+        if name == 'monitors' and self.platform == 'windows':
+            return [(value, label[0]) for value, label in p.monitor_options(current)]
+        if name == 'monitors':
+            choices = [('', 'Main monitor')] + [(value, label) for value, label in p.connected_displays()]
+        elif name == 'gpus':
+            choices = [('', 'Auto')] + [(gpu[3], gpu[3] + (' ' + tr('(integrated)') if gpu[2] == 'integrated' else ''))
+                                        for gpu in p.connected_gpus()]
+        elif name == 'gamepads':
+            choices = [('', 'Auto')] + list(p.connected_gamepads())
+        else:
+            raise ValueError(name)
+        if current and current not in [value for value, _text in choices]:
+            shown = self.get('app', 'gamepad_name') if name == 'gamepads' else current
+            choices.append((current, f"{shown or current} {tr('(not connected)')}"))
+        return choices
+
+    def classic_command(self):
+        """(command, environment) of the previous launcher (GTK or Tk). Windows: it waits for this one to close
+        (--after; one launcher at a time) and keeps to Tk (MZING_TK_LAUNCHER)."""
+        import os
+        if self.platform == 'linux':
+            return [sys.executable, str(Path(self.port.__file__))], dict(os.environ)
+        start = [sys.executable] if getattr(sys, 'frozen', False) else [sys.executable, str(Path(self.port.__file__))]
+        return start + ['--after', str(os.getpid())], {**os.environ, 'MZING_TK_LAUNCHER': '1'}
+
     # ---- shortcuts ------------------------------------------------------------------------------
     def create_shortcut(self, desktop):
         """The launcher's shortcut on the desktop or in the applications (Start) menu; its path.

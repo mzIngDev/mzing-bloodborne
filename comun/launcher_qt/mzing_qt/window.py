@@ -8,7 +8,7 @@ import webbrowser
 
 from PySide6.QtCore import QObject, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QIcon, QPainter, QPixmap
-from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPlainTextEdit, QPushButton,
+from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QPushButton,
                                QScrollArea, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
 
 from . import options as O
@@ -43,6 +43,7 @@ class Window(QWidget):
     def __init__(self, backend):
         super().__init__()
         self.backend = backend
+        self.switches = {}  # key: Switch, for options that turn one another off
         self.setObjectName('window')
         self.setWindowTitle('Bloodborne')
         self.setWindowIcon(QIcon(str(art_path(backend).parent.parent / 'bloodborne.png')))
@@ -112,6 +113,26 @@ class Window(QWidget):
         self.relay.ui_2k.connect(self.ui_2k_done)
         if backend.app.get('check_updates', True):
             QTimer.singleShot(1500, self.check_update)
+        QTimer.singleShot(400, self.whats_new)
+
+    def whats_new(self):
+        """Once after an update: what changed, from the release's notes on GitHub. A first start only remembers
+        the version (seen_version, as the Windows launcher keeps it)."""
+        version = self.backend.version()
+        seen = self.backend.get('app', 'seen_version')
+        if seen == version:
+            return
+        try:
+            self.backend.set('app', 'seen_version', version)
+        except OSError:
+            return
+        if not seen:
+            return
+        alert = Alert(self, tr('mzing {} is installed').format(version), 'See what changed in this version?',
+                      [('later', 'Later', False), ('news', "What's new", True)])
+        alert.exec()
+        if alert.choice == 'news':
+            webbrowser.open(f'{self.REPOSITORY}/releases/tag/{self.backend.platform}-v{version}')
 
     # ---- about ----------------------------------------------------------------------------------
     REPOSITORY = 'https://github.com/mzIngDev/mzing-bloodborne'
@@ -311,6 +332,11 @@ class Window(QWidget):
         self.play.setText(tr('Running'))
         self.nav.setCurrentRow(self.names.index('log'))
         process = self.process
+        on_play = self.backend.get('app', 'on_play') if self.backend.platform == 'windows' else 'stay'
+        if on_play == 'minimize':
+            self.showMinimized()
+        elif on_play == 'close':  # the game goes on (its output: last_run.log)
+            QTimer.singleShot(1000, QApplication.instance().quit)
 
         def read():
             for line in process.stdout:
@@ -327,6 +353,8 @@ class Window(QWidget):
         self.process = None
         self.play.setText(tr('Play'))
         self.play.setEnabled(self.backend.game_found())
+        if self.backend.platform == 'windows' and self.backend.get('app', 'reopen_after_game'):
+            self.to_front()
         if code:
             self.toast.show_text(tr('The game ended with an error ({}): see Log').format(code), 6)
 
@@ -490,7 +518,7 @@ class Window(QWidget):
             hl = QHBoxLayout(holder)
             hl.setContentsMargins(0, 0, 0, 0)
             for name, text in buttons:
-                b = QPushButton(text)
+                b = QPushButton(tr(text))
                 b.setObjectName('pill')
                 b.setCursor(Qt.CursorShape.PointingHandCursor)
                 b.clicked.connect(lambda _c=False, name=name: self.act(name))
@@ -501,14 +529,28 @@ class Window(QWidget):
         if o.kind == 'switch':
             on = current in (o.on, True, '1', 1)
             control = Switch(on)
+            self.switches[key] = control
             if key == 'ui_2k':  # its textures come first
                 control.toggled.connect(lambda v, control=control: self.ui_2k_switched(control, v))
             else:
-                control.toggled.connect(lambda v, o=o, key=key: self.store(o, key, o.on if v else o.off))
+                control.toggled.connect(lambda v, o=o, key=key: self.switched(o, key, v))
         elif o.kind == 'combo':
             choices = o.choices_for(platform) or []
+            if isinstance(choices, str):  # found on this PC (monitors, GPUs, controllers)
+                try:
+                    choices = self.backend.listed(choices, current)
+                except (OSError, ValueError, AttributeError) as error:
+                    print(f'Launcher: no {choices} list ({error})')
+                    choices = [(current or '', str(current) if current else tr('Auto'))]
             control = Combo(choices, str(current) if store == 'ini' else current)
-            control.changed.connect(lambda v, o=o, key=key: self.store(o, key, v))
+            control.changed.connect(lambda v, o=o, key=key, control=control: self.combo_chosen(o, key, v, control))
+        elif o.kind == 'text':
+            control = QLineEdit(str(current or ''))
+            control.setObjectName('field')
+            control.setMinimumWidth(240)
+            control.setPlaceholderText(o.placeholder)
+            control.editingFinished.connect(lambda o=o, key=key, control=control:
+                                            self.store(o, key, control.text().strip()))
         elif o.kind == 'folder':
             row = Row(o.label, str(current or '') or o.help, None)
             button = QPushButton(tr('Choose…'))
@@ -527,6 +569,18 @@ class Window(QWidget):
             control.changed.connect(lambda v, o=o, key=key: self.store(o, key, self.spin_value(o, v)))
         return Row(o.label, o.help, control)
 
+    def switched(self, o, key, on):
+        self.store(o, key, o.on if on else o.off)
+        other = self.switches.get(o.turns_off)
+        if on and other is not None and other.isChecked():
+            other.setChecked(False)  # its own handler saves it
+
+    def combo_chosen(self, o, key, value, control):
+        self.store(o, key, value)
+        if key == 'gamepad':  # its name, shown while it is not connected
+            text = dict(control.choices).get(value, '')
+            self.store(o, 'gamepad_name', '' if not value else text.removesuffix(' ' + tr('(not connected)')))
+
     def choose_folder(self, o, key, row):
         start = str(self.backend.get('app', key) or '')
         chosen = QFileDialog.getExistingDirectory(self, o.label, start)
@@ -536,6 +590,15 @@ class Window(QWidget):
             self.play.setEnabled(self.process is None and self.backend.game_found())
 
     def act(self, name):
+        if name == 'classic':
+            command, env = self.backend.classic_command()
+            try:
+                subprocess.Popen(command, env=env)
+            except OSError as error:
+                self.toast.show_text(tr('Could not start: {}').format(error), 6)
+                return
+            QApplication.instance().quit()
+            return
         if name.startswith('shortcut_'):
             desktop = name == 'shortcut_desktop'
             try:

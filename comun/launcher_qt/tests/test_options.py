@@ -56,7 +56,8 @@ class OptionsTest(unittest.TestCase):
             for specs in O.PAGES.values():
                 for spec in specs:
                     for option in spec.options:
-                        if getattr(option, 'kind', '') == 'combo' and option.key_for(platform):
+                        if getattr(option, 'kind', '') == 'combo' and option.key_for(platform) and \
+                                not isinstance(option.choices_for(platform), str):  # str: listed at run time
                             values = [v for v, _t in option.choices_for(platform)]
                             self.assertEqual(len(values), len(set(values)), option.label)
 

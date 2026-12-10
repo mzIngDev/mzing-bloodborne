@@ -215,3 +215,129 @@ ES = {
     'Close the game before updating.': 'Cierra el juego antes de actualizar.',
     'This section is still in the old launcher.': 'Esta sección sigue en el launcher anterior.',
 }
+
+# Options added with the rest of each port's settings.
+ES.update({
+    "Map (Hunter's Atlas)": "Mapa (Hunter's Atlas)",
+    'The maps are prepared in the classic launcher for now': 'Por ahora, los mapas se preparan en el launcher clásico',
+    'Map in the game': 'Mapa en el juego', 'Travel to lamps from the map': 'Viajar a las lámparas desde el mapa',
+    'Items on the map': 'Objetos en el mapa',
+    'Monitor': 'Monitor', 'Where the game opens, in a window and in fullscreen':
+        'Dónde se abre el juego, en ventana y en pantalla completa',
+    'Main monitor': 'Monitor principal', 'Auto (the one you play with)': 'Automático (el que uses para jugar)',
+    'Borderless fullscreen': 'Pantalla completa sin bordes',
+    'The game in a window without a frame over the whole monitor: Alt+Tab is instant and other windows can be on '
+    'top of it': 'El juego en una ventana sin marco que cubre todo el monitor: Alt+Tab es instantáneo y otras '
+                 'ventanas pueden quedar encima',
+    'Exclusive fullscreen': 'Pantalla completa exclusiva',
+    'Fullscreen takes the display over instead of covering the desktop: frames can arrive more evenly, but '
+    'switching windows takes a moment': 'La pantalla completa toma el monitor en vez de cubrir el escritorio: los '
+                                        'fotogramas pueden llegar más parejos, pero cambiar de ventana tarda un momento',
+    'Window size': 'Tamaño de la ventana',
+    'In a window: the size it opens at; you can still drag its edges':
+        'En ventana: el tamaño con que se abre; igual puedes arrastrar sus bordes',
+    'Same as the output resolution': 'El de la resolución de salida', 'As I left it': 'Como la dejé',
+    'Custom size': 'Tamaño propio', 'As the game opens it': 'Como la abre el juego',
+    'Custom window size': 'Tamaño propio de la ventana', 'Width × height, for "Custom size"':
+        'Ancho × alto, para "Tamaño propio"',
+    'Variable refresh rate (VRR)': 'Frecuencia variable (VRR)',
+    'For a G-Sync or FreeSync display: no tearing and no V-Sync lag. Turn G-Sync/FreeSync on in the NVIDIA/AMD '
+    'control panel; fullscreen works best': 'Para monitores G-Sync o FreeSync: sin cortes de imagen y sin el retraso '
+                                            'de V-Sync. Activa G-Sync/FreeSync en el panel de NVIDIA/AMD; funciona '
+                                            'mejor en pantalla completa',
+    'On (G-Sync / FreeSync)': 'Activada (G-Sync / FreeSync)', 'FSR 4.1 backend': 'Motor de FSR 4.1',
+    "Vulkan (fsr4vk), or AMD's DX12 library": 'Vulkan (fsr4vk) o la biblioteca DX12 de AMD',
+    'FPS limit': 'Límite de FPS',
+    "0: no limit. Above 120 FPS the game's movement may break: running and rolls slow down":
+        '0: sin límite. Por encima de 120 FPS el movimiento del juego puede fallar: correr y rodar se vuelven lentos',
+    "Above 120 FPS the game's movement may break: running and rolls slow down":
+        'Por encima de 120 FPS el movimiento del juego puede fallar: correr y rodar se vuelven lentos',
+    'Auto (display refresh, max 120)': 'Automático (la del monitor, máx. 120)',
+    'No limit  ⚠': 'Sin límite  ⚠', 'Performance': 'Rendimiento',
+    'Low latency (NVIDIA Reflex / AMD Anti-Lag 2)': 'Baja latencia (NVIDIA Reflex / AMD Anti-Lag 2)',
+    'Fewer frames queue up before the graphics card: less input lag. NVIDIA: driver 550 or newer':
+        'Se acumulan menos fotogramas ante la tarjeta gráfica: menos retraso en los controles. NVIDIA: driver 550 o '
+        'más nuevo',
+    'On': 'Activada', 'On + Boost': 'Activada + Boost', 'Two-stage GPU pipeline': 'Proceso de GPU en dos etapas',
+    '20–30% faster; turn it off if the game is unstable': 'Entre un 20 y un 30 % más rápido; desactívalo si el juego '
+                                                          'es inestable',
+    'Auto (on with 8 or more CPU threads)': 'Automático (activado con 8 hilos de CPU o más)',
+    'Off (steadier, slower)': 'Desactivado (más estable, más lento)',
+    'GPU data read by the CPU': 'Lectura de datos de la GPU por la CPU', 'Soft (default)': 'Suave (por defecto)',
+    'Off (faster; characters may warp)': 'Desactivada (más rápido; los personajes pueden deformarse)',
+    'Exact (slowest, for finding bugs)': 'Exacta (la más lenta, para buscar errores)',
+    'Low-VRAM profile': 'Perfil para poca memoria de video',
+    'A larger texture budget and, at 1080p with an upscaler, a smaller scene from the start':
+        'Más espacio para texturas y, a 1080p con escalador, una escena más chica desde el inicio',
+    'Auto (cards up to 6 GB)': 'Automático (tarjetas de hasta 6 GB)',
+    'Warn when video memory runs low': 'Avisar cuando falte memoria de video',
+    'Off: no "Video memory is running low" banner in the game':
+        'Desactivado: el juego no muestra el aviso de memoria de video baja',
+    'Controller': 'Mando', 'The chosen one is taken as soon as it connects': 'El elegido se usa apenas se conecta',
+    'Stick dead zone (%)': 'Zona muerta de los sticks (%)',
+    'How far a stick moves before it counts': 'Cuánto hay que mover un stick para que cuente',
+    'Gestures menu without motion-control icons': 'Menú de gestos sin iconos de control por movimiento',
+    'Port menu with L3 + R3': 'Menú del port con L3 + R3',
+    "How long both sticks are held to open the port's menu; Insert always opens it":
+        'Cuánto mantener ambos sticks para abrir el menú del port; Insert siempre lo abre',
+    'Hold 0.8 s': 'Mantener 0,8 s', 'Hold 2 s': 'Mantener 2 s', 'Off (Insert only)': 'Desactivado (solo Insert)',
+    'In-game menu on the controller': 'Menú del juego en el mando',
+    'L3 + R3 (press both sticks)': 'L3 + R3 (presionar ambos sticks)',
+    'Select + Start (View + Menu)': 'Select + Start (Vista + Menú)',
+    'Keyboard layout': 'Distribución del teclado', 'Keys you assigned are kept': 'Las teclas que asignaste se conservan',
+    'bbport 0.7 (Dark Souls III)': 'bbport 0.7 (Dark Souls III)', 'This PC': 'Este equipo',
+    'Classic (Linux versions)': 'Clásica (versiones de Linux)', 'In-game menu key': 'Tecla del menú del juego',
+    'Home': 'Inicio', 'End': 'Fin', 'Delete': 'Supr', 'Page Up': 'Re Pág', 'Page Down': 'Av Pág',
+    'No key': 'Ninguna',
+    'Saves': 'Partidas', 'Back up the saves before each start': 'Copia de las partidas antes de cada inicio',
+    'In savedata-backups': 'En savedata-backups', 'Backups kept': 'Copias que se guardan',
+    'The oldest go': 'Las más viejas se borran',
+    'Back up the saves when the game closes': 'Copia de las partidas al cerrar el juego',
+    'Playing': 'Al jugar', 'Player name': 'Nombre del jugador', 'The name the game shows for you':
+        'El nombre que el juego muestra para ti',
+    "Show what I'm playing on Discord": 'Mostrar en Discord a qué juego',
+    'Where you are or the boss, your build, level and co-op': 'Dónde estás o el jefe, tu build, nivel y cooperativo',
+    "Show my hunter's stats on Discord": 'Mostrar en Discord las estadísticas de mi cazador',
+    'Steam overlay': 'Overlay de Steam',
+    "Steam's button, FPS counter and screenshots when the game starts from Steam":
+        'El botón de Steam, su contador de FPS y sus capturas cuando el juego se abre desde Steam',
+    'When the game starts': 'Al iniciar el juego', 'Keep the launcher open': 'Dejar el launcher abierto',
+    'Minimize it': 'Minimizarlo', 'Close it': 'Cerrarlo',
+    'Open the launcher again when the game closes': 'Volver a mostrar el launcher al cerrar el juego',
+    'With "Minimize it"': 'Con "Minimizarlo"', 'Classic launcher': 'Launcher clásico',
+    'The previous launcher, with what this one does not have yet (button and key editor, BBSC options, ...); this '
+    'one closes': 'El launcher anterior, con lo que este todavía no tiene (editor de botones y teclas, opciones de '
+                  'BBSC, ...); este se cierra',
+    'Applications menu': 'Menú de aplicaciones',
+    'Graphics card': 'Tarjeta gráfica', 'On a laptop with two: the dedicated one; applies when the game starts':
+        'En una laptop con dos: la dedicada; se aplica al iniciar el juego',
+    'Skip the "online / offline" choice': 'Saltar la elección "en línea / sin conexión"',
+    'The game opens its main menu at once: online when online play is on, offline otherwise (game patch)':
+        'El juego abre su menú principal enseguida: en línea si el juego en línea está activado y, si no, sin '
+        'conexión (parche del juego)',
+    'Loading and smoothness': 'Cargas y fluidez',
+    "bbhost's game patches; they apply when the game starts": 'Parches del juego de bbhost; se aplican al iniciarlo',
+    'Quick loading after death': 'Carga rápida después de morir',
+    'Loading after a death or a lamp trip lasts as long as the area takes (2–3 s), not at least 12 s':
+        'La carga después de morir o de viajar desde una lámpara dura lo que tarda la zona (2–3 s), no un mínimo de '
+        '12 s',
+    'No stutter every ~50 s': 'Sin tirón cada ~50 s',
+    "The game packs the player's record faster: the ~23 ms stutter every 50 s or so goes":
+        'El juego comprime más rápido los datos del jugador: desaparece el tirón de ~23 ms cada unos 50 s',
+    'Third resource thread': 'Tercer hilo de recursos',
+    'Three resource threads during play, not two. Experimental': 'Tres hilos de recursos al jugar, no dos. Experimental',
+    'For developers': 'Para desarrolladores', 'Save the log and stats to a file':
+        'Guardar el registro y las estadísticas en un archivo',
+    "In the data folder's logs: to look into stutters and crashes":
+        'En logs, dentro de la carpeta de datos: para investigar tirones y cierres',
+    'Crash diagnostics': 'Diagnóstico de cierres',
+    "Checks the game's heap and records writes to its memory; a little slower":
+        'Revisa la memoria del juego y registra lo que se escribe en ella; un poco más lento',
+    'Frame stats in the log': 'Estadísticas de fotogramas en el registro',
+    'GPU profile in the log': 'Perfil de la GPU en el registro', 'Vulkan validation layers': 'Capas de validación de Vulkan',
+    'MangoHud': 'MangoHud', 'Much slower': 'Mucho más lento', 'Extra variables': 'Variables extra',
+    'NAME=value, separated by spaces': 'NOMBRE=valor, separadas por espacios',
+    'mzing {} is installed': 'mzing {} está instalado',
+    'See what changed in this version?': '¿Quieres ver qué cambió en esta versión?',
+    '(not connected)': '(no conectado)', '(integrated)': '(integrada)',
+})

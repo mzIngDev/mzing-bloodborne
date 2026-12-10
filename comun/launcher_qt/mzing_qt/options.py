@@ -16,9 +16,10 @@ class Option:
     key: object                 # str, or {platform: key}
     label: str
     help: str = ''
-    kind: str = 'switch'        # switch, combo, spin, folder
+    kind: str = 'switch'        # switch, combo, spin, folder, text
     store: object = 'ini'      # 'ini' or 'app', or {platform: ...}
-    choices: object = None      # [(value, text)], or {platform: [...]}
+    choices: object = None      # [(value, text)], or {platform: [...]}; a str: a list the backend makes
+                                # at run time (Backend.listed: 'monitors', 'gpus', 'gamepads')
     platforms: tuple = BOTH
     low: float = 0
     high: float = 1
@@ -27,6 +28,8 @@ class Option:
     scale: tuple = (1, 0)       # spin: shown = (stored - offset) / factor, as (factor, offset)
     on: object = '1'            # switch: the stored values for on and off
     off: object = '0'
+    turns_off: str = ''         # switch: the switch it turns off when it goes on (one or the other)
+    placeholder: str = ''       # text: shown while empty
 
     def key_for(self, platform):
         if platform not in self.platforms:
@@ -59,8 +62,15 @@ class GroupSpec:
     options: list = field(default_factory=list)
 
 
-def app_switch(key, label, help='', platforms=BOTH):
-    return Option(key, label, help, store='app', on=True, off=False, platforms=platforms)
+def app_switch(key, label, help='', platforms=BOTH, turns_off=''):
+    return Option(key, label, help, store='app', on=True, off=False, platforms=platforms, turns_off=turns_off)
+
+
+def app_combo(key, label, help, choices, platforms=BOTH):
+    return Option(key, label, help, 'combo', store='app', choices=choices, platforms=platforms)
+
+
+WINDOWS, LINUX = ('windows',), ('linux',)
 
 
 OUTPUTS = [('1280x720', '1280×720 (16:9)'), ('1920x1080', '1920×1080 (16:9)'), ('2560x1440', '2560×1440 (16:9)'),
@@ -89,7 +99,22 @@ GRAPHICS = [
                         ('0', 'Centred (16:9)')]),
         Option('fov_scale', 'Field of view', "0 the game's, 10 widest (half again); applies at once, also in the "
                "game's menu", 'spin', low=0, high=10, scale=(5, 100)),
-        app_switch('fullscreen', 'Fullscreen'),
+        Option({'linux': 'display', 'windows': 'game_monitor'}, 'Monitor',
+               'Where the game opens, in a window and in fullscreen', 'combo', store='app', choices='monitors'),
+        app_switch('fullscreen', 'Fullscreen', turns_off='borderless_fullscreen'),
+        app_switch('borderless_fullscreen', 'Borderless fullscreen', 'The game in a window without a frame over the '
+                   'whole monitor: Alt+Tab is instant and other windows can be on top of it', WINDOWS,
+                   turns_off='fullscreen'),
+        app_switch('exclusive_fullscreen', 'Exclusive fullscreen', 'Fullscreen takes the display over instead of '
+                   'covering the desktop: frames can arrive more evenly, but switching windows takes a moment', WINDOWS),
+        app_combo('window_size', 'Window size', 'In a window: the size it opens at; you can still drag its edges',
+                  [('output', 'Same as the output resolution'), ('last', 'As I left it'), ('custom', 'Custom size'),
+                   ('game', 'As the game opens it')], WINDOWS),
+        Option('window_custom', 'Custom window size', 'Width × height, for "Custom size"', 'text', store='app',
+               platforms=WINDOWS, placeholder='1600x900'),
+        app_combo('vrr', 'Variable refresh rate (VRR)', 'For a G-Sync or FreeSync display: no tearing and no V-Sync '
+                  'lag. Turn G-Sync/FreeSync on in the NVIDIA/AMD control panel; fullscreen works best',
+                  [('', 'Off'), ('1', 'On (G-Sync / FreeSync)')], WINDOWS),
         Option('present_mode', 'Present mode', '', 'combo', store='app',
                choices=[('Mailbox', 'Mailbox'), ('Fifo', 'FIFO (VSync)'), ('FifoRelaxed', 'FIFO Relaxed'),
                         ('Immediate', 'Immediate')]),
@@ -105,6 +130,8 @@ GRAPHICS = [
             'windows': [('dlss', 'DLSS (NVIDIA GeForce RTX)'), ('fsr4', 'FSR 4 (best quality)'),
                         ('fsr412', 'FSR 4.1.2 (experimental)'), ('fsr411', 'FSR 4.1.1 (experimental)'),
                         ('fsr3', 'FSR 3.1 (every GPU)'), ('taa', 'TAA (native anti-aliasing)'), ('off', 'Off')]}),
+        Option('fsr411_backend', 'FSR 4.1 backend', "Vulkan (fsr4vk), or AMD's DX12 library", 'combo',
+               platforms=WINDOWS, choices=[('vk', 'Vulkan (fsr4vk)'), ('dx12', 'AMD DX12')]),
         Option('preset', 'Preset', '', 'combo', choices=PRESETS),
         Option('sharpen', 'Sharpening (RCAS)', "Without an upscaler too: over the game's AA or FXAA"),
         Option('sharpness', 'Sharpness', '', 'spin', low=0, high=1, step=0.05, digits=2),
@@ -122,10 +149,28 @@ GRAPHICS = [
                                ('fsr401', 'AMD ML-FG 4.0.1 (RX 9000, experimental)'),
                                ('fsr402', 'AMD ML-FG 4.0.2 (RX 9000, experimental)'),
                                ('dlss', 'NVIDIA DLSS Frame Generation (RTX 40/50)')]}),
+        Option('fps_limit', 'FPS limit', "0: no limit. Above 120 FPS the game's movement may break: running and "
+               'rolls slow down', 'spin', store='app', platforms=LINUX, low=0, high=480),
+        app_combo('frame_cap', 'FPS limit', "Above 120 FPS the game's movement may break: running and rolls slow down",
+                  [('', 'Auto (display refresh, max 120)'), ('60', '60'), ('90', '90'), ('120', '120'),
+                   ('144', '144  ⚠'), ('165', '165  ⚠'), ('240', '240  ⚠'), ('0', 'No limit  ⚠')], WINDOWS),
         Option('frame_gen_multiplier', 'Multiplier', '', 'combo', platforms=('windows',),
                choices=[('2', '2×'), ('3', '3× (DLSS on RTX 50)'), ('4', '4× (DLSS on RTX 50)')]),
         Option('frame_gen_fit_display', 'Fit to display refresh', 'Frame generation keeps to the screen\'s '
                'refresh rate', platforms=('windows',)),
+    ]),
+    GroupSpec('Performance', options=[
+        Option('low_latency', 'Low latency (NVIDIA Reflex / AMD Anti-Lag 2)', 'Fewer frames queue up before the '
+               'graphics card: less input lag. NVIDIA: driver 550 or newer', 'combo', platforms=LINUX,
+               choices=[('on', 'On'), ('boost', 'On + Boost'), ('off', 'Off')]),
+        app_combo('draw_pipe', 'Two-stage GPU pipeline', '20–30% faster; turn it off if the game is unstable',
+                  [('', 'Auto (on with 8 or more CPU threads)'), ('1', 'On'), ('0', 'Off (steadier, slower)')], LINUX),
+        app_combo('readbacks', 'GPU data read by the CPU', '', [('', 'Soft (default)'), ('0', 'Off (faster; '
+                  'characters may warp)'), ('2', 'Exact (slowest, for finding bugs)')], LINUX),
+        app_combo('low_vram', 'Low-VRAM profile', 'A larger texture budget and, at 1080p with an upscaler, a smaller '
+                  'scene from the start', [('', 'Auto (cards up to 6 GB)'), ('1', 'On'), ('0', 'Off')], WINDOWS),
+        app_switch('vram_warning', 'Warn when video memory runs low', 'Off: no "Video memory is running low" banner '
+                   'in the game', WINDOWS),
     ]),
     GroupSpec('Game effects', 'Game patches; they apply when the game starts', [
         Option('model_lod', 'Model detail', '', 'combo',
@@ -142,6 +187,8 @@ GRAPHICS = [
 
 CONTROLS = [
     GroupSpec('Gamepad', options=[
+        Option('gamepad', 'Controller', 'The chosen one is taken as soon as it connects', 'combo', store='app',
+               platforms=LINUX, choices='gamepads'),
         Option('button_prompts', 'Button prompts', '', 'combo',
                choices=[('auto', 'Automatic (by controller)'), ('playstation', 'PlayStation'), ('xbox', 'Xbox'),
                         ('switch', 'Nintendo Switch'), ('keyboard', 'Keyboard and mouse')]),
@@ -153,8 +200,21 @@ CONTROLS = [
                low=0.25, high=3, step=0.05, digits=2),
         Option('camera_speed_y', 'Stick camera speed, vertical', '', 'spin', platforms=('linux',),
                low=0.25, high=3, step=0.05, digits=2),
+        Option('pad_deadzone', 'Stick dead zone (%)', 'How far a stick moves before it counts', 'spin', store='app',
+               platforms=LINUX, low=0, high=50),
+        app_switch('gestures_no_motion', 'Gestures menu without motion-control icons', platforms=LINUX),
+        Option('menu_pad_hold_ms', 'Port menu with L3 + R3', 'How long both sticks are held to open the port\'s '
+               'menu; Insert always opens it', 'combo', platforms=LINUX,
+               choices=[('800', 'Hold 0.8 s'), ('2000', 'Hold 2 s'), ('0', 'Off (Insert only)')]),
+        app_combo('menu_pad', 'In-game menu on the controller', '', [('l3+r3', 'L3 + R3 (press both sticks)'),
+                  ('back+start', 'Select + Start (View + Menu)'), ('off', 'Off')], WINDOWS),
     ]),
     GroupSpec('Keyboard and mouse', options=[
+        Option('keyboard_layout', 'Keyboard layout', 'Keys you assigned are kept', 'combo', platforms=LINUX,
+               choices=[('0.7', 'bbport 0.7 (Dark Souls III)'), ('classic', 'Classic (Linux versions)')]),
+        app_combo('menu_key', 'In-game menu key', '', [(k, k) for k in ('Insert', 'Home', 'End', 'Delete')] +
+                  [('PageUp', 'Page Up'), ('PageDown', 'Page Down')] +
+                  [(f'F{n}', f'F{n}') for n in range(1, 13) if n not in (7, 8, 9)] + [('none', 'No key')], WINDOWS),
         Option('mouse_look', 'Mouse look', 'A click in the game window takes the mouse, F1 releases it',
                platforms=('linux',)),
         Option('mouse_sensitivity', 'Mouse sensitivity', '', 'spin', platforms=('linux',),
@@ -207,11 +267,33 @@ SETUP = [
                                ('ded', 'Deutsch'), ('esa', 'Español (América)'), ('ese', 'Español (España)'),
                                ('frf', 'Français'), ('iti', 'Italiano'), ('jaj', '日本語')]}),
     ]),
+    GroupSpec('Saves', options=[
+        app_switch({'linux': 'saves_auto_backup', 'windows': 'auto_backup'}, 'Back up the saves before each start',
+                   'In savedata-backups'),
+        Option('saves_auto_backup_keep', 'Backups kept', 'The oldest go', 'spin', store='app', platforms=LINUX,
+               low=1, high=50),
+        app_switch('exit_backup', 'Back up the saves when the game closes', platforms=WINDOWS),
+    ]),
+    GroupSpec('Playing', options=[
+        Option('player_name', 'Player name', 'The name the game shows for you', 'text', store='app',
+               platforms=WINDOWS),
+        app_switch({'linux': 'discord', 'windows': 'discord_status'}, "Show what I'm playing on Discord",
+                   'Where you are or the boss, your build, level and co-op'),
+        app_switch('discord_stats', "Show my hunter's stats on Discord", platforms=WINDOWS),
+        app_switch('steam_overlay', 'Steam overlay', "Steam's button, FPS counter and screenshots when the game "
+                   'starts from Steam', LINUX),
+        app_combo('on_play', 'When the game starts', '', [('stay', 'Keep the launcher open'),
+                  ('minimize', 'Minimize it'), ('close', 'Close it')], WINDOWS),
+        app_switch('reopen_after_game', 'Open the launcher again when the game closes', 'With "Minimize it"',
+                   WINDOWS),
+    ]),
     GroupSpec('Launcher', options=[
         app_switch('check_updates', 'Check for updates', 'When the launcher opens; a newer version shows a pop-up'),
         Action('Shortcut', 'Start the game from your desktop or the applications menu', {
             'linux': [('shortcut_menu', 'Applications menu'), ('shortcut_desktop', 'Desktop')],
             'windows': [('shortcut_menu', 'Start menu'), ('shortcut_desktop', 'Desktop')]}),
+        Action('Classic launcher', 'The previous launcher, with what this one does not have yet (button and key '
+               'editor, BBSC options, ...); this one closes', [('classic', 'Open')]),
     ]),
 ]
 
@@ -233,6 +315,14 @@ ADVANCED = [
         Option('tweak_circle_confirm', 'Circle confirms', 'Japanese buttons: Circle confirms, Cross goes back',
                platforms=('windows',)),
     ]),
+    GroupSpec('Loading and smoothness', "bbhost's game patches; they apply when the game starts", [
+        Option('tweak_quick_reentry', 'Quick loading after death', 'Loading after a death or a lamp trip lasts as long '
+               'as the area takes (2–3 s), not at least 12 s', platforms=LINUX),
+        Option('tweak_fast_deflate', 'No stutter every ~50 s', "The game packs the player's record faster: the ~23 ms "
+               'stutter every 50 s or so goes', platforms=LINUX),
+        Option('tweak_post_processors', 'Third resource thread', 'Three resource threads during play, not two. '
+               'Experimental', platforms=LINUX),
+    ]),
     GroupSpec('Cheats', options=[
         Option('cheat_no_death', 'Immortal', 'Damage lands, but health stays at 1 or more'),
         Option('cheat_stealth', 'Invisible', 'Enemies do not see you until you attack'),
@@ -243,10 +333,33 @@ ADVANCED = [
     ]),
 ]
 
+ADVANCED.insert(0, GroupSpec('This PC', options=[
+    Option('gpu', 'Graphics card', 'On a laptop with two: the dedicated one; applies when the game starts', 'combo',
+           store='app', platforms=LINUX, choices='gpus'),
+    app_switch('skip_network_choice', 'Skip the "online / offline" choice', 'The game opens its main menu at once: '
+               'online when online play is on, offline otherwise (game patch)', LINUX),
+]))
+ADVANCED.append(GroupSpec('For developers', options=[
+    app_switch('mangohud', 'MangoHud', platforms=LINUX),
+    app_switch('save_log', 'Save the log and stats to a file', 'In the data folder\'s logs: to look into stutters '
+               'and crashes', LINUX),
+    app_switch('crash_diag', 'Crash diagnostics', "Checks the game's heap and records writes to its memory; a "
+               'little slower', LINUX),
+    app_switch('frame_stats', 'Frame stats in the log', platforms=LINUX),
+    app_switch('gpu_profile', 'GPU profile in the log', platforms=LINUX),
+    app_switch('vk_validation', 'Vulkan validation layers', 'Much slower', LINUX),
+    Option('extra_env', 'Extra variables', 'NAME=value, separated by spaces', 'text', store='app', platforms=LINUX),
+]))
+
 MODS = [
     GroupSpec('Mods', 'Folders of your mods folder, each with dvdroot_ps4 (or chr/, parts/, ...) inside', [
         app_switch('mods_enabled', 'Load mods', 'Off: the game as it is, with the included mods only'),
         folder('mods_dir', 'Mods folder', 'Empty: the launcher\'s own'),
+    ]),
+    GroupSpec("Map (Hunter's Atlas)", 'The maps are prepared in the classic launcher for now', [
+        app_switch('atlas', 'Map in the game', platforms=LINUX),
+        app_switch('atlas_travel', 'Travel to lamps from the map', platforms=LINUX),
+        app_switch('atlas_items', 'Items on the map', platforms=LINUX),
     ]),
     GroupSpec('Included mods', 'Mods that come with mzing, laid under your own mods', [
         Option('ui_2k', 'Mz UI 2K', 'Sharper menus, icons and item pictures for 1440p and 4K. Downloads its '

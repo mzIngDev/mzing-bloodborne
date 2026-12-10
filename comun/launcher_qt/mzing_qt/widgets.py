@@ -150,9 +150,14 @@ class Combo(QToolButton):
         self.value = None
         self.choose(value if any(v == value for v, _t in self.choices) else self.choices[0][0])
 
+    WIDEST = 340  # px of text: a longer choice is cut with … (the whole text in its tooltip and the list)
+
     def choose(self, value, user=False):
         self.value = value
-        self.setText(next(t for v, t in self.choices if v == value))
+        text = next(t for v, t in self.choices if v == value)
+        shown = self.fontMetrics().elidedText(text, Qt.TextElideMode.ElideRight, self.WIDEST)
+        self.setText(shown)
+        self.setToolTip(text if shown != text else '')
         if user:
             self.changed.emit(value)
 
@@ -203,6 +208,7 @@ class Row(QFrame):
         text.setSpacing(3)
         self.title = QLabel(tr(title))
         self.title.setWordWrap(True)
+        self.title.setMinimumWidth(220)  # a long choice on the right never squeezes the title to a column
         text.addWidget(self.title)
         self.subtitle = QLabel(tr(subtitle))
         self.subtitle.setObjectName('rowSub')
