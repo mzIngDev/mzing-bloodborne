@@ -716,3 +716,13 @@ ES.update({
     'The controller test cannot start: {}': 'La prueba del mando no puede iniciar: {}',
     'No controller found. Connect it by cable or Bluetooth.': 'No se encontró ningún mando. Conéctalo por cable o Bluetooth.',
 })
+
+ES.update({
+    'Bloodstains on Seamless Hunt': 'Manchas de sangre en Seamless Hunt',
+    "This server's bloodstains and death visions crash the game with \"Transaction failed\": without them it doesn't "
+    'crash': 'Las manchas de sangre y visiones de muerte de este servidor cierran el juego con «Transaction failed»: '
+             'sin ellas no se cierra',
+    'An online account is filled in, but “Play online” is off':
+        'Hay una cuenta online puesta, pero «Jugar online» está desactivado',
+    "Don't ask again": 'No volver a preguntar', 'Play offline': 'Jugar sin conexión', 'Play online': 'Jugar online',
+})

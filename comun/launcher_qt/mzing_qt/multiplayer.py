@@ -54,10 +54,20 @@ class MultiplayerPage(QWidget):
                                       'version 1.09 and the same server')
         play_online = Switch(bool(b.app.get('online')))
         play_online.toggled.connect(lambda v: self.window.store_app('online', v))
+        if platform == 'linux':  # turned on: asked again about an account with it off (window.play_clicked)
+            play_online.toggled.connect(lambda v: v and self.window.store_app('ask_online_off', True))
+        self.window.online_switch = play_online
         online.add(Row('Play online', 'On: the game signs in to the server when it starts', play_online))
         self.server = Combo([(v, t) for v, t, _h in servers], self.kind)
         self.server.changed.connect(self.server_chosen)
         self.server_row = online.add(Row('Server', self.help_of(self.kind), self.server))
+        self.tombs_row = None
+        if platform == 'linux':  # its own server and Seamless Hunt's (the GTK launcher's game server group)
+            tombs = Switch(bool(b.app.get('online_seamlesshunt_tombs')))
+            tombs.toggled.connect(lambda v: self.window.store_app('online_seamlesshunt_tombs', v))
+            self.tombs_row = online.add(Row('Bloodstains on Seamless Hunt', "This server's bloodstains and death "
+                                            'visions crash the game with "Transaction failed": without them it '
+                                            "doesn't crash", tombs))
         lay.addWidget(online)
 
         self.account_group = Group('Account', 'Each server keeps its own; the launcher remembers one for each')
@@ -421,6 +431,8 @@ class MultiplayerPage(QWidget):
         self.own_group.setVisible(own)
         self.thd_group.setVisible(self.kind == 'thd')
         self.account_group.setVisible(self.kind != 'thd')
+        if self.tombs_row is not None:
+            self.tombs_row.setVisible(self.kind in ('own', 'seamlesshunt'))
         if self.party_group is not None:
             self.party_group.setVisible(self.kind in ('supermedo', 'seamless'))
         self.register_row.setVisible(self.kind in ('mz', 'supermedo'))

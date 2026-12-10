@@ -111,7 +111,7 @@ class Window(QWidget):
                 self.pages[name] = self.scrolled(body)
             self.stack.addWidget(self.pages[name])
         self.process = None
-        self.play.clicked.connect(lambda: self.start_game())
+        self.play.clicked.connect(self.play_clicked)
         self.nav.currentRowChanged.connect(self.show_row)
         self.nav.setCurrentRow(0)
 
@@ -365,6 +365,32 @@ class Window(QWidget):
         lay.setContentsMargins(26, 18, 26, 26)
         lay.addWidget(self.log)
         return holder
+
+    def play_clicked(self):
+        """Play. Linux, as the GTK launcher: an online account filled in with Play online off is asked about
+        (someone who plays offline on purpose can say not to ask again, until Play online is turned on)."""
+        app = self.backend.app
+        if self.backend.platform == 'linux' and not app.get('online') and app.get('ask_online_off', True) and \
+                str(app.get('online_npid') or '').strip():
+            from PySide6.QtWidgets import QCheckBox
+            alert = Alert(self, 'Bloodborne', 'An online account is filled in, but “Play online” is off',
+                          [('cancel', 'Cancel', False), ('offline', 'Play offline', False), ('online', 'Play online', True)])
+            again = QCheckBox(tr("Don't ask again"))
+            alert.layout().insertWidget(alert.layout().count() - 1, again, 0, Qt.AlignmentFlag.AlignCenter)
+            alert.exec()
+            if alert.choice in (None, 'cancel'):
+                return
+            switch = getattr(self, 'online_switch', None)
+            if switch is not None:
+                switch.blockSignals(True)
+                switch.setChecked(alert.choice == 'online')
+                switch.blockSignals(False)
+            if alert.choice == 'online':
+                app['ask_online_off'] = True
+            elif again.isChecked():
+                app['ask_online_off'] = False
+            self.store_app('online', alert.choice == 'online')  # saves ask_online_off with it
+        self.start_game()
 
     def start_game(self, coop=False):
         """Play: the port's --play (Play together: --play-coop) in a child process, its output in Log."""
