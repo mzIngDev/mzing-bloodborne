@@ -1,0 +1,6 @@
+# Outside the source: builds, caches, exported patches and the private working notes.
+/salida/
+/parches/
+/notas/
+/recursos/
+/.cache-compilacion-*/

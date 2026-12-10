@@ -1,0 +1,20 @@
+# mzing — Bloodborne for Linux and Windows
+
+Two native ports of Bloodborne (game version 1.09), one repository:
+
+| Folder | Port | Built on |
+|---|---|---|
+| [linux/](linux/) | **mzing for Linux** (AppImage, Steam Deck) | [ayozetr/bloodborne_linux](https://github.com/ayozetr/bloodborne_linux), itself built on [bbport](https://github.com/deadinside28/bloodborne_pc) |
+| [windows/](windows/) | **mzing for Windows** (Windows 10 and 11) | [Supermedo/bloodborne_pc](https://github.com/Supermedo/bloodborne_pc) |
+| [comun/](comun/) | What both share: the art, the Discord application, the look | |
+
+The two ports keep their own code and history (each folder came in with `git subtree`); what one
+gains is carried to the other by hand. Their READMEs say what each does and who made it:
+[linux/README.md](linux/README.md), [windows/README.md](windows/README.md).
+
+**[Download](../../releases)**: releases are tagged `linux-v…` and `windows-v…`.
+
+> **No game files are included.** You need your own decrypted dump of Bloodborne. This project is
+> not affiliated with Sony Interactive Entertainment or FromSoftware.
+
+Online play uses the Mz Server (bb.mzing.dev) by default.
