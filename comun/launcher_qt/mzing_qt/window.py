@@ -310,6 +310,10 @@ class Window(QWidget):
         summary = Group('Trophies', tr('{} of {} earned ({}%). They are kept when the game unlocks them, and '
                                        'shown in the game').format(earned, len(listed), earned * 100 // len(listed)))
         lay.addWidget(summary)
+        if self.backend.platform == 'windows':  # a new PC or Windows: the old installation's trophies
+            summary.add(self.option_row(O.Action('Bring achievements from another installation', 'From an older port '
+                                                 'folder, the drive of your old PC or shadPS4: added to yours, none '
+                                                 'removed.', [('import_trophies', 'Look for them')], O.WINDOWS)))
         lay.addSpacing(18)
         cards = Group('List')
         for t in listed:

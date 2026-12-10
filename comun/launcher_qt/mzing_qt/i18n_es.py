@@ -684,3 +684,24 @@ ES.update({  # Windows controls (windows_input.py)
     'Right Win': 'Win derecha', 'Right Meta': 'Meta derecha', 'Print Screen': 'Impr Pant', 'Scroll Lock': 'Bloq Despl',
     'Pause': 'Pausa', 'Caps Lock': 'Bloq Mayús', 'Backspace': 'Retroceso',
 })
+
+ES.update({'Look for them': 'Buscarlos'})
+
+ES.update({
+    'Bring achievements from another installation': 'Traer logros de otra instalación',
+    'From an older port folder, the drive of your old PC or shadPS4: added to yours, none removed.':
+        'De una carpeta anterior del port, el disco de tu PC anterior o shadPS4: se suman a los tuyos, sin quitar ninguno.',
+    'Looking for achievements on this PC…': 'Buscando logros en este PC…',
+    'No achievements in {} that are not here yet.': 'En {} no hay logros que no estén ya aquí.',
+    'No other installation on this PC has achievements that are not here yet.':
+        'Ninguna otra instalación de este PC tiene logros que no estén ya aquí.',
+    'Choose a folder to look in? An old port folder, a shadPS4 folder or the drive of your old PC.':
+        '¿Elegir una carpeta donde buscar? Una carpeta anterior del port, una de shadPS4 o el disco de tu PC anterior.',
+    'Choose the folder with the achievements': 'Elige la carpeta con los logros',
+    '{}: {} new here': '{}: {} nuevos aquí',
+    'Achievements found:\n\n{}\n\nAdd them to yours? Your trophies.log is copied first, and no trophy is removed.':
+        'Logros encontrados:\n\n{}\n\n¿Sumarlos a los tuyos? Antes se copia tu trophies.log, y no se quita ningún trofeo.',
+    'Could not add the achievements: {}': 'No se pudieron agregar los logros: {}',
+    'Achievements added: {} new.': 'Logros agregados: {} nuevos.',
+    'Your previous list is kept as {}.': 'Tu lista anterior se guarda como {}.',
+})

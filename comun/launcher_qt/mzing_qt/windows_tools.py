@@ -2,9 +2,10 @@
 """The Windows port's tools in the shared launcher: FSR 4's files and fsr4vk, downloaded as the Tk
 launcher's buttons do (its fsr4_missing / FSR4_BASE and fetch_fsr4vk)."""
 import threading
+from pathlib import Path
 
 from PySide6.QtCore import QObject, Qt, Signal
-from PySide6.QtWidgets import QPushButton
+from PySide6.QtWidgets import QFileDialog, QPushButton
 
 from .i18n import tr
 from .widgets import Alert, Row
@@ -109,6 +110,85 @@ class WindowsTools:
             threading.Thread(target=work, daemon=True).start()
         return self.download_row(o, status, download)
 
+    # ---- achievements from another installation (the Tk launcher's import_trophies) -------------------
+    def ask(self, body):
+        alert = Alert(self.window, 'Bloodborne', body, [('no', 'No', False), ('yes', 'Yes', True)])
+        alert.exec()
+        return alert.choice == 'yes'
+
+    def import_trophies(self, folder=None):
+        """The trophies of other installations (another port folder, shadPS4 and its forks, the Windows before, or
+        a folder the player picks) added to this port's after a copy of its trophies.log (add_unlocks). The search
+        walks folders: in a thread."""
+        port = self.port
+        if getattr(self, 'trophy_searching', False):
+            return
+        problem = port.missing_saves_folder({'user_dir': self.backend.get('app', 'user_dir') or ''})
+        if problem:
+            Alert(self.window, 'Bloodborne', problem, [('ok', 'OK', True)]).exec()
+            return
+        self.trophy_searching = True
+        self.window.toast.show_text(tr('Looking for achievements on this PC…'), 30)
+        target = Path(self.backend.get('app', 'user_dir') or port.DATA_DIR / 'user') / port.trophies.LOG_NAME
+        game = self.backend.get('app', 'game_dir') or ''
+
+        def work():
+            try:
+                records = (port.saves.trophy_records_in(folder, [target]) if folder else
+                           port.saves.trophy_records(port.PORT_DIR, game, [target]))
+                found = [(where, path, port.trophies.missing(port.trophies.read_unlocks(path), target))
+                         for where, path in records]
+            except Exception:  # a search must never take the launcher down
+                found = []
+            self.later(lambda: self.offer_trophies(found, target, folder))
+        threading.Thread(target=work, daemon=True).start()
+
+    def offer_trophies(self, found, target, folder):
+        port, trophies = self.port, self.port.trophies
+        self.trophy_searching = False
+        self.window.toast.hide()
+        have = trophies.read_log(target)
+        found = [(where, path, unlocks) for where, path, unlocks in found if set(unlocks) - set(have)]
+        if not found:
+            text = (tr('No achievements in {} that are not here yet.').format(folder) if folder else
+                    tr('No other installation on this PC has achievements that are not here yet.'))
+            if self.ask(text + '\n\n' + tr('Choose a folder to look in? An old port folder, a shadPS4 folder or the '
+                                            'drive of your old PC.')):
+                chosen = QFileDialog.getExistingDirectory(self.window, tr('Choose the folder with the achievements'),
+                                                          str(Path.home()))
+                if chosen:
+                    self.import_trophies(Path(chosen))
+            return
+        lines = '\n'.join('• ' + tr('{}: {} new here').format(where, len(set(unlocks) - set(have))) + f'\n   {path}'
+                          for where, path, unlocks in found)
+        if not self.ask(tr('Achievements found:\n\n{}\n\nAdd them to yours? Your trophies.log is copied first, and no '
+                           'trophy is removed.').format(lines)):
+            return
+        union = {}
+        for _where, _path, unlocks in found:
+            for trophy, when in unlocks.items():
+                union[trophy] = min(when, union.get(trophy, when))
+        if port.missing_saves_folder({'user_dir': self.backend.get('app', 'user_dir') or ''}):  # its drive went away
+            return
+        try:
+            if not self.backend.get('app', 'user_dir'):  # only this port's own user/ before a first start
+                target.parent.mkdir(parents=True, exist_ok=True)
+            added, copy = trophies.add_unlocks(union, target)
+            tracker = trophies.Tracker(target.parent)  # a platinum the added ones complete, as the Tk launcher
+            tracker.refresh_log()
+            tracker.award_platinum()
+        except OSError as error:
+            Alert(self.window, 'Bloodborne', tr('Could not add the achievements: {}').format(error),
+                  [('ok', 'OK', True)]).exec()
+            return
+        done = tr('Achievements added: {} new.').format(added)
+        if copy:
+            done += '\n\n' + tr('Your previous list is kept as {}.').format(copy)
+        Alert(self.window, 'Bloodborne', done, [('ok', 'OK', True)]).exec()
+        self.window.show_trophies()
+
+    ACTIONS = {'import_trophies': lambda self: self.import_trophies()}
+
     # ---- controls (windows_input.py: input.ini) -------------------------------------------------
     def input(self):
         if getattr(self, '_input', None) is None:
@@ -124,4 +204,3 @@ class WindowsTools:
             **{f'mouse_{key}': lambda self, o: self.input().mouse_row(o)
                for key in ('enabled', 'stick', 'camera', 'camera_sensitivity', 'speed', 'speed_offset',
                            'sensitivity_y', 'invert_x', 'invert_y')}}
-    ACTIONS = {}
