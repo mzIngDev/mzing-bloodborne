@@ -532,6 +532,11 @@ NOTES['1.9.9'] = (
         'could hide the NVIDIA card ("no graphics card found").',
      ])])
 
+NOTES['0.1.2'] = (
+    None,
+    [('Seamless co-op', [
+        "The Kin Bell and the Bloodlust Bell ring in the Hunter's Dream while you are connected to the server.",
+     ])])
 NOTES['0.1.1'] = (
     None,
     [('In the game', [

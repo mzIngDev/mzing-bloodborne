@@ -2697,13 +2697,15 @@ class LauncherWindow(Adw.ApplicationWindow):
         target = appimage or str(PORT_DIR / "launcher" / "bb-launcher.sh")
         icon = PORT_DIR / "launcher" / "bloodborne.png"
         if appimage:
-            # The AppImage's mount is gone once it closes: the icon is kept in the data folder.
-            try:
-                kept = DATA_DIR / "bloodborne.png"
-                kept.write_bytes(icon.read_bytes())
-                icon = kept
-            except OSError:
-                pass
+            # The AppImage's mount is gone once it closes: the icon is kept beside the AppImage
+            # (mzing.png, as compilar.sh installs it), else in the data folder.
+            for kept in (Path(appimage).parent / "mzing.png", DATA_DIR / "bloodborne.png"):
+                try:
+                    kept.write_bytes(icon.read_bytes())
+                    icon = kept
+                    break
+                except OSError:
+                    pass
         desktop = where == "desktop"
         folder = bbport_shortcut.desktop_dir() if desktop else bbport_shortcut.applications_dir()
         try:

@@ -655,3 +655,8 @@ else()
     target_include_directories(scaled-motion-debug-test PRIVATE .. shim shadps4 ${SHADER_INCLUDE})
     target_link_libraries(scaled-motion-debug-test PRIVATE bbgpu)
 endif()
+
+# bbport: the .rc files read the icon, which CMake does not track: rebuild the programs when it changes.
+set_source_files_properties(../packaging/windows/play.rc ../packaging/windows/bb-probe.rc
+    ../packaging/windows/bb-gpu-capabilities.rc PROPERTIES
+    OBJECT_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../launcher/bloodborne.ico)
