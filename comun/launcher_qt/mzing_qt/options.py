@@ -249,6 +249,8 @@ MODS = [
         folder('mods_dir', 'Mods folder', 'Empty: the launcher\'s own'),
     ]),
     GroupSpec('Included mods', 'Mods that come with mzing, laid under your own mods', [
+        Option('ui_2k', 'Mz UI 2K', 'Sharper menus, icons and item pictures for 1440p and 4K. Downloads its '
+               'textures (165 MB) the first time; applies when the game starts'),
         app_switch('jump_on_l3', 'Jump on L3 (mod)', 'L3 jumps, R1 in the air attacks, and you can let go of '
                    'ladders. "Jump on L3 - Modern" by its author on Nexus Mods (nexusmods.com/bloodborne/mods/156); support '
                    'them at ko-fi.com/n3r4_'),

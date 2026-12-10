@@ -33,6 +33,7 @@ class Relay(QObject):
     progress = Signal(str)
     installed = Signal(str)  # '' or the error
     line = Signal(str)
+    ui_2k = Signal(str)  # '' or the error
     ended = Signal(int)
 
 
@@ -102,6 +103,7 @@ class Window(QWidget):
         self.relay.installed.connect(self.update_installed)
         self.relay.line.connect(self.log.appendPlainText)
         self.relay.ended.connect(self.game_ended)
+        self.relay.ui_2k.connect(self.ui_2k_done)
         if backend.app.get('check_updates', True):
             QTimer.singleShot(1500, self.check_update)
 
@@ -129,6 +131,41 @@ class Window(QWidget):
         check.clicked.connect(lambda: self.check_update(manual=True))
         links.add(Row('Updates', 'Ask GitHub for a newer version', check))
         return self.page([head, links])
+
+    # ---- Mz UI 2K -------------------------------------------------------------------------------
+    def ui_2k_switched(self, switch, on):
+        if not on or self.backend.ui_2k_ready():
+            self.backend.set('ini', 'ui_2k', '1' if on else '0')
+            return
+        switch.setEnabled(False)
+
+        def progress(done, total):
+            self.relay.progress.emit(f'Mz UI 2K: downloading… {done * 100 // total} %' if total else
+                                     f'Mz UI 2K: downloading… {done >> 20} MB')
+
+        def work():
+            try:
+                self.backend.install_ui_2k(progress)
+                error = ''
+            except Exception as failure:  # a broken reply is no OSError either: the switch comes back off
+                error = str(getattr(failure, 'reason', None) or failure)
+            self.relay.ui_2k.emit(error)
+
+        self.ui_2k_switch = switch
+        threading.Thread(target=work, daemon=True).start()
+
+    def ui_2k_done(self, error):
+        switch = self.ui_2k_switch
+        switch.setEnabled(True)
+        if error:
+            switch.blockSignals(True)
+            switch.setChecked(False)
+            switch.blockSignals(False)
+            switch.set_knob(0.0)
+            self.toast.show_text(f'Mz UI 2K could not be downloaded: {error}', 8)
+            return
+        self.backend.set('ini', 'ui_2k', '1')
+        self.toast.show_text('Mz UI 2K is ready: it applies when the game starts', 6)
 
     # ---- mods -----------------------------------------------------------------------------------
     def show_mods(self):
@@ -436,7 +473,10 @@ class Window(QWidget):
         if o.kind == 'switch':
             on = current in (o.on, True, '1', 1)
             control = Switch(on)
-            control.toggled.connect(lambda v, o=o, key=key: self.store(o, key, o.on if v else o.off))
+            if key == 'ui_2k':  # its textures come first
+                control.toggled.connect(lambda v, control=control: self.ui_2k_switched(control, v))
+            else:
+                control.toggled.connect(lambda v, o=o, key=key: self.store(o, key, o.on if v else o.off))
         elif o.kind == 'combo':
             choices = o.choices_for(platform) or []
             control = Combo(choices, str(current) if store == 'ini' else current)

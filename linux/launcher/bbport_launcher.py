@@ -332,6 +332,7 @@ INI_DEFAULTS = {
     "upscaler": "fsr4",
     "display": "monitor",  # the game's defaults (gpu/shim/bbport_settings.h)
     "camera_fade": "1",
+    "ui_2k": "0",  # Mz UI 2K: its textures (extras/ui_2k in the data folder) and icon atlas patch
     "preset": "4",
     "sharpen": "1",
     "sharpness": "0.50",

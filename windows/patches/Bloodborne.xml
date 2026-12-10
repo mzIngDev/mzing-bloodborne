@@ -3503,4 +3503,25 @@
             <Line Type="bytes" Address="0x054BF080" Value="3D86010000752C803D724C6100007423488B0DE1F747004885C97417483B59607511488B3D374B3200BE01000000E9976695FC488B8BC8010000E9395295FC"/>
         </PatchList>
     </Metadata>
+    <Metadata Title="Bloodborne" Name="Icon atlas cells x1.5 (Mz UI 2K)" Note="Menu icon atlases cut in 120 px cells instead of 80 (MENU_Icon upscaled x1.5), item pictures cut at 532 instead of 400 (MENU_Knowledge upscaled 400 to 532). Needed by the Mz UI 2K mod (bbport.ini ui_2k, with its textures); without that mod the icons come out wrong." Author="Mz (bb-texturas-2k)" PatchVer="1.00" AppVer="01.09" AppElf="eboot.bin" isEnabled="false">
+        <PatchList>
+            <!-- icon rect function: col * 80, row * 80, + 80 (two code paths); 0x50 -> 0x78 -->
+            <Line Type="bytes" Address="0x01ed3126" Value="78"/>
+            <Line Type="bytes" Address="0x01ed3129" Value="78"/>
+            <Line Type="bytes" Address="0x01ed3136" Value="78"/>
+            <Line Type="bytes" Address="0x01ed3139" Value="78"/>
+            <Line Type="bytes" Address="0x01ed31f9" Value="78"/>
+            <Line Type="bytes" Address="0x01ed31fc" Value="78"/>
+            <Line Type="bytes" Address="0x01ed3209" Value="78"/>
+            <Line Type="bytes" Address="0x01ed320c" Value="78"/>
+            <!-- third copy of the same calculation (0x1ad33a2) -->
+            <Line Type="bytes" Address="0x01ed3406" Value="78"/>
+            <Line Type="bytes" Address="0x01ed3409" Value="78"/>
+            <Line Type="bytes" Address="0x01ed3416" Value="78"/>
+            <Line Type="bytes" Address="0x01ed3419" Value="78"/>
+            <!-- item picture rect (0,0)-(400,400) -> (532,532) for MENU_Knowledge upscaled 400 to 532 (movabs rdi imm64);
+                 goes with MENU_DummyItemKnowledgeIcon declared 532x532 in the mod's .gfx -->
+            <Line Type="bytes" Address="0x01ed389f" Value="1402000014020000"/>
+        </PatchList>
+    </Metadata>
 </Patch>

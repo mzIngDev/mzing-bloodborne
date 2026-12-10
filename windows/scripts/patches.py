@@ -64,6 +64,7 @@ EFFECTS={
     'tweak_easy_run':(None,'Sensitive Analog Input (easier to run)'),
     'tweak_ragdoll':(None,'DS1-like physics'),
     'tweak_l3_run_jump':(None,'L3 Run-Jump'),
+    'ui_2k':(None,'Icon atlas cells x1.5 (Mz UI 2K)'),  # with the textures (extras/ui_2k in the data folder)
     'tweak_circle_confirm':(None,'Circle Confirm (Japanese/Asian button layout)'),
 }
 # model_lod: -2 highest, 0 the game's, 1 lower, 2 lowest.

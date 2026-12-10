@@ -63,6 +63,7 @@ EFFECTS={
     'tweak_easy_run':(None,'Sensitive Analog Input (easier to run)'),
     'tweak_ragdoll':(None,'DS1-like physics'),
     'tweak_l3_run_jump':(None,'L3 Run-Jump'),
+    'ui_2k':(None,'Icon atlas cells x1.5 (Mz UI 2K)'),  # with the textures (extras/ui_2k in the data folder)
     # Loading and smoothness (from droogie/bbhost); the first two are on unless turned off.
     'tweak_quick_reentry':(None,'Quick Re-entry'),
     'tweak_fast_deflate':(None,'Fast Run-time Deflate'),

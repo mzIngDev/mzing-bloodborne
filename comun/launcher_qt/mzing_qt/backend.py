@@ -194,3 +194,47 @@ class Backend:
         config.parent.mkdir(parents=True, exist_ok=True)
         config.write_text(json.dumps({'order': [n for n, _a in listed], 'disabled': disabled}, indent=2,
                                      ensure_ascii=False) + '\n', encoding='utf-8')
+
+    # ---- Mz UI 2K -------------------------------------------------------------------------------
+    # The textures, a release asset of their own (they are not in the packages); the icon atlas patch
+    # is in each port's patches/Bloodborne.xml, applied while bbport.ini ui_2k=1.
+    UI_2K_URL = 'https://github.com/mzIngDev/mzing-bloodborne/releases/download/mz-ui-2k-v1/mz-ui-2k.zip'
+    UI_2K_SHA256 = 'b680eab905016319d9bf143aff0430fc105a848b246fc460e90818ff9b6632c4'
+
+    def ui_2k_dir(self):
+        return self.port.DATA_DIR / 'extras' / 'ui_2k'
+
+    def ui_2k_ready(self):
+        return (self.ui_2k_dir() / 'dvdroot_ps4').is_dir()
+
+    def install_ui_2k(self, progress, url=None, digest=None):
+        """Downloads the textures, checks them against UI_2K_SHA256 and unpacks them into
+        <data>/extras/ui_2k, whole or not at all; progress(done, total). Raises OSError or ValueError."""
+        import hashlib
+        import shutil
+        import tempfile
+        import urllib.request
+        import zipfile
+        target = self.ui_2k_dir()
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=target.parent, prefix='.ui_2k-') as work:
+            archive = Path(work) / 'mz-ui-2k.zip'
+            request = urllib.request.Request(url or self.UI_2K_URL, headers={'User-Agent': 'mzing-launcher'})
+            sha = hashlib.sha256()
+            with urllib.request.urlopen(request, timeout=60) as reply, open(archive, 'wb') as out:
+                total, done = int(reply.headers.get('Content-Length') or 0), 0
+                while chunk := reply.read(1 << 20):
+                    out.write(chunk)
+                    sha.update(chunk)
+                    done += len(chunk)
+                    progress(done, total)
+            if sha.hexdigest() != (digest or self.UI_2K_SHA256):
+                raise ValueError('the download is not the expected file (SHA-256 differs)')
+            unpacked = Path(work) / 'ui_2k'
+            with zipfile.ZipFile(archive) as package:
+                for name in package.namelist():  # only dvdroot_ps4/..., never outside the folder
+                    if not name.startswith('dvdroot_ps4/') or '..' in Path(name).parts:
+                        raise ValueError(f'unexpected file in the download: {name}')
+                package.extractall(unpacked)
+            shutil.rmtree(target, ignore_errors=True)
+            unpacked.rename(target)

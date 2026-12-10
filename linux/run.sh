@@ -111,6 +111,13 @@ if [[ -n $gestures_layer ]]; then ui_mods=${ui_mods:+$ui_mods:}$gestures_layer; 
 # Jump on L3 - Modern (Enhanced), Nexus Mods 156 (extras/jump_on_l3/CREDITS.txt): the player's
 # action script, a layer under the mods while the launcher's switch is on (BB_JUMP_ON_L3=1).
 if [[ ${BB_JUMP_ON_L3:-0} == 1 && -d extras/jump_on_l3 ]]; then ui_mods=${ui_mods:+$ui_mods:}$PWD/extras/jump_on_l3; fi
+# Mz UI 2K: its textures (downloaded by the launcher into the data folder's extras/ui_2k) while
+# bbport.ini ui_2k=1, which also applies its icon atlas patch (patches.py). Bash builtins only.
+ui_2k=0
+if [[ -f $BB_CONFIG ]]; then
+    while IFS= read -r line || [[ -n $line ]]; do [[ $line =~ ^ui_2k=(.*)$ ]] && ui_2k=${BASH_REMATCH[1]}; done < "$BB_CONFIG"
+fi
+if [[ $ui_2k == 1 && -d $data/extras/ui_2k ]]; then ui_mods=${ui_mods:+$ui_mods:}$(cd "$data/extras/ui_2k" && pwd); fi
 game=$("$PYTHON" scripts/mods.py "$game" --out "$out" \
     --mods-dir "${BB_MODS_DIR:-$data/mods}" --config "${BB_MODS_CONFIG:-$data/mods.json}" \
     --enabled "${BB_MODS_ENABLED:-1}" --ui-mods "$ui_mods" \
