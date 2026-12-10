@@ -1,6 +1,6 @@
 """Makes mzing's icon (the blood moon of the launcher's art, round, on a dark rounded tile) as .ico
 and .png from launcher/assets/background.jpg. Needs Pillow.
-usage: make_icon.py launcher/bloodborne.ico launcher/bloodborne.png"""
+usage: make_icon.py launcher/bloodborne.ico launcher/bloodborne.png [linux/launcher/bloodborne.png (256 px)]"""
 import sys
 from pathlib import Path
 
@@ -37,3 +37,5 @@ def icon(size):
 images = [icon(size) for size in SIZES]
 images[-1].save(sys.argv[1], sizes=[(s, s) for s in SIZES], append_images=images[:-1])
 icon(128).save(sys.argv[2])
+if len(sys.argv) > 3:  # the Linux port's icon: the same, larger for the applications menu
+    icon(256).save(sys.argv[3])

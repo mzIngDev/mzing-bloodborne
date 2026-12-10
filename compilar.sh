@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Compila los ports de mzing con podman: ./compilar.sh (los dos, Linux y luego Windows) | linux | windows
-#   linux:   contenedor de Arch, como sus releases. Deja el AppImage en salida/ y lo instala en Quiver
-#            (QUIVER_DIR cambia la carpeta). Si esa versión (commit y cambios locales) ya está compilada,
-#            solo la instala; para recompilarla igual, borrar salida/.linux-version.
+#   linux:   contenedor de Arch, como sus releases. Deja el AppImage en salida/ y lo instala en
+#            ~/.local/share/mzing-bloodborne (MZING_DIR cambia la carpeta), con su ícono y su entrada en el
+#            menú de aplicaciones. Si esa versión (commit y cambios locales) ya está compilada, solo la
+#            instala; para recompilarla igual, borrar salida/.linux-version.
 #   windows: compilación cruzada (windows/packaging/cross). Deja el zip en salida/.
 # El contenedor monta el repo entero (los submódulos tienen su .git en .git/modules de la raíz).
 set -euo pipefail
@@ -36,7 +37,7 @@ fi
 
 readonly RESULTADO="$CARPETA/salida/mzing-bloodborne-x86_64.AppImage"
 readonly MARCA="$CARPETA/salida/.linux-version"
-readonly QUIVER_DIR="${QUIVER_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/com.quiverlauncher.app/apps/Bloodborne-BloodborneForLinux}"
+readonly INSTALADO="${MZING_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mzing-bloodborne}"
 
 # El commit más una huella de los cambios sin commit y los archivos nuevos de linux/.
 version_fuente() (
@@ -46,11 +47,16 @@ version_fuente() (
 )
 
 instalar() {
-	[[ -d "$QUIVER_DIR" ]] || { echo "ERROR: no existe la carpeta de Quiver: $QUIVER_DIR (el AppImage está en $RESULTADO)" >&2; exit 1; }
-	local destino="$QUIVER_DIR/Bloodborne-bbport-x86_64.AppImage"
+	mkdir -p "$INSTALADO"
+	local destino="$INSTALADO/mzing-bloodborne-x86_64.AppImage" icono="$INSTALADO/mzing.png"
 	# Se renombra encima: un AppImage abierto sigue andando desde su archivo.
 	install -m755 "$RESULTADO" "$destino.nuevo"
 	mv -f "$destino.nuevo" "$destino"
+	install -m644 "$FUENTE/launcher/bloodborne.png" "$icono"
+	# La misma entrada que escribe el botón «Menú de aplicaciones» del launcher (bbport_shortcut).
+	python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import bbport_shortcut as s
+print(s.write_entry(s.applications_dir(), sys.argv[2], sys.argv[3]))' "$FUENTE/launcher" "$destino" "$icono" |
+		sed 's/^/==> Menú de aplicaciones: /'
 	echo "==> Instalado: $destino"
 }
 
