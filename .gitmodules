@@ -1,0 +1,28 @@
+[submodule "linux/gpu/third_party/fsr-vulkan"]
+	path = linux/gpu/third_party/fsr-vulkan
+	url = https://github.com/FireBurn/FSR-Vulkan.git
+	ignore = dirty
+[submodule "linux/gpu/third_party/imgui"]
+	path = linux/gpu/third_party/imgui
+	url = https://github.com/ocornut/imgui.git
+[submodule "linux/third_party/LibAtrac9"]
+	path = linux/third_party/LibAtrac9
+	url = https://github.com/Thealexbarney/LibAtrac9.git
+[submodule "windows/gpu/third_party/fsr-vulkan"]
+	path = windows/gpu/third_party/fsr-vulkan
+	url = https://github.com/FireBurn/FSR-Vulkan.git
+[submodule "windows/gpu/third_party/imgui"]
+	path = windows/gpu/third_party/imgui
+	url = https://github.com/ocornut/imgui.git
+[submodule "windows/third_party/LibAtrac9"]
+	path = windows/third_party/LibAtrac9
+	url = https://github.com/Thealexbarney/LibAtrac9.git
+[submodule "windows/gpu/third_party/magic_enum"]
+	path = windows/gpu/third_party/magic_enum
+	url = https://github.com/Neargye/magic_enum.git
+[submodule "windows/gpu/third_party/miniz"]
+	path = windows/gpu/third_party/miniz
+	url = https://github.com/richgel999/miniz.git
+[submodule "windows/gpu/third_party/xbyak"]
+	path = windows/gpu/third_party/xbyak
+	url = https://github.com/herumi/xbyak.git

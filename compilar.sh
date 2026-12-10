@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Compila un port de mzing con podman: ./compilar.sh linux | windows
+#   linux:   contenedor de Arch, como sus releases. Deja el AppImage en salida/ y lo instala en Quiver
+#            (QUIVER_DIR cambia la carpeta). Si esa versión (commit y cambios locales) ya está compilada,
+#            solo la instala; para recompilarla igual, borrar salida/.linux-version.
+#   windows: compilación cruzada (windows/packaging/cross). Deja el zip en salida/.
+# El contenedor monta el repo entero (los submódulos tienen su .git en .git/modules de la raíz).
+set -euo pipefail
+
+readonly CARPETA="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+readonly PORT="${1:-}"
+[[ "$PORT" == linux || "$PORT" == windows ]] || { echo "uso: $0 linux|windows" >&2; exit 1; }
+command -v podman > /dev/null || { echo "ERROR: falta podman (sudo pacman -S podman)" >&2; exit 1; }
+readonly FUENTE="$CARPETA/$PORT"
+readonly CACHE="$CARPETA/.cache-compilacion-$PORT"
+mkdir -p "$CACHE" "$CARPETA/salida"
+
+contenedor() {  # imagen, comando
+	podman run --rm --network host --userns=keep-id -e HOME=/home/builder \
+		-v "$CARPETA":/src -v "$CACHE":/home/builder -w "/src/$PORT" "$1" bash -c "$2"
+}
+
+if [[ "$PORT" == windows ]]; then
+	podman build --network host -t bbport-pc-cross "$FUENTE/packaging/cross"
+	contenedor bbport-pc-cross 'bash packaging/cross/build.sh'
+	mv -f "$FUENTE/dist/mzing-bloodborne-windows.zip" "$CARPETA/salida/mzing-bloodborne-windows-x64.zip"
+	echo "==> Listo: $CARPETA/salida/mzing-bloodborne-windows-x64.zip"
+	exit 0
+fi
+
+readonly RESULTADO="$CARPETA/salida/mzing-bloodborne-x86_64.AppImage"
+readonly MARCA="$CARPETA/salida/.linux-version"
+readonly QUIVER_DIR="${QUIVER_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/com.quiverlauncher.app/apps/Bloodborne-BloodborneForLinux}"
+
+# El commit más una huella de los cambios sin commit y los archivos nuevos de linux/.
+version_fuente() (
+	cd -- "$FUENTE"
+	git rev-parse HEAD:linux
+	{ git diff --binary HEAD -- .; git ls-files -z -o --exclude-standard -- . | xargs -0r sha256sum; } | sha256sum
+)
+
+instalar() {
+	[[ -d "$QUIVER_DIR" ]] || { echo "ERROR: no existe la carpeta de Quiver: $QUIVER_DIR (el AppImage está en $RESULTADO)" >&2; exit 1; }
+	local destino="$QUIVER_DIR/Bloodborne-bbport-x86_64.AppImage"
+	# Se renombra encima: un AppImage abierto sigue andando desde su archivo.
+	install -m755 "$RESULTADO" "$destino.nuevo"
+	mv -f "$destino.nuevo" "$destino"
+	echo "==> Instalado: $destino"
+}
+
+version="$(version_fuente)"
+if [[ -s "$RESULTADO" && -f "$MARCA" && "$(<"$MARCA")" == "$version" ]]; then
+	echo "==> Esa versión ya está compilada"
+	instalar
+	exit 0
+fi
+# Nombre completo de la imagen base: podman no siempre resuelve los cortos.
+sed 's|^FROM archlinux:|FROM docker.io/library/archlinux:|' "$FUENTE/packaging/appimage-arch.Dockerfile" |
+	podman build --network host -t bbport-appimage-arch -f - "$FUENTE/packaging"
+contenedor bbport-appimage-arch 'set -euo pipefail; bash build.sh; bash tools/build_dlss.sh; bash packaging/appimage-sharun.sh'
+cp "$FUENTE/dist/mzing-bloodborne-x86_64.AppImage" "$RESULTADO.nuevo"
+mv -f "$RESULTADO.nuevo" "$RESULTADO"
+# La versión que había al empezar: si el código cambió mientras tanto, la próxima vez recompila.
+echo "$version" > "$MARCA"
+echo "==> Listo: $RESULTADO"
+instalar
