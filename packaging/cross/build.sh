@@ -3,7 +3,7 @@
 # The Windows package built on Linux, in the bbport-pc-cross container (packaging/cross/Dockerfile;
 # ../../compilar.sh runs it): build.sh's MINGW branch with llvm-mingw and the CLANG64 sysroot, then
 # packaging/windows/package.sh's steps with Linux tools (llvm-objdump for the DLLs, Wine's Windows
-# Python for PyInstaller). Leaves dist/bbport-windows.zip.
+# Python for PyInstaller). Leaves dist/mzing-bloodborne-windows.zip.
 set -euo pipefail
 cd -- "$(dirname -- "$0")/../.."
 sysroot=/opt/sysroot/clang64
@@ -151,6 +151,6 @@ find "$dest" -name __pycache__ -prune -exec rm -r {} +
 python3 scripts/package_files.py --write "$dest" "$(sed -n "s/^VERSION = '\(.*\)'$/\1/p" launcher/bbport_launcher_win.py)"
 mkdir -p dist
 cp out/fsr4vk/fsr4vk-v0.4.3-amdfix-src.zip dist/
-rm -f dist/bbport-windows.zip
-python3 -c "import shutil; shutil.make_archive('dist/bbport-windows', 'zip', 'out/stage')"
-du -sh "$dest" dist/bbport-windows.zip
+rm -f dist/mzing-bloodborne-windows.zip
+python3 -c "import shutil; shutil.make_archive('dist/mzing-bloodborne-windows', 'zip', 'out/stage')"
+du -sh "$dest" dist/mzing-bloodborne-windows.zip

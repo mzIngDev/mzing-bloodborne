@@ -143,12 +143,12 @@ TOPICS = {
          'Exclusions > Add or remove exclusions > Add an exclusion > Folder: the port folder (the one with '
          'Bloodborne.exe).',
          'Another antivirus (Avast, Norton, …): add the port folder to its exceptions there.',
-         'Still there: move the port to a plain folder like C:\\Games\\BBPort.']),
+         'Still there: move the port to a plain folder like C:\\Games\\mzing.']),
     'location': (
         'The port is in a synced or protected folder',
         'OneDrive (Desktop and Documents often are synced) and Program Files lock or move files while the port '
         'writes them.',
-        ['Move the whole port folder to a plain folder like C:\\Games\\BBPort and start Bloodborne.exe from there.']),
+        ['Move the whole port folder to a plain folder like C:\\Games\\mzing and start Bloodborne.exe from there.']),
     'other_install': (
         'A folder of another installation is in use',
         "The mods or cache folder in the launcher's settings lies in another port folder (an earlier version or a "

@@ -206,15 +206,15 @@ HELP = {'de': {
         'mit Bloodborne.exe).',
     'Another antivirus (Avast, Norton, …): add the port folder to its exceptions there.':
         'Anderer Virenscanner (Avast, Norton, …): Trag den Port-Ordner dort als Ausnahme ein.',
-    'Still there: move the port to a plain folder like C:\\Games\\BBPort.':
-        'Immer noch: Verschiebe den Port in einen einfachen Ordner wie C:\\Games\\BBPort.',
+    'Still there: move the port to a plain folder like C:\\Games\\mzing.':
+        'Immer noch: Verschiebe den Port in einen einfachen Ordner wie C:\\Games\\mzing.',
     'The port is in a synced or protected folder': 'Der Port liegt in einem synchronisierten oder geschützten Ordner',
     'OneDrive (Desktop and Documents often are synced) and Program Files lock or move files while the port writes '
     'them.':
         'OneDrive (Desktop und Dokumente werden oft synchronisiert) und „Programme“ sperren oder verschieben Dateien, '
         'während der Port sie schreibt.',
-    'Move the whole port folder to a plain folder like C:\\Games\\BBPort and start Bloodborne.exe from there.':
-        'Verschiebe den ganzen Port-Ordner in einen einfachen Ordner wie C:\\Games\\BBPort und starte Bloodborne.exe '
+    'Move the whole port folder to a plain folder like C:\\Games\\mzing and start Bloodborne.exe from there.':
+        'Verschiebe den ganzen Port-Ordner in einen einfachen Ordner wie C:\\Games\\mzing und starte Bloodborne.exe '
         'von dort.',
     "The graphics card's memory runs full": 'Der Grafikspeicher läuft voll',
     'Cards with 6 GB or less, or the log says ErrorOutOfDeviceMemory or "memory pressure": textures no longer fit, '

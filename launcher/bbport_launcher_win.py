@@ -876,7 +876,7 @@ def save_ini(values, lines):
                 continue
         out.append(line)
     if not lines:
-        out.append('# bbport settings (in-game menu: Insert / L3+R3)')
+        out.append('# mzing settings (in-game menu: Insert / L3+R3)')
     out += [f'{key}={value}' for key, value in values.items() if key not in written]
     textfile.write(ini_path(), '\n'.join(out) + '\n')
 
@@ -1652,7 +1652,7 @@ class Launcher(bbport_setup.SetupMixin, bbport_help.HelpMixin, bbport_search.Sea
         self.tracker = trophies.Tracker(self.trophy_dir())
         self.init_hardware()
         self.trophies_loaded, self.toasts = False, []
-        root.title('Bloodborne — bbport')
+        root.title('Bloodborne — mzing')
         root.configure(bg=BG)
         self.dpi = root.winfo_fpixels('1i') / 96.0
         # Never taller or wider than the screen (a 1080p laptop at 150 % has about 1280 × 670 points).
@@ -1691,10 +1691,10 @@ class Launcher(bbport_setup.SetupMixin, bbport_help.HelpMixin, bbport_search.Sea
         self.messagebox.showwarning('Bloodborne', _(
             'The port runs from a temporary folder ({}), as when it is started from inside a zip or rar file. That '
             'folder is deleted when the archive closes, and your saves with it.\n\nExtract the port to a folder '
-            'first (like C:\\Games\\BBPort) and start Bloodborne.exe from there.',
+            'first (like C:\\Games\\mzing) and start Bloodborne.exe from there.',
             'Порт запущен из временной папки ({}), как при запуске прямо из zip- или rar-архива. Эта папка '
             'удаляется, когда архив закрывается, а вместе с ней и ваши сохранения.\n\nСначала распакуйте порт '
-            'в папку (например, C:\\Games\\BBPort) и запускайте Bloodborne.exe оттуда.').format(PORT_DIR))
+            'в папку (например, C:\\Games\\mzing) и запускайте Bloodborne.exe оттуда.').format(PORT_DIR))
 
     def callback_error(self, kind, value, trace):
         """Tk's handler for an error in a button's or a timer's code. Its own printed to a console the packaged
@@ -1733,10 +1733,10 @@ class Launcher(bbport_setup.SetupMixin, bbport_help.HelpMixin, bbport_search.Sea
             self.messagebox.showerror('Bloodborne', _(
                 'Your settings could not be saved, so the game cannot start with them.\n\nFile: {}\nFolder: {}\n'
                 'Windows says: {}\n\nFree up space on that drive, or move the port to a folder you can write to '
-                '(like C:\\Games\\BBPort).',
+                '(like C:\\Games\\mzing).',
                 'Не удалось сохранить настройки, поэтому игра не может запуститься с ними.\n\nФайл: {}\nПапка: {}\n'
                 'Windows сообщает: {}\n\nОсвободите место на этом диске или переместите порт в папку, доступную '
-                'для записи (например, C:\\Games\\BBPort).').format(path.name, path.parent, error.strerror or error))
+                'для записи (например, C:\\Games\\mzing).').format(path.name, path.parent, error.strerror or error))
             return False
         return True
 
@@ -2275,7 +2275,7 @@ class Launcher(bbport_setup.SetupMixin, bbport_help.HelpMixin, bbport_search.Sea
         words.pack(side='left', fill='x')
         tk.Label(words, text='BLOODBORNE', bg=BG, fg=theme.TEXT_STRONG, font=(theme.HEAD_BOLD, 14)).pack(anchor='w')
         tk.Label(words, text='PC PORT', bg=BG, fg=GOLD, font=(theme.HEAD, 8)).pack(anchor='w')
-        self.byline = tk.Label(side, text=_('by Super Medo') + f'  ·  v{VERSION_TEXT}' +
+        self.byline = tk.Label(side, text='mzing' + f'  ·  v{VERSION_TEXT}' +
                                ('\n' + _('co-op test build') if COOP_TEST else ''),
                                bg=BG, fg=MUTED, justify='left', font=(theme.BODY, 9))
         self.byline_pads = ((px(2), px(8)), (0, px(4)))  # its gaps under the full head and the narrower ones

@@ -195,9 +195,9 @@ SETUP = {'de': {
         'Es fehlt: {}. Entpacke das Basisspiel vollständig in diesen Ordner.',
     'sce_module, sce_sys and dvdroot_ps4 are there.': 'sce_module, sce_sys und dvdroot_ps4 sind vorhanden.',
     'The port is in {}: synced folders like OneDrive and Program Files cause problems. Move it to a plain folder '
-    'like C:\\Games\\BBPort.':
+    'like C:\\Games\\mzing.':
         'Der Port liegt in {}: Synchronisierte Ordner wie OneDrive und der Programme-Ordner machen Probleme. '
-        'Verschiebe ihn in einen einfachen Ordner wie C:\\Games\\BBPort.',
+        'Verschiebe ihn in einen einfachen Ordner wie C:\\Games\\mzing.',
     'How to prepare the game folder (once)': 'So bereitest du den Spielordner vor (einmalig)',
     'Put the base game and the 1.09 update into two new, empty folders.':
         'Lege das Grundspiel und das Update 1.09 in zwei neue, leere Ordner.',

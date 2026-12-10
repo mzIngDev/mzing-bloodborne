@@ -2337,7 +2337,7 @@ def game_checks(folder):
     port = str(L.PORT_DIR)
     if 'onedrive' in port.lower() or 'program files' in port.lower():
         checks.append(('warn', _('The port is in {}: synced folders like OneDrive and Program Files cause '
-                                 'problems. Move it to a plain folder like C:\\Games\\BBPort.').format(port)))
+                                 'problems. Move it to a plain folder like C:\\Games\\mzing.').format(port)))
     return checks, not missing
 
 

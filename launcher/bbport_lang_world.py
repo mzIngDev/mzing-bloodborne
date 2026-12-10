@@ -532,8 +532,8 @@ WORLD = {
             'Монитор {}',
         'Monitor {} (not connected: the main monitor is used)':
             'Монитор {} (не подключён: используется основной монитор)',
-        'Move the whole port folder to a plain folder like C:\\Games\\BBPort and start Bloodborne.exe from there.':
-            'Переместите всю папку порта в простую папку, например C:\\Games\\BBPort, и запускайте Bloodborne.exe оттуда.',
+        'Move the whole port folder to a plain folder like C:\\Games\\mzing and start Bloodborne.exe from there.':
+            'Переместите всю папку порта в простую папку, например C:\\Games\\mzing, и запускайте Bloodborne.exe оттуда.',
         'Narrower than 16:9: the picture may look stretched.':
             'Уже 16:9: картинка может выглядеть растянутой.',
         'Needs the boss saves of the mod “{}” (Nexus Mods, free with an account): download “{}”, unpack it, then choose its folder.':
@@ -910,8 +910,8 @@ WORLD = {
             'Всё ещё чёрный экран: обновите драйвер видеокарты и перезагрузите ПК.',
         'Still stuck?':
             'Всё ещё не получается?',
-        'Still there: move the port to a plain folder like C:\\Games\\BBPort.':
-            'Не помогло: переместите порт в простую папку, например C:\\Games\\BBPort.',
+        'Still there: move the port to a plain folder like C:\\Games\\mzing.':
+            'Не помогло: переместите порт в простую папку, например C:\\Games\\mzing.',
         'Stopping: the game closes…':
             'Остановка: игра закрывается…',
         'Storage':
@@ -1042,8 +1042,8 @@ WORLD = {
             'Порт находится в синхронизируемой или защищённой папке',
         'The port is in {}.':
             'Порт находится в {}.',
-        'The port is in {}: synced folders like OneDrive and Program Files cause problems. Move it to a plain folder like C:\\Games\\BBPort.':
-            'Порт находится в {}: синхронизируемые папки вроде OneDrive и Program Files вызывают проблемы. Переместите его в простую папку, например C:\\Games\\BBPort.',
+        'The port is in {}: synced folders like OneDrive and Program Files cause problems. Move it to a plain folder like C:\\Games\\mzing.':
+            'Порт находится в {}: синхронизируемые папки вроде OneDrive и Program Files вызывают проблемы. Переместите его в простую папку, например C:\\Games\\mzing.',
         'The problems any installation can run into, checked for this PC, and how to fix each of them.':
             'Проблемы, которые могут возникнуть с любой установкой, их проверка на этом ПК и способы решения.',
         'The route of this test is not recorded yet: record it first.':
@@ -2194,8 +2194,8 @@ WORLD = {
             'التحرك لليسار',
         'Move right':
             'التحرك لليمين',
-        'Move the whole port folder to a plain folder like C:\\Games\\BBPort and start Bloodborne.exe from there.':
-            'انقل مجلد المنفذ كاملًا إلى مجلد عادي مثل C:\\Games\\BBPort وشغّل Bloodborne.exe من هناك.',
+        'Move the whole port folder to a plain folder like C:\\Games\\mzing and start Bloodborne.exe from there.':
+            'انقل مجلد المنفذ كاملًا إلى مجلد عادي مثل C:\\Games\\mzing وشغّل Bloodborne.exe من هناك.',
         'Movement (left stick)':
             'الحركة (العصا اليسرى)',
         'Movement and camera':
@@ -2622,8 +2622,8 @@ WORLD = {
             'لا تزال سوداء: حدّث تعريف بطاقة الرسومات وأعد تشغيل الحاسوب.',
         'Still stuck?':
             'ما زلت عالقًا؟',
-        'Still there: move the port to a plain folder like C:\\Games\\BBPort.':
-            'لا تزال المشكلة قائمة: انقل المنفذ إلى مجلد عادي مثل C:\\Games\\BBPort.',
+        'Still there: move the port to a plain folder like C:\\Games\\mzing.':
+            'لا تزال المشكلة قائمة: انقل المنفذ إلى مجلد عادي مثل C:\\Games\\mzing.',
         'Stopping: the game closes…':
             'جارٍ الإيقاف: اللعبة تُغلق…',
         'Storage':
@@ -2770,8 +2770,8 @@ WORLD = {
             'المنفذ موجود في مجلد متزامن أو محمي',
         'The port is in {}.':
             'المنفذ موجود في {}.',
-        'The port is in {}: synced folders like OneDrive and Program Files cause problems. Move it to a plain folder like C:\\Games\\BBPort.':
-            'المنفذ موجود في {}: المجلدات المتزامنة مثل OneDrive ومجلد Program Files تسبب مشكلات. انقله إلى مجلد عادي مثل C:\\Games\\BBPort.',
+        'The port is in {}: synced folders like OneDrive and Program Files cause problems. Move it to a plain folder like C:\\Games\\mzing.':
+            'المنفذ موجود في {}: المجلدات المتزامنة مثل OneDrive ومجلد Program Files تسبب مشكلات. انقله إلى مجلد عادي مثل C:\\Games\\mzing.',
         'The problems any installation can run into, checked for this PC, and how to fix each of them.':
             'المشكلات التي قد يواجهها أي تثبيت، مفحوصة لهذا الحاسوب، وطريقة إصلاح كل منها.',
         'The route of this test is not recorded yet: record it first.':
@@ -3835,8 +3835,8 @@ WORLD = {
             'Moverse a la izquierda',
         'Move right':
             'Moverse a la derecha',
-        'Move the whole port folder to a plain folder like C:\\Games\\BBPort and start Bloodborne.exe from there.':
-            'Mueve toda la carpeta del port a una carpeta sencilla como C:\\Games\\BBPort e inicia Bloodborne.exe desde ahí.',
+        'Move the whole port folder to a plain folder like C:\\Games\\mzing and start Bloodborne.exe from there.':
+            'Mueve toda la carpeta del port a una carpeta sencilla como C:\\Games\\mzing e inicia Bloodborne.exe desde ahí.',
         'Movement (left stick)':
             'Movimiento (stick izquierdo)',
         'Movement and camera':
@@ -4264,8 +4264,8 @@ WORLD = {
             'Sigue en negro: actualiza el controlador gráfico y reinicia el PC.',
         'Still stuck?':
             '¿Sigues atascado?',
-        'Still there: move the port to a plain folder like C:\\Games\\BBPort.':
-            'Si persiste: mueve el port a una carpeta sencilla como C:\\Games\\BBPort.',
+        'Still there: move the port to a plain folder like C:\\Games\\mzing.':
+            'Si persiste: mueve el port a una carpeta sencilla como C:\\Games\\mzing.',
         'Stopping: the game closes…':
             'Deteniendo: el juego se cierra…',
         'Storage':
@@ -4413,8 +4413,8 @@ WORLD = {
             'El port está en una carpeta sincronizada o protegida',
         'The port is in {}.':
             'El port está en {}.',
-        'The port is in {}: synced folders like OneDrive and Program Files cause problems. Move it to a plain folder like C:\\Games\\BBPort.':
-            'El port está en {}: las carpetas sincronizadas como OneDrive y Archivos de programa causan problemas. Muévelo a una carpeta sencilla como C:\\Games\\BBPort.',
+        'The port is in {}: synced folders like OneDrive and Program Files cause problems. Move it to a plain folder like C:\\Games\\mzing.':
+            'El port está en {}: las carpetas sincronizadas como OneDrive y Archivos de programa causan problemas. Muévelo a una carpeta sencilla como C:\\Games\\mzing.',
         'The problems any installation can run into, checked for this PC, and how to fix each of them.':
             'Los problemas con los que puede toparse cualquier instalación, comprobados en este PC, y cómo solucionar cada uno.',
         'The route of this test is not recorded yet: record it first.':
@@ -5480,8 +5480,8 @@ WORLD = {
             'Andar para a esquerda',
         'Move right':
             'Andar para a direita',
-        'Move the whole port folder to a plain folder like C:\\Games\\BBPort and start Bloodborne.exe from there.':
-            'Mova a pasta inteira do port para uma pasta simples como C:\\Games\\BBPort e inicie o Bloodborne.exe de lá.',
+        'Move the whole port folder to a plain folder like C:\\Games\\mzing and start Bloodborne.exe from there.':
+            'Mova a pasta inteira do port para uma pasta simples como C:\\Games\\mzing e inicie o Bloodborne.exe de lá.',
         'Movement (left stick)':
             'Movimento (analógico esquerdo)',
         'Movement and camera':
@@ -5908,8 +5908,8 @@ WORLD = {
             'Ainda preta: atualize o driver de vídeo e reinicie o PC.',
         'Still stuck?':
             'Ainda com problemas?',
-        'Still there: move the port to a plain folder like C:\\Games\\BBPort.':
-            'Continua: mova o port para uma pasta simples como C:\\Games\\BBPort.',
+        'Still there: move the port to a plain folder like C:\\Games\\mzing.':
+            'Continua: mova o port para uma pasta simples como C:\\Games\\mzing.',
         'Stopping: the game closes…':
             'Parando: o jogo está fechando…',
         'Storage':
@@ -6054,8 +6054,8 @@ WORLD = {
             'O port está numa pasta sincronizada ou protegida',
         'The port is in {}.':
             'O port está em {}.',
-        'The port is in {}: synced folders like OneDrive and Program Files cause problems. Move it to a plain folder like C:\\Games\\BBPort.':
-            'O port está em {}: pastas sincronizadas como o OneDrive e Arquivos de Programas causam problemas. Mova-o para uma pasta simples como C:\\Games\\BBPort.',
+        'The port is in {}: synced folders like OneDrive and Program Files cause problems. Move it to a plain folder like C:\\Games\\mzing.':
+            'O port está em {}: pastas sincronizadas como o OneDrive e Arquivos de Programas causam problemas. Mova-o para uma pasta simples como C:\\Games\\mzing.',
         'The problems any installation can run into, checked for this PC, and how to fix each of them.':
             'Os problemas que qualquer instalação pode ter, verificados para este PC, e como resolver cada um deles.',
         'The route of this test is not recorded yet: record it first.':
@@ -7121,8 +7121,8 @@ WORLD = {
             'Aller à gauche',
         'Move right':
             'Aller à droite',
-        'Move the whole port folder to a plain folder like C:\\Games\\BBPort and start Bloodborne.exe from there.':
-            'Déplacez tout le dossier du portage dans un dossier simple comme C:\\Games\\BBPort et lancez Bloodborne.exe depuis cet emplacement.',
+        'Move the whole port folder to a plain folder like C:\\Games\\mzing and start Bloodborne.exe from there.':
+            'Déplacez tout le dossier du portage dans un dossier simple comme C:\\Games\\mzing et lancez Bloodborne.exe depuis cet emplacement.',
         'Movement (left stick)':
             'Déplacement (stick gauche)',
         'Movement and camera':
@@ -7551,8 +7551,8 @@ WORLD = {
             'Toujours noir : mettez à jour le pilote graphique et redémarrez le PC.',
         'Still stuck?':
             'Toujours bloqué ?',
-        'Still there: move the port to a plain folder like C:\\Games\\BBPort.':
-            'Toujours là : déplacez le portage dans un dossier simple comme C:\\Games\\BBPort.',
+        'Still there: move the port to a plain folder like C:\\Games\\mzing.':
+            'Toujours là : déplacez le portage dans un dossier simple comme C:\\Games\\mzing.',
         'Stopping: the game closes…':
             'Arrêt : le jeu se ferme…',
         'Storage':
@@ -7701,8 +7701,8 @@ WORLD = {
             'Le portage se trouve dans un dossier synchronisé ou protégé',
         'The port is in {}.':
             'Le portage se trouve dans {}.',
-        'The port is in {}: synced folders like OneDrive and Program Files cause problems. Move it to a plain folder like C:\\Games\\BBPort.':
-            'Le portage se trouve dans {} : les dossiers synchronisés comme OneDrive et Program Files posent problème. Déplacez-le dans un dossier simple comme C:\\Games\\BBPort.',
+        'The port is in {}: synced folders like OneDrive and Program Files cause problems. Move it to a plain folder like C:\\Games\\mzing.':
+            'Le portage se trouve dans {} : les dossiers synchronisés comme OneDrive et Program Files posent problème. Déplacez-le dans un dossier simple comme C:\\Games\\mzing.',
         'The problems any installation can run into, checked for this PC, and how to fix each of them.':
             'Les problèmes que toute installation peut rencontrer, vérifiés pour ce PC, et comment corriger chacun d’eux.',
         'The route of this test is not recorded yet: record it first.':
@@ -8770,8 +8770,8 @@ WORLD = {
             'Muovi a sinistra',
         'Move right':
             'Muovi a destra',
-        'Move the whole port folder to a plain folder like C:\\Games\\BBPort and start Bloodborne.exe from there.':
-            'Sposta l’intera cartella del port in una cartella semplice come C:\\Games\\BBPort e avvia Bloodborne.exe da lì.',
+        'Move the whole port folder to a plain folder like C:\\Games\\mzing and start Bloodborne.exe from there.':
+            'Sposta l’intera cartella del port in una cartella semplice come C:\\Games\\mzing e avvia Bloodborne.exe da lì.',
         'Movement (left stick)':
             'Movimento (stick sinistro)',
         'Movement and camera':
@@ -9199,8 +9199,8 @@ WORLD = {
             'Ancora nero: aggiorna il driver video e riavvia il PC.',
         'Still stuck?':
             'Ancora in difficoltà?',
-        'Still there: move the port to a plain folder like C:\\Games\\BBPort.':
-            'Ancora presente: sposta il port in una cartella semplice come C:\\Games\\BBPort.',
+        'Still there: move the port to a plain folder like C:\\Games\\mzing.':
+            'Ancora presente: sposta il port in una cartella semplice come C:\\Games\\mzing.',
         'Stopping: the game closes…':
             'Arresto: il gioco si sta chiudendo…',
         'Storage':
@@ -9348,8 +9348,8 @@ WORLD = {
             'Il port è in una cartella sincronizzata o protetta',
         'The port is in {}.':
             'Il port si trova in {}.',
-        'The port is in {}: synced folders like OneDrive and Program Files cause problems. Move it to a plain folder like C:\\Games\\BBPort.':
-            'Il port si trova in {}: le cartelle sincronizzate come OneDrive e la cartella Programmi causano problemi. Spostalo in una cartella semplice come C:\\Games\\BBPort.',
+        'The port is in {}: synced folders like OneDrive and Program Files cause problems. Move it to a plain folder like C:\\Games\\mzing.':
+            'Il port si trova in {}: le cartelle sincronizzate come OneDrive e la cartella Programmi causano problemi. Spostalo in una cartella semplice come C:\\Games\\mzing.',
         'The problems any installation can run into, checked for this PC, and how to fix each of them.':
             'I problemi in cui può incorrere qualsiasi installazione, verificati per questo PC, e come risolvere ciascuno.',
         'The route of this test is not recorded yet: record it first.':
@@ -10416,8 +10416,8 @@ WORLD = {
             'W lewo',
         'Move right':
             'W prawo',
-        'Move the whole port folder to a plain folder like C:\\Games\\BBPort and start Bloodborne.exe from there.':
-            'Przenieś cały folder portu do zwykłego folderu, np. C:\\Games\\BBPort, i uruchom stamtąd Bloodborne.exe.',
+        'Move the whole port folder to a plain folder like C:\\Games\\mzing and start Bloodborne.exe from there.':
+            'Przenieś cały folder portu do zwykłego folderu, np. C:\\Games\\mzing, i uruchom stamtąd Bloodborne.exe.',
         'Movement (left stick)':
             'Ruch (lewa gałka)',
         'Movement and camera':
@@ -10844,8 +10844,8 @@ WORLD = {
             'Nadal czarny: zaktualizuj sterownik karty graficznej i uruchom ponownie PC.',
         'Still stuck?':
             'Nadal masz problem?',
-        'Still there: move the port to a plain folder like C:\\Games\\BBPort.':
-            'Nadal występuje: przenieś port do zwykłego folderu, np. C:\\Games\\BBPort.',
+        'Still there: move the port to a plain folder like C:\\Games\\mzing.':
+            'Nadal występuje: przenieś port do zwykłego folderu, np. C:\\Games\\mzing.',
         'Stopping: the game closes…':
             'Zatrzymywanie: gra się zamyka…',
         'Storage':
@@ -10992,8 +10992,8 @@ WORLD = {
             'Port jest w synchronizowanym lub chronionym folderze',
         'The port is in {}.':
             'Port jest w {}.',
-        'The port is in {}: synced folders like OneDrive and Program Files cause problems. Move it to a plain folder like C:\\Games\\BBPort.':
-            'Port jest w {}: synchronizowane foldery, jak OneDrive, oraz Program Files powodują problemy. Przenieś go do zwykłego folderu, np. C:\\Games\\BBPort.',
+        'The port is in {}: synced folders like OneDrive and Program Files cause problems. Move it to a plain folder like C:\\Games\\mzing.':
+            'Port jest w {}: synchronizowane foldery, jak OneDrive, oraz Program Files powodują problemy. Przenieś go do zwykłego folderu, np. C:\\Games\\mzing.',
         'The problems any installation can run into, checked for this PC, and how to fix each of them.':
             'Problemy, które mogą wystąpić w każdej instalacji, sprawdzone dla tego PC, i jak naprawić każdy z nich.',
         'The route of this test is not recorded yet: record it first.':
@@ -12060,8 +12060,8 @@ WORLD = {
             'Sola hareket',
         'Move right':
             'Sağa hareket',
-        'Move the whole port folder to a plain folder like C:\\Games\\BBPort and start Bloodborne.exe from there.':
-            'Port klasörünün tamamını C:\\Games\\BBPort gibi basit bir klasöre taşıyın ve Bloodborne.exe’yi oradan başlatın.',
+        'Move the whole port folder to a plain folder like C:\\Games\\mzing and start Bloodborne.exe from there.':
+            'Port klasörünün tamamını C:\\Games\\mzing gibi basit bir klasöre taşıyın ve Bloodborne.exe’yi oradan başlatın.',
         'Movement (left stick)':
             'Hareket (sol çubuk)',
         'Movement and camera':
@@ -12488,8 +12488,8 @@ WORLD = {
             'Hâlâ siyahsa: ekran kartı sürücüsünü güncelleyin ve bilgisayarı yeniden başlatın.',
         'Still stuck?':
             'Hâlâ takıldınız mı?',
-        'Still there: move the port to a plain folder like C:\\Games\\BBPort.':
-            'Sorun sürüyorsa: portu C:\\Games\\BBPort gibi basit bir klasöre taşıyın.',
+        'Still there: move the port to a plain folder like C:\\Games\\mzing.':
+            'Sorun sürüyorsa: portu C:\\Games\\mzing gibi basit bir klasöre taşıyın.',
         'Stopping: the game closes…':
             'Durduruluyor: oyun kapanıyor…',
         'Storage':
@@ -12636,8 +12636,8 @@ WORLD = {
             'Port eşitlenen veya korunan bir klasörde',
         'The port is in {}.':
             'Port şu konumda: {}.',
-        'The port is in {}: synced folders like OneDrive and Program Files cause problems. Move it to a plain folder like C:\\Games\\BBPort.':
-            'Port şu konumda: {}. OneDrive gibi eşitlenen klasörler ve Program Files sorun çıkarır. Portu C:\\Games\\BBPort gibi basit bir klasöre taşıyın.',
+        'The port is in {}: synced folders like OneDrive and Program Files cause problems. Move it to a plain folder like C:\\Games\\mzing.':
+            'Port şu konumda: {}. OneDrive gibi eşitlenen klasörler ve Program Files sorun çıkarır. Portu C:\\Games\\mzing gibi basit bir klasöre taşıyın.',
         'The problems any installation can run into, checked for this PC, and how to fix each of them.':
             'Her kurulumda karşılaşılabilecek sorunlar, bu bilgisayar için kontrol edildi; her birinin nasıl düzeltileceği de burada.',
         'The route of this test is not recorded yet: record it first.':
@@ -13696,8 +13696,8 @@ WORLD = {
             '向左移动',
         'Move right':
             '向右移动',
-        'Move the whole port folder to a plain folder like C:\\Games\\BBPort and start Bloodborne.exe from there.':
-            '将整个移植版文件夹移动到普通文件夹（例如 C:\\Games\\BBPort），然后从那里启动 Bloodborne.exe。',
+        'Move the whole port folder to a plain folder like C:\\Games\\mzing and start Bloodborne.exe from there.':
+            '将整个移植版文件夹移动到普通文件夹（例如 C:\\Games\\mzing），然后从那里启动 Bloodborne.exe。',
         'Movement (left stick)':
             '移动（左摇杆）',
         'Movement and camera':
@@ -14119,8 +14119,8 @@ WORLD = {
             '仍然黑屏：请更新显卡驱动并重启电脑。',
         'Still stuck?':
             '仍未解决？',
-        'Still there: move the port to a plain folder like C:\\Games\\BBPort.':
-            '问题仍在：请将移植版移动到普通文件夹，例如 C:\\Games\\BBPort。',
+        'Still there: move the port to a plain folder like C:\\Games\\mzing.':
+            '问题仍在：请将移植版移动到普通文件夹，例如 C:\\Games\\mzing。',
         'Stopping: the game closes…':
             '正在停止：游戏正在关闭…',
         'Storage':
@@ -14264,8 +14264,8 @@ WORLD = {
             '移植版位于同步或受保护的文件夹中',
         'The port is in {}.':
             '移植版位于 {}。',
-        'The port is in {}: synced folders like OneDrive and Program Files cause problems. Move it to a plain folder like C:\\Games\\BBPort.':
-            '移植版位于 {}：OneDrive 等同步文件夹和 Program Files 会导致问题。请将其移动到普通文件夹，例如 C:\\Games\\BBPort。',
+        'The port is in {}: synced folders like OneDrive and Program Files cause problems. Move it to a plain folder like C:\\Games\\mzing.':
+            '移植版位于 {}：OneDrive 等同步文件夹和 Program Files 会导致问题。请将其移动到普通文件夹，例如 C:\\Games\\mzing。',
         'The problems any installation can run into, checked for this PC, and how to fix each of them.':
             '任何安装都可能遇到的问题，已针对这台电脑逐一检查，并附有各自的解决方法。',
         'The route of this test is not recorded yet: record it first.':
@@ -15319,8 +15319,8 @@ WORLD = {
             '左へ移動',
         'Move right':
             '右へ移動',
-        'Move the whole port folder to a plain folder like C:\\Games\\BBPort and start Bloodborne.exe from there.':
-            '移植版フォルダーごと C:\\Games\\BBPort のような普通のフォルダーに移動し、そこから Bloodborne.exe を起動してください。',
+        'Move the whole port folder to a plain folder like C:\\Games\\mzing and start Bloodborne.exe from there.':
+            '移植版フォルダーごと C:\\Games\\mzing のような普通のフォルダーに移動し、そこから Bloodborne.exe を起動してください。',
         'Movement (left stick)':
             '移動（左スティック）',
         'Movement and camera':
@@ -15742,8 +15742,8 @@ WORLD = {
             'それでも黒い画面のままなら：グラフィックドライバーを更新して PC を再起動してください。',
         'Still stuck?':
             'それでも解決しませんか？',
-        'Still there: move the port to a plain folder like C:\\Games\\BBPort.':
-            'それでも解決しない場合：移植版を C:\\Games\\BBPort のような普通のフォルダーに移動してください。',
+        'Still there: move the port to a plain folder like C:\\Games\\mzing.':
+            'それでも解決しない場合：移植版を C:\\Games\\mzing のような普通のフォルダーに移動してください。',
         'Stopping: the game closes…':
             '停止中：ゲームを終了しています…',
         'Storage':
@@ -15888,8 +15888,8 @@ WORLD = {
             '移植版が同期フォルダーまたは保護されたフォルダーにある',
         'The port is in {}.':
             '移植版の場所：{}。',
-        'The port is in {}: synced folders like OneDrive and Program Files cause problems. Move it to a plain folder like C:\\Games\\BBPort.':
-            '移植版の場所：{}。OneDrive のような同期フォルダーや Program Files では問題が起きます。C:\\Games\\BBPort のような普通のフォルダーに移動してください。',
+        'The port is in {}: synced folders like OneDrive and Program Files cause problems. Move it to a plain folder like C:\\Games\\mzing.':
+            '移植版の場所：{}。OneDrive のような同期フォルダーや Program Files では問題が起きます。C:\\Games\\mzing のような普通のフォルダーに移動してください。',
         'The problems any installation can run into, checked for this PC, and how to fix each of them.':
             'どのインストールでも起こりうる問題をこの PC で確認し、それぞれの解決方法を示します。',
         'The route of this test is not recorded yet: record it first.':
@@ -16946,8 +16946,8 @@ WORLD = {
             '왼쪽으로 이동',
         'Move right':
             '오른쪽으로 이동',
-        'Move the whole port folder to a plain folder like C:\\Games\\BBPort and start Bloodborne.exe from there.':
-            '포트 폴더 전체를 C:\\Games\\BBPort 같은 일반 폴더로 옮기고 거기서 Bloodborne.exe를 실행하세요.',
+        'Move the whole port folder to a plain folder like C:\\Games\\mzing and start Bloodborne.exe from there.':
+            '포트 폴더 전체를 C:\\Games\\mzing 같은 일반 폴더로 옮기고 거기서 Bloodborne.exe를 실행하세요.',
         'Movement (left stick)':
             '이동 (왼쪽 스틱)',
         'Movement and camera':
@@ -17369,8 +17369,8 @@ WORLD = {
             '그래도 검은 화면이면: 그래픽 드라이버를 업데이트하고 PC를 다시 시작하세요.',
         'Still stuck?':
             '아직 해결되지 않았나요?',
-        'Still there: move the port to a plain folder like C:\\Games\\BBPort.':
-            '그래도 문제가 있으면: 포트를 C:\\Games\\BBPort 같은 일반 폴더로 옮기세요.',
+        'Still there: move the port to a plain folder like C:\\Games\\mzing.':
+            '그래도 문제가 있으면: 포트를 C:\\Games\\mzing 같은 일반 폴더로 옮기세요.',
         'Stopping: the game closes…':
             '중지 중: 게임을 닫는 중…',
         'Storage':
@@ -17515,8 +17515,8 @@ WORLD = {
             '포트가 동기화 또는 보호된 폴더에 있음',
         'The port is in {}.':
             '포트 위치: {}.',
-        'The port is in {}: synced folders like OneDrive and Program Files cause problems. Move it to a plain folder like C:\\Games\\BBPort.':
-            '포트가 {}에 있습니다. OneDrive 같은 동기화 폴더와 Program Files는 문제를 일으킵니다. C:\\Games\\BBPort 같은 일반 폴더로 옮기세요.',
+        'The port is in {}: synced folders like OneDrive and Program Files cause problems. Move it to a plain folder like C:\\Games\\mzing.':
+            '포트가 {}에 있습니다. OneDrive 같은 동기화 폴더와 Program Files는 문제를 일으킵니다. C:\\Games\\mzing 같은 일반 폴더로 옮기세요.',
         'The problems any installation can run into, checked for this PC, and how to fix each of them.':
             '모든 설치에서 생길 수 있는 문제를 이 PC에서 확인한 결과와 각각의 해결 방법.',
         'The route of this test is not recorded yet: record it first.':
