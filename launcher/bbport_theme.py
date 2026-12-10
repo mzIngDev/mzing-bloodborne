@@ -404,6 +404,10 @@ class Theme:
             s.layout(prefix + 'TCombobox', [(f'{tag}.field', {'sticky': 'nswe', 'children': [
                 ('Bb.Combobox.downarrow', {'side': 'right', 'sticky': ''}),
                 ('Combobox.padding', {'sticky': 'nswe', 'children': [('Combobox.textarea', {'sticky': 'nswe'})]})]})])
+            # bbport-pc: a drop-down menu button (the Upscaler, FSR 4.1's methods) drawn as the drop-downs are.
+            s.layout(prefix + 'TMenubutton', [(f'{tag}.field', {'sticky': 'nswe', 'children': [
+                ('Bb.Combobox.downarrow', {'side': 'right', 'sticky': ''}),
+                ('Menubutton.padding', {'sticky': 'nswe', 'children': [('Menubutton.label', {'sticky': 'w'})]})]})])
             s.layout(prefix + 'TSpinbox', [(f'{tag}.field', {'sticky': 'nswe', 'children': [
                 ('null', {'side': 'right', 'sticky': '', 'children': [
                     ('Bb.Spinbox.uparrow', {'side': 'top', 'sticky': ''}),
@@ -477,6 +481,8 @@ class Theme:
                         selectbackground=BLOOD, selectforeground=TEXT_STRONG)
             s.map(name, foreground=[('disabled', MUTED)], fieldbackground=[('readonly', SURFACE)],
                   selectbackground=[('readonly', SURFACE)], selectforeground=[('readonly', TEXT)])
+        s.configure('TMenubutton', foreground=TEXT, padding=(px(9), px(5), px(4), px(5)))
+        s.map('TMenubutton', foreground=[('disabled', MUTED)])
         for name in ('TCheckbutton', 'TRadiobutton'):
             s.configure(name, background=BG, foreground=TEXT, padding=(0, px(4)))
             s.map(name, background=[('active', BG)], foreground=[('disabled', MUTED), ('active', TEXT_STRONG)])
