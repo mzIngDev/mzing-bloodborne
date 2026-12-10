@@ -61,6 +61,7 @@ BB_ENV(BB_INTEL_TONEMAP_FIX, SETTING, "=0 / 1: Intel CPU tone mapping fix patch 
 BB_ENV(BB_JITTER, SETTING, "=0 / 1: upscaler camera jitter (the menu's)")
 BB_ENV(BB_JUMP_GAP_MS, SETTING, "=N (default 70): pause around a keyboard jump while running")
 BB_ENV(BB_JUMP_TAP_MS, SETTING, "=N (default 70): press length of a keyboard jump while running")
+BB_ENV(BB_JUMP_ON_L3, SETTING, "=1: the Jump on L3 - Modern mod (Nexus Mods 156, extras/jump_on_l3) under the mods (the launcher's switch)")
 BB_ENV(BB_KEYBOARD, SETTING, "=0: local co-op, this game ignores the keyboard and the mouse")
 BB_ENV(BB_KEY_FALL_MS, SETTING, "=N (default 45): keyboard stick release time")
 BB_ENV(BB_KEY_RISE_MS, SETTING, "=N (default 70): keyboard stick rise time")

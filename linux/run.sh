@@ -108,6 +108,9 @@ if [[ -n $kit_layer ]]; then ui_mods=${ui_mods:+$ui_mods:}$kit_layer; fi
 gestures_layer=$("$PYTHON" scripts/gestures_menu.py "$game" --out "$out/gestures" \
     --on "${BB_GESTURES_NO_MOTION:-0}") || gestures_layer=
 if [[ -n $gestures_layer ]]; then ui_mods=${ui_mods:+$ui_mods:}$gestures_layer; fi
+# Jump on L3 - Modern (Enhanced), Nexus Mods 156 (extras/jump_on_l3/CREDITS.txt): the player's
+# action script, a layer under the mods while the launcher's switch is on (BB_JUMP_ON_L3=1).
+if [[ ${BB_JUMP_ON_L3:-0} == 1 && -d extras/jump_on_l3 ]]; then ui_mods=${ui_mods:+$ui_mods:}$PWD/extras/jump_on_l3; fi
 game=$("$PYTHON" scripts/mods.py "$game" --out "$out" \
     --mods-dir "${BB_MODS_DIR:-$data/mods}" --config "${BB_MODS_CONFIG:-$data/mods.json}" \
     --enabled "${BB_MODS_ENABLED:-1}" --ui-mods "$ui_mods" \

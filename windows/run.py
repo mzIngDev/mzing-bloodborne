@@ -860,6 +860,11 @@ def main():
     if env.get('BB_MODS_GAME_LAST') == '1':
         # Seamless co-op (bbport_yharnam.environment): the game's -mods folder, the co-op events, over the mods.
         mod_args.append('--game-mods-last')
+    # Jump on L3 - Modern (Enhanced), Nexus Mods 156 (extras/jump_on_l3/CREDITS.txt): the player's action
+    # script, a layer under the mods while the launcher's switch is on (BB_JUMP_ON_L3=1).
+    jump_layer = PORT / 'extras' / 'jump_on_l3'
+    if env.get('BB_JUMP_ON_L3') == '1' and jump_layer.is_dir():
+        mod_args += ['--layer', jump_layer]
     view = run_script('mods.py', *mod_args, '--layer', text_layer, '--layer', rebirth_layer, '--layer', items_layer,
                       '--layer', texts_layer, '--layer', hud_layer,
                       '--layer', fov_layer, capture=True, optional=True, timeout=60)

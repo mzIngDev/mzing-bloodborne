@@ -249,6 +249,7 @@ DEFAULTS = {
     "patches_dir": "",
     "language": "",
     "check_updates": True,
+    "jump_on_l3": False,  # Nexus Mods 156 (extras/jump_on_l3), BB_JUMP_ON_L3
     "fullscreen": False,
     "hdr": False,
     "present_mode": "Mailbox",
@@ -715,6 +716,7 @@ def game_environment(s):
     env["BB_PATCHES_DIR"] = str(patches_dir(s))
     env["BB_PATCHES_CONFIG"] = str(DATA_DIR / "patches.json")
     env["BB_LANGUAGE"] = s["language"] or str(system_game_language())
+    env["BB_JUMP_ON_L3"] = "1" if s.get("jump_on_l3") else "0"
     # The in-game menu speaks the launcher's language until one is chosen in it (menu_language).
     env["BB_MENU_LANGUAGE"] = language()
     env["BB_FULLSCREEN"] = "1" if s["fullscreen"] else "0"

@@ -97,7 +97,7 @@ while ((${#queue[@]})); do
     done
 done
 rm -f "$dest/bin/vulkan-1.dll"  # the graphics driver's loader in System32, as every release
-cp -r scripts patches "$dest/"
+cp -r scripts patches extras "$dest/"
 python3 packaging/windows/fetch_fsr411_dx12.py
 cp out/fsr411-dx12/amd_fidelityfx_upscaler_dx12.dll "$dest/bin/"
 python3 packaging/windows/fetch_fsr24_upscaling.py

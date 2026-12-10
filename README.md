@@ -21,3 +21,10 @@ adds a suffix: `0.1.0-linux.1`, `0.1.0-windows.1`; the next shared release (`0.2
 > not affiliated with Sony Interactive Entertainment or FromSoftware.
 
 Online play uses the Mz Server (bb.mzing.dev) by default.
+
+## Included mods
+
+- **[Jump on L3 - Modern](https://www.nexusmods.com/bloodborne/mods/156)** (Enhanced), by its author on Nexus Mods
+  ([Ko-fi](https://ko-fi.com/n3r4_)): L3 jumps, R1 in the air attacks, and you can let go of ladders. Off by
+  default; the launcher's "Jump on L3 (mod)" switch lays its action script (`extras/jump_on_l3`) over the
+  game. It is the only file of the game's own (an edited one) that mzing ships.

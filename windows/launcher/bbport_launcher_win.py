@@ -403,6 +403,7 @@ TWEAKS = [
     ('tweak_easy_run', ('Run with less stick tilt (about 70%)', 'Бег при меньшем наклоне стика (около 70%)'), False),
     ('tweak_ragdoll', ('Dark Souls-style ragdoll physics (corpses fly further)',
                        'Физика тел как в Dark Souls (тела отлетают дальше)'), False),
+    ('tweak_l3_run_jump', ('L3 jumps while running (Kyo\'s patch)', 'L3: прыжок на бегу (патч Kyo)'), False),
     ('tweak_circle_confirm', ('Japanese/Asian buttons: Circle confirms and interacts, Cross dodges',
                               'Японская раскладка: Круг — подтверждение и действие, Крест — уклонение'), False),
     ('quit_to_desktop', ('Quit to Desktop in the title menu and in the System menu',
@@ -436,7 +437,7 @@ INI_DEFAULTS = {'upscaler': 'fsr3', 'preset': '1', 'sharpen': '1', 'sharpness': 
 APP_DEFAULTS = {'ui_language': '', 'game_dir': str(PORT_DIR.parent / 'CUSA03173'), 'user_dir': '', 'cache_dir': '',
                 'dlc_dir': '',
                 'mods_dir': '', 'mods_enabled': True, 'patches_dir': '', 'language': '1',
-                'voice_language': 'auto',
+                'voice_language': 'auto', 'jump_on_l3': False,
                 'player_name': '', 'fullscreen': False, 'exclusive_fullscreen': False,
                 'borderless_fullscreen': False,  # a window without a frame over the monitor (bbport_display)
                 'hdr': False, 'present_mode': 'Mailbox',
@@ -1452,6 +1453,7 @@ def game_environment(s, graphics=None):
     env['BB_MENU_PAD'] = str(s.get('menu_pad') or 'l3+r3')
     env['BB_EXIT_BACKUP'] = '1' if s.get('exit_backup', False) else '0'
     env['BB_VOICE_LANGUAGE'] = s['voice_language']
+    env['BB_JUMP_ON_L3'] = '1' if s.get('jump_on_l3') else '0'  # Nexus Mods 156 (extras/jump_on_l3)
     if str(s['player_name']).strip():
         env['BB_USER_NAME'] = str(s['player_name']).strip()
     env['BB_FULLSCREEN'] = '1' if s['fullscreen'] else '0'
