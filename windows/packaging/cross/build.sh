@@ -43,7 +43,8 @@ if [[ ! -x $winpython/python.exe ]] || ! cmp -s /opt/winpython/python.exe "$winp
 fi
 winpy() { wine "$winpython/python.exe" "$@"; }
 w() { winepath -w "$1" 2>/dev/null; }
-winpy -m pip install -q --disable-pip-version-check --no-warn-script-location pyinstaller pillow
+# pyside6-essentials: Qt's Core, Gui, Widgets and Svg for the shared launcher (comun/launcher_qt).
+winpy -m pip install -q --disable-pip-version-check --no-warn-script-location pyinstaller pillow pyside6-essentials
 echo "Freezing the launcher with Python $(winpy -c 'import sys; print("%d.%d.%d" % sys.version_info[:3])' | tr -d '\r')," \
      "PyInstaller $(winpy -m PyInstaller --version | tr -d '\r')"
 hidden=()
@@ -64,6 +65,9 @@ winpy -m PyInstaller --noconfirm --clean --log-level WARN --windowed \
     --name Bloodborne --icon "$(w "$PWD/launcher/bloodborne.ico")" --distpath "$(w "$PWD/out/pyi-dist")" \
     --workpath "$(w "$PWD/out/pyi-work")" --specpath "$(w "$PWD/out/pyi-work")" --paths "$(w "$PWD/scripts")" \
     "${hidden[@]}" --add-data "$(w "$PWD/launcher/assets");assets" \
+    --paths "$(w "$PWD/../comun/launcher_qt")" --hidden-import mzing_launcher \
+    --add-data "$(w "$PWD/../comun/launcher_qt/icons");icons" --add-data "$(w "$PWD/../comun/launcher_qt/fonts");fonts" \
+    --exclude-module PySide6.QtNetwork --exclude-module PySide6.QtQml --exclude-module PySide6.QtQuick \
     "$(w "$PWD/launcher/bbport_launcher_win.py")"
 [[ -f out/pyi-dist/Bloodborne/Bloodborne.exe ]] || { echo 'PyInstaller made no Bloodborne.exe' >&2; exit 1; }
 wine out/pyi-check/launcher-runtime-check/launcher-runtime-check.exe --launcher \

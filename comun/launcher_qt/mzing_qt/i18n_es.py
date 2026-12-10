@@ -210,5 +210,8 @@ ES = {
     'Mz UI 2K: downloading… {} %': 'Mz UI 2K: descargando… {} %', 'Mz UI 2K: downloading… {} MB': 'Mz UI 2K: descargando… {} MB',
     'Mz UI 2K could not be downloaded: {}': 'No se pudo descargar Mz UI 2K: {}',
     'Mz UI 2K is ready: it applies when the game starts': 'Mz UI 2K está listo: se aplica al iniciar el juego',
+    'The game ended with an error: its log is last_run.log in the saves folder':
+        'El juego terminó con un error: su registro es last_run.log, en la carpeta de las partidas',
+    'Close the game before updating.': 'Cierra el juego antes de actualizar.',
     'This section is still in the old launcher.': 'Esta sección sigue en el launcher anterior.',
 }

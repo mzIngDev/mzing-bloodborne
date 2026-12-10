@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""mzing's shared launcher (Qt). Work in progress: Graphics and Controls read and write the port's
-settings; the other sections are still in the old launchers.
+"""mzing's shared launcher (Qt), for both ports: it reads and writes each port's settings through that
+port's launcher module, which also plays the game (Linux --play, Windows --play-only).
 
     python3 mzing_launcher.py                # the window
     python3 mzing_launcher.py --shots DIR    # a PNG of each page (QT_QPA_PLATFORM=offscreen)
@@ -9,12 +9,14 @@ import subprocess
 import sys
 from pathlib import Path
 
+from PySide6.QtCore import QTimer
 from PySide6.QtGui import QFont, QFontDatabase
 from PySide6.QtWidgets import QApplication
 
 from mzing_qt import i18n
 from mzing_qt.backend import Backend
-from mzing_qt.widgets import QSS, HERE
+from mzing_qt.i18n import tr
+from mzing_qt.widgets import QSS, HERE, Alert
 from mzing_qt.window import Window
 
 
@@ -39,7 +41,10 @@ def launcher_font(app):
         pass
 
 
-def main(argv):
+def main(argv, notice=None, failed=False, front_requests=None):
+    """The window. From the Windows launcher's start: `notice`, why its --play could not start; `failed`, the
+    game it started ended with an error; `front_requests(callback)` calls back when another start asks for
+    this window (from a helper thread)."""
     app = QApplication(argv[:1])
     launcher_font(app)
     app.setStyleSheet(QSS)
@@ -57,6 +62,11 @@ def main(argv):
                 window.grab().save(str(out / f'{name}.png'))
         return 0
     window.show()
+    if front_requests:
+        front_requests(window.relay.front.emit)
+    if notice or failed:
+        text = notice or tr('The game ended with an error: its log is last_run.log in the saves folder')
+        QTimer.singleShot(300, lambda: Alert(window, 'Bloodborne', text, [('ok', 'OK', True)]).exec())
     return app.exec()
 
 

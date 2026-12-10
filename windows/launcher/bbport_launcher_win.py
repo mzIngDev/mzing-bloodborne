@@ -6441,38 +6441,14 @@ class Launcher(bbport_setup.SetupMixin, bbport_help.HelpMixin, bbport_search.Sea
         digest = ASSET_DIGESTS.get(url)
 
         def work():
-            folder = None
             try:
-                UPDATE_DIR.mkdir(parents=True, exist_ok=True)
-                # A folder of its own: no leftover and no other download mixes into it.
-                folder = Path(tempfile.mkdtemp(prefix=re.sub(r'[^\w.]+', '-', f'v{version}') + '-', dir=UPDATE_DIR))
-                archive = folder / 'update.zip'
-                request = urllib.request.Request(url, headers={'User-Agent': 'bbport-launcher'})
-                with bbport_tls.urlopen(request, timeout=60) as response, open(archive, 'wb') as out:
-                    total, done, shown = int(response.headers.get('Content-Length') or 0), 0, -1
-                    while chunk := response.read(1 << 20):
-                        out.write(chunk)
-                        done += len(chunk)
-                        percent = done * 100 // total if total else 0
-                        if percent != shown:
-                            shown = percent
-                            self.ui_calls.put(lambda p=percent: say(_('Downloading version {}… {}%',
-                                                                      'Загрузка версии {}… {}%').format(version, p)))
-                self.ui_calls.put(lambda: say(_('Checking the download…')))
-                inside = updater.check_package(archive, digest)  # before anything is unpacked or replaced
-                with zipfile.ZipFile(archive) as package:
-                    package.extractall(folder / 'new')
-                    listed = updater.listed_files(package, inside)
-                archive.unlink()
-                # What the copy in the installation must hold, whatever happens to the unpacked files until then.
-                (folder / 'files.json').write_text(json.dumps(listed), encoding='utf-8')
-                installer = update_installer(folder)
+                installer, folder, new = download_update(
+                    version, url, lambda text: self.ui_calls.put(lambda: say(text)), digest)
             except Exception as failure:  # whatever it was (a broken HTTP answer is no OSError), the buttons come back
                 self.ui_calls.put(lambda error=connection_error(failure, url) or type(failure).__name__:
-                                  self.update_failed(failed, error, folder))
+                                  self.update_failed(failed, error))
                 return
-            self.ui_calls.put(lambda: self.start_installer(version, installer, folder, folder / 'new' / inside, say,
-                                                           failed))
+            self.ui_calls.put(lambda: self.start_installer(version, installer, folder, new, say, failed))
         threading.Thread(target=work, daemon=True).start()
         return True
 
@@ -6506,12 +6482,8 @@ class Launcher(bbport_setup.SetupMixin, bbport_help.HelpMixin, bbport_search.Sea
             return
         self.installing = True
         say(_('Starting the installation…'))
-        env = {key: value for key, value in os.environ.items() if not key.upper().startswith('BB_UPDATE_')}
-        env.update(BB_UPDATE_FROM=str(new), BB_UPDATE_VERSION=version, BB_UPDATE_FILES=str(folder / 'files.json'))
         try:
-            process = subprocess.Popen([str(installer), '--install-update', str(PORT_DIR), str(os.getpid())],
-                                       cwd=str(installer.parent), stdin=subprocess.DEVNULL, env=env,
-                                       creationflags=NO_WINDOW)
+            process = launch_installer(version, installer, folder, new)
         except OSError as failure:
             self.update_failed(failed, _('the new version did not start ({}). An antivirus program may have stopped '
                                          'it.').format(failure), folder)
@@ -7320,6 +7292,51 @@ def installable_releases():
     return sorted(found.values(), key=lambda item: version_tuple(item[0]), reverse=True)
 
 
+def download_update(version, url, say, digest=None):
+    """Downloads release `version`'s package from `url` into a folder of its own in UPDATE_DIR, checks it (`digest`,
+    its SHA-256 when known) and unpacks it; say(text) tells how far it is (from this thread). Returns (installer,
+    folder, new): the copy of the launcher that installs it, the attempt's folder and the new files. Raises; the
+    attempt's folder is then gone (a player retrying a broken download filled the system drive with them)."""
+    folder = None
+    try:
+        UPDATE_DIR.mkdir(parents=True, exist_ok=True)
+        # A folder of its own: no leftover and no other download mixes into it.
+        folder = Path(tempfile.mkdtemp(prefix=re.sub(r'[^\w.]+', '-', f'v{version}') + '-', dir=UPDATE_DIR))
+        archive = folder / 'update.zip'
+        request = urllib.request.Request(url, headers={'User-Agent': 'bbport-launcher'})
+        with bbport_tls.urlopen(request, timeout=60) as response, open(archive, 'wb') as out:
+            total, done, shown = int(response.headers.get('Content-Length') or 0), 0, -1
+            while chunk := response.read(1 << 20):
+                out.write(chunk)
+                done += len(chunk)
+                percent = done * 100 // total if total else 0
+                if percent != shown:
+                    shown = percent
+                    say(_('Downloading version {}… {}%', 'Загрузка версии {}… {}%').format(version, percent))
+        say(_('Checking the download…'))
+        inside = updater.check_package(archive, digest)  # before anything is unpacked or replaced
+        with zipfile.ZipFile(archive) as package:
+            package.extractall(folder / 'new')
+            listed = updater.listed_files(package, inside)
+        archive.unlink()
+        # What the copy in the installation must hold, whatever happens to the unpacked files until then.
+        (folder / 'files.json').write_text(json.dumps(listed), encoding='utf-8')
+        return update_installer(folder), folder, folder / 'new' / inside
+    except BaseException:
+        if folder:
+            shutil.rmtree(folder, ignore_errors=True)
+        raise
+
+
+def launch_installer(version, installer, folder, new):
+    """Starts download_update's installer: it waits for this launcher (this process) to close, then puts the new
+    files in place and opens the launcher again. Returns its process (updater.wait_for_installer); raises OSError."""
+    env = {key: value for key, value in os.environ.items() if not key.upper().startswith('BB_UPDATE_')}
+    env.update(BB_UPDATE_FROM=str(new), BB_UPDATE_VERSION=version, BB_UPDATE_FILES=str(folder / 'files.json'))
+    return subprocess.Popen([str(installer), '--install-update', str(PORT_DIR), str(os.getpid())],
+                            cwd=str(installer.parent), stdin=subprocess.DEVNULL, env=env, creationflags=NO_WINDOW)
+
+
 def update_installer(folder):
     """The program that puts a downloaded version in place: a copy of this launcher in the update's folder, for every
     version. Not the new version's own launcher: one built without bbport_update (an older release, or one from a
@@ -7509,6 +7526,23 @@ def restore_benchmark_backup(user):
                             + (f"; the test's save is kept in {aside}" if aside is not None else ''))
 
 
+def shared_launcher():
+    """The shared Qt launcher's module (comun/launcher_qt; in the package, frozen with this one), or None: with
+    MZING_TK_LAUNCHER set, or when PySide6 does not load. It reads and writes settings through this module."""
+    if os.environ.get('MZING_TK_LAUNCHER'):
+        return None
+    sys.modules.setdefault('bbport_launcher_win', sys.modules[__name__])  # one module, not a second copy
+    os.environ.setdefault('MZING_PORT_LAUNCHER', str(Path(__file__).resolve().parent))
+    if not FROZEN:
+        sys.path.insert(0, str(PORT_DIR.parent / 'comun' / 'launcher_qt'))
+    try:
+        import mzing_launcher
+    except ImportError as error:
+        print(f'Launcher: the shared launcher did not load ({error}); this one opens')
+        return None
+    return mzing_launcher
+
+
 def main():
     global LANG
     args = sys.argv[1:]
@@ -7532,6 +7566,16 @@ def main():
             updater.notice(_('An update is being installed. The launcher opens by itself when it is done.'), seconds=4)
         sys.exit(0)
     restore_benchmark_backup(Path(settings.get('user_dir') or DATA_DIR / 'user'))
+    if '--play-only' in args:
+        # The shared launcher's Play: the game alone, its output on stdout, its exit code back; what stops the
+        # start is printed (that launcher shows it in its Log).
+        attach_stdio()
+        problem = start_problem(settings)
+        if problem:
+            print(problem[0])
+            sys.exit(2)
+        result = play_without_window(settings)
+        sys.exit(result if isinstance(result, int) else 1)
     # Without a usable game folder there is nothing to play yet: open the launcher instead.
     page, failed, problem = 'play', None, None
     if '--play' in args and '--seamless' in args:
@@ -7581,6 +7625,10 @@ def main():
     if FROZEN:
         textfile.REPAIRS.extend(updater.clear_leftovers(PORT_DIR, UPDATE_DIR) or [])
     textfile.REPAIRS.extend(line for line in os.environ.pop('BB_UPDATE_RESULT', '').splitlines() if line.strip())
+    qt = shared_launcher()
+    if qt:
+        sys.exit(qt.main(sys.argv[:1], notice=problem[0] if problem else None, failed=bool(failed),
+                         front_requests=bring_to_front_on_request))
     import tkinter as tk
     from tkinter import filedialog, messagebox, ttk
     root = tk.Tk()

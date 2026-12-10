@@ -8,7 +8,7 @@ import webbrowser
 
 from PySide6.QtCore import QObject, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QIcon, QPainter, QPixmap
-from PySide6.QtWidgets import (QFileDialog, QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPlainTextEdit, QPushButton,
+from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPlainTextEdit, QPushButton,
                                QScrollArea, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
 
 from . import options as O
@@ -36,6 +36,7 @@ class Relay(QObject):
     line = Signal(str)
     ui_2k = Signal(str)  # '' or the error
     ended = Signal(int)
+    front = Signal()  # another start asked for this window
 
 
 class Window(QWidget):
@@ -103,6 +104,7 @@ class Window(QWidget):
 
         self.relay = Relay()
         self.relay.offer.connect(self.offer_update)
+        self.relay.front.connect(self.to_front)
         self.relay.progress.connect(lambda text: self.toast.show_text(text, 30))
         self.relay.installed.connect(self.update_installed)
         self.relay.line.connect(self.log.appendPlainText)
@@ -316,6 +318,11 @@ class Window(QWidget):
             self.relay.ended.emit(process.wait())
         threading.Thread(target=read, daemon=True).start()
 
+    def to_front(self):
+        self.showNormal()
+        self.raise_()
+        self.activateWindow()
+
     def game_ended(self, code):
         self.process = None
         self.play.setText(tr('Play'))
@@ -356,15 +363,24 @@ class Window(QWidget):
             self.relay.progress.emit(tr('Downloading… {} %').format(done * 100 // total) if total else
                                      tr('Downloading… {} MB').format(done >> 20))
 
+        if self.process and self.process.poll() is None:  # its files are the ones the update replaces
+            self.toast.show_text('Close the game before updating.', 6)
+            return
+
         def work():
             try:
-                self.backend.install(offer, progress)
-                self.relay.installed.emit('')
-            except OSError as failure:
-                self.relay.installed.emit(str(getattr(failure, 'reason', None) or failure))
+                restart = self.backend.install(offer, progress, self.relay.progress.emit)
+                self.relay.installed.emit(self.RESTART if restart else '')
+            except Exception as failure:  # a broken reply is no OSError either: the launcher stays usable
+                self.relay.installed.emit(str(getattr(failure, 'reason', None) or failure) or type(failure).__name__)
         threading.Thread(target=work, daemon=True).start()
 
+    RESTART = '\0restart'  # update_installed: the installer waits for this window to close
+
     def update_installed(self, error):
+        if error == self.RESTART:
+            QApplication.instance().quit()
+            return
         self.toast.show_text(tr('Could not update: {}').format(error) if error else
                              'Updated: the new version opens next time', 6)
 

@@ -7,7 +7,7 @@ import subprocess
 import sys
 import traceback
 
-PASS = 'PASS: frozen TLS context, Pillow, Tk imports and Tcl initialization'
+PASS = 'PASS: frozen TLS context, Pillow, Tk imports and Tcl initialization'  # and Qt, in the real bundle
 
 
 def require(condition, message):
@@ -77,10 +77,24 @@ def check(against=None):
     check_tcl(tkinter.Tcl(), own)
     if own is not None:
         bundle_files(own)
+    if os.environ.get('MZING_CHECK_QT'):
+        check_qt(own)
     if against is not None:
         require(own is not None, 'Bundle comparison requires a frozen check program')
         compare_bundles(own, against)
     print(PASS, flush=True)
+
+
+def check_qt(bundle):
+    """The shared Qt launcher in the real bundle: its modules import, Qt's Windows platform plugin, its icons and
+    its font are there. No window is opened."""
+    from PySide6 import QtSvg, QtWidgets  # noqa: F401
+    import mzing_launcher  # noqa: F401
+    from mzing_qt import window  # noqa: F401
+    if bundle is not None:
+        require(any(bundle.rglob('qwindows.dll')), "Qt's Windows platform plugin (qwindows.dll) missing")
+        require(any((bundle / 'icons').glob('*-symbolic.svg')), 'Shared launcher icons missing')
+        require((bundle / 'fonts' / 'AdwaitaSans-Regular.ttf').is_file(), 'Adwaita Sans missing')
 
 
 def check_launcher(executable, script, timeout=30):
@@ -89,7 +103,7 @@ def check_launcher(executable, script, timeout=30):
     require(executable.is_file(), 'Launcher executable missing')
     require(script.is_file(), 'Runtime check script missing')
     check(executable.parent / '_internal')
-    env = os.environ.copy()
+    env = {**os.environ, 'MZING_CHECK_QT': '1'}
     if sys.platform == 'win32':
         # The launcher must work without MSYS2 or the build PC's Python on PATH.
         windows = Path(os.environ['SystemRoot'])

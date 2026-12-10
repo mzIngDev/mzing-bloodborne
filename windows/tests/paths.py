@@ -1,6 +1,10 @@
 """Repository paths for the Python tests (run: python3 -m unittest discover -s tests)."""
+import os
 import sys
 from pathlib import Path
+
+# These tests drive the Tk window; the shared Qt launcher has its own (comun/launcher_qt/tests).
+os.environ.setdefault('MZING_TK_LAUNCHER', '1')
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT / 'scripts') not in sys.path:

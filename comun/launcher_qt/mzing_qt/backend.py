@@ -81,22 +81,50 @@ class Backend:
         return offer and {'version': offer[0], 'page': offer[2], 'download': offer[1]}
 
     def can_install(self, offer):
-        """Whether the launcher puts `offer` in place itself: the Linux AppImage, over the running one."""
-        if self.platform != 'linux' or not offer.get('download'):
+        """Whether the launcher puts `offer` in place itself: the Linux AppImage over the running one, or the Windows
+        package (frozen) with the port's own installer."""
+        if not offer.get('download'):
             return False
+        if self.platform == 'windows':
+            return bool(getattr(self.port, 'FROZEN', False))
         import bbport_update
         return bool(bbport_update.running_appimage())
 
-    def install(self, offer, progress):
-        """Downloads the new AppImage over the running one; progress(done, total). Raises OSError."""
-        import bbport_update
-        bbport_update.install(offer['download'], bbport_update.running_appimage(), progress)
+    def install(self, offer, progress, say):
+        """Puts `offer` in place; progress(done, total) or say(text) tell how far it is. Linux: the new AppImage
+        over the running one (it opens next time), returns False. Windows: the port's download and check, then
+        its installer, which waits for this launcher to close and opens the new one: returns True, the window
+        must close now. Raises OSError (Windows: whatever the download raised)."""
+        if self.platform == 'linux':
+            import bbport_update
+            bbport_update.install(offer['download'], bbport_update.running_appimage(), progress)
+            return False
+        p = self.port
+        installer, folder, new = p.download_update(offer['version'], offer['download'], say,
+                                                   p.ASSET_DIGESTS.get(offer['download']))
+        say(p._('Starting the installation…'))
+        try:
+            process = p.launch_installer(offer['version'], installer, folder, new)
+            problem = p.updater.wait_for_installer(process)
+        except OSError as failure:
+            problem = failure
+        if problem is not None:
+            import shutil
+            shutil.rmtree(folder, ignore_errors=True)
+            raise OSError(f'the new version did not start ({problem}); an antivirus program may have stopped it')
+        return True
 
     # ---- the game -------------------------------------------------------------------------------
     def play_command(self):
         """The port's own start with the saved settings (its launcher's --play: what it prepares,
         checks and runs stays in one place)."""
-        return [sys.executable, str(Path(self.port.__file__)), '--play']
+        if self.platform == 'linux':
+            return [sys.executable, str(Path(self.port.__file__)), '--play']
+        # Windows: --play-only (--play would find this window open and only bring it to the front). Frozen,
+        # Bloodborne.exe is the port's launcher itself.
+        if getattr(sys, 'frozen', False):
+            return [sys.executable, '--play-only']
+        return [sys.executable, str(Path(self.port.__file__)), '--play-only']
 
     # ---- shortcuts ------------------------------------------------------------------------------
     def create_shortcut(self, desktop):
