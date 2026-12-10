@@ -490,3 +490,5 @@ ES.update({
         'Experimental o Proton-CachyOS; de 2 a 5 minutos. Vuelve a presionar para cancelar',
     'Choose DLL…': 'Elegir DLL…', 'Driver file (4.1.2)…': 'Archivo del driver (4.1.2)…',
 })
+
+ES.update({"DLSS: NVIDIA's library": 'DLSS: biblioteca de NVIDIA', 'Choose file…': 'Elegir archivo…', 'Remove': 'Quitar'})

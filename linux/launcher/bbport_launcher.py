@@ -4598,28 +4598,9 @@ class LauncherWindow(Adw.ApplicationWindow):
             self.toasts.add_toast(Adw.Toast(title=f"{heading}: {body}", timeout=10))
 
     def update_dlss_row(self):
-        own = ngx_libraries(self.user_dir() / "dlss")
-        bundled = ngx_libraries(dlss_dir())
-        own_fg = ngx_libraries(self.user_dir() / "dlss", NGX_FG_PREFIX)
-        bundled_fg = ngx_libraries(dlss_dir(), NGX_FG_PREFIX)
-        bridge = (dlss_dir() / "libbbport_dlss.so").is_file()
-        if own:
-            text = tr("Своя: {}").format(own[-1].name[len(NGX_PREFIX):])
-        elif bundled:
-            text = tr("Из сборки: {}").format(bundled[-1].name[len(NGX_PREFIX):])
-        else:
-            text = tr("Нет: выберите libnvidia-ngx-dlss.so.* из DLSS SDK NVIDIA ({})").format(DLSS_SDK_URL)
-        # The Frame Generation library (the same SDK folder): the game searches both places.
-        if own_fg:
-            text += "\n" + tr("Генерация кадров: своя {}").format(own_fg[-1].name[len(NGX_FG_PREFIX):])
-        elif bundled_fg:
-            text += "\n" + tr("Генерация кадров: из сборки {}").format(bundled_fg[-1].name[len(NGX_FG_PREFIX):])
-        else:
-            text += "\n" + tr("Генерация кадров: нет libnvidia-ngx-dlssg.so.* (выберите её так же; DLSS SDK 310.7 или новее)")
-        if not bridge:
-            text += "\n" + tr("Эта сборка без моста DLSS (libbbport_dlss.so): DLSS работать не будет")
+        text, own = dlss_status(self.user_dir())
         self.dlss_row.set_subtitle(text)
-        self.dlss_reset_button.set_sensitive(bool(own or own_fg))
+        self.dlss_reset_button.set_sensitive(own)
         if hasattr(self, "sharpness_row"):  # built after this row
             self.update_upscaler_status()
 
@@ -4644,36 +4625,11 @@ class LauncherWindow(Adw.ApplicationWindow):
         dialog.open(self, None, finish)
 
     def install_ngx(self, path):
-        if path.suffix.lower() == ".dll":
-            self.alert(tr("Нужна библиотека для Linux"), tr(
-                "{} — библиотека DLSS для Windows; на Linux NVIDIA её не загружает. Нужна "
-                "libnvidia-ngx-dlss.so.<версия> из DLSS SDK NVIDIA: {}").format(path.name, DLSS_SDK_URL))
+        answer = install_ngx_library(path, self.user_dir())
+        if answer[0] == "alert":
+            self.alert(answer[1], answer[2])
             return
-        try:
-            with open(path, "rb") as f:
-                elf = f.read(4) == b"\x7fELF"
-        except OSError as error:
-            self.alert(tr("Не удалось прочитать файл"), str(error))
-            return
-        prefix = ngx_prefix_of(path.name)
-        if prefix is None or not elf:
-            self.alert(tr("Это не библиотека DLSS"), tr(
-                "Нужен файл libnvidia-ngx-dlss.so.<версия> (DLSS) или libnvidia-ngx-dlssg.so.<версия> "
-                "(генерация кадров) из DLSS SDK NVIDIA: {}").format(DLSS_SDK_URL))
-            return
-        target = self.user_dir() / "dlss"
-        try:
-            target.mkdir(parents=True, exist_ok=True)
-            for old in ngx_libraries(target, prefix):  # one of each kind
-                old.unlink()
-            shutil.copy2(path, target / path.name)
-        except OSError as error:
-            self.alert(tr("Не удалось скопировать библиотеку"), str(error))
-            return
-        version = path.name[len(prefix):]
-        self.toasts.add_toast(Adw.Toast(title=(
-            tr("DLSS Frame Generation {}: готово") if prefix == NGX_FG_PREFIX else tr("DLSS {}: готово")
-        ).format(version)))
+        self.toasts.add_toast(Adw.Toast(title=answer[1]))
         self.update_dlss_row()
 
     def reset_ngx(self):
@@ -4876,6 +4832,63 @@ def fsr411_dll_check(upscaler, loader=None):
         return "loader", tr(
             "Рядом с DLL нет загрузчика: выберите amd_fidelityfx_loader_dx12.dll из папки игры")
     return "build", details.get("loader")
+
+
+def dlss_status(user_dir):
+    """The DLSS row's text (NVIDIA's libraries: the player's own, the package's, or none; the bridge),
+    and whether the player chose their own. Both launchers show it."""
+    own = ngx_libraries(Path(user_dir) / "dlss")
+    bundled = ngx_libraries(dlss_dir())
+    own_fg = ngx_libraries(Path(user_dir) / "dlss", NGX_FG_PREFIX)
+    bundled_fg = ngx_libraries(dlss_dir(), NGX_FG_PREFIX)
+    bridge = (dlss_dir() / "libbbport_dlss.so").is_file()
+    if own:
+        text = tr("Своя: {}").format(own[-1].name[len(NGX_PREFIX):])
+    elif bundled:
+        text = tr("Из сборки: {}").format(bundled[-1].name[len(NGX_PREFIX):])
+    else:
+        text = tr("Нет: выберите libnvidia-ngx-dlss.so.* из DLSS SDK NVIDIA ({})").format(DLSS_SDK_URL)
+    # The Frame Generation library (the same SDK folder): the game searches both places.
+    if own_fg:
+        text += "\n" + tr("Генерация кадров: своя {}").format(own_fg[-1].name[len(NGX_FG_PREFIX):])
+    elif bundled_fg:
+        text += "\n" + tr("Генерация кадров: из сборки {}").format(bundled_fg[-1].name[len(NGX_FG_PREFIX):])
+    else:
+        text += "\n" + tr("Генерация кадров: нет libnvidia-ngx-dlssg.so.* (выберите её так же; DLSS SDK 310.7 или новее)")
+    if not bridge:
+        text += "\n" + tr("Эта сборка без моста DLSS (libbbport_dlss.so): DLSS работать не будет")
+    return text, bool(own or own_fg)
+
+
+def install_ngx_library(path, user_dir):
+    """Copies a chosen NVIDIA library (DLSS or its Frame Generation) into <user>/dlss, one of each kind:
+    ("done", toast), or ("alert", heading, body) when it is not one for Linux."""
+    path = Path(path)
+    if path.suffix.lower() == ".dll":
+        return "alert", tr("Нужна библиотека для Linux"), tr(
+            "{} — библиотека DLSS для Windows; на Linux NVIDIA её не загружает. Нужна "
+            "libnvidia-ngx-dlss.so.<версия> из DLSS SDK NVIDIA: {}").format(path.name, DLSS_SDK_URL)
+    try:
+        with open(path, "rb") as f:
+            elf = f.read(4) == b"\x7fELF"
+    except OSError as error:
+        return "alert", tr("Не удалось прочитать файл"), str(error)
+    prefix = ngx_prefix_of(path.name)
+    if prefix is None or not elf:
+        return "alert", tr("Это не библиотека DLSS"), tr(
+            "Нужен файл libnvidia-ngx-dlss.so.<версия> (DLSS) или libnvidia-ngx-dlssg.so.<версия> "
+            "(генерация кадров) из DLSS SDK NVIDIA: {}").format(DLSS_SDK_URL)
+    target = Path(user_dir) / "dlss"
+    try:
+        target.mkdir(parents=True, exist_ok=True)
+        for old in ngx_libraries(target, prefix):  # one of each kind
+            old.unlink()
+        shutil.copy2(path, target / path.name)
+    except OSError as error:
+        return "alert", tr("Не удалось скопировать библиотеку"), str(error)
+    version = path.name[len(prefix):]
+    return "done", (tr("DLSS Frame Generation {}: готово") if prefix == NGX_FG_PREFIX
+                    else tr("DLSS {}: готово")).format(version)
 
 
 def load_look(display):

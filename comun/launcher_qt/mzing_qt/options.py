@@ -136,6 +136,7 @@ GRAPHICS = [
                'game with FSR 4.1); 4.1.2 also takes the AMD driver (Adrenalin .exe or amdxcffx64.dll). Needs '
                'GE-Proton 10+, Proton Experimental or Proton-CachyOS; 2 to 5 minutes. Press again to cancel',
                [('fsr411_dll', 'Choose DLL…'), ('fsr412_driver', 'Driver file (4.1.2)…')], LINUX),
+        Option('dlss_library', 'DLSS: NVIDIA\'s library', '', 'tool', platforms=LINUX),
         Option('preset', 'Preset', '', 'combo', choices=PRESETS),
         Option('sharpen', 'Sharpening (RCAS)', "Without an upscaler too: over the game's AA or FXAA"),
         Option('sharpness', 'Sharpness', '', 'spin', low=0, high=1, step=0.05, digits=2),

@@ -503,7 +503,52 @@ class LinuxTools:
         combo.changed.connect(chosen)
         return Row(o.label, o.help, combo)
 
-    ROWS = {'ab_swap': ab_swap_row, 'lightbar': lightbar_row, 'frame_generation': frame_gen_row}
+    def dlss_row(self, o):
+        """NVIDIA's DLSS libraries (dlss_status / install_ngx_library): chosen like the FSR 4.1.1 DLL."""
+        port, ptr = self.port, self.port.tr
+        holder = QWidget()
+        lay = QHBoxLayout(holder)
+        lay.setContentsMargins(0, 0, 0, 0)
+        choose, remove = QPushButton(tr('Choose file…')), QPushButton(tr('Remove'))
+        for button in (choose, remove):
+            button.setObjectName('pill')
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            lay.addWidget(button)
+        row = Row(o.label, '', holder)
+
+        def show():
+            text, own = port.dlss_status(self.user_dir())
+            row.subtitle.setText(text)
+            row.subtitle.setVisible(True)
+            remove.setEnabled(own)
+
+        def chosen():
+            path, _filter = QFileDialog.getOpenFileName(
+                self.window, ptr("Библиотека DLSS NVIDIA (libnvidia-ngx-dlss.so.*, libnvidia-ngx-dlssg.so.*)"),
+                str(Path.home()), 'libnvidia-ngx-dlss*.so.* nvngx_dlss*.dll (libnvidia-ngx-dlss*.so* *.dll *.DLL)')
+            if not path:
+                return
+            answer = port.install_ngx_library(path, self.user_dir())
+            if answer[0] == 'alert':
+                self.alert(answer[1], answer[2])
+            else:
+                self.say(answer[1])
+            show()
+
+        def removed():
+            for prefix in (port.NGX_PREFIX, port.NGX_FG_PREFIX):
+                for old in port.ngx_libraries(self.user_dir() / 'dlss', prefix):
+                    try:
+                        old.unlink()
+                    except OSError:
+                        pass
+            show()
+        choose.clicked.connect(chosen)
+        remove.clicked.connect(removed)
+        show()
+        return row
+
+    ROWS = {'dlss_library': dlss_row, 'ab_swap': ab_swap_row, 'lightbar': lightbar_row, 'frame_generation': frame_gen_row}
 
     ACTIONS = {'steam': add_to_steam, 'pkg': install_pkg, 'saves_export': export_saves,
                'saves_import_folder': import_saves_folder, 'saves_import_zip': import_saves_archive,
