@@ -168,3 +168,29 @@ class Backend:
             import bbport_update
             return bbport_update.VERSION_TEXT
         return getattr(self.port, 'VERSION_TEXT', self.port.VERSION)
+
+    # ---- mods -----------------------------------------------------------------------------------
+    def mods_dir(self):
+        return Path(str(self.app.get('mods_dir') or '') or self.port.DATA_DIR / 'mods').expanduser()
+
+    def mods_config(self):
+        return self.port.DATA_DIR / 'mods.json'
+
+    def mod_list(self):
+        """[(name, on)] of the mods folder in the order the game lays them, and [(name, problem)] of
+        folders that are not mods (the port's scripts/mods.py)."""
+        import mods
+        folder = self.mods_dir()
+        on = mods.selected(folder, self.mods_config())
+        names = on + [n for n in mods.discover(folder) if n not in on]
+        return [(n, n in on) for n in names], mods.unrecognized(folder)
+
+    def set_mod(self, name, on):
+        """mods.json as both launchers write it: the order, and the folders switched off."""
+        import json
+        listed, _bad = self.mod_list()
+        disabled = [n for n, active in listed if not active and n != name] + ([] if on else [name])
+        config = self.mods_config()
+        config.parent.mkdir(parents=True, exist_ok=True)
+        config.write_text(json.dumps({'order': [n for n, _a in listed], 'disabled': disabled}, indent=2,
+                                     ensure_ascii=False) + '\n', encoding='utf-8')

@@ -76,6 +76,12 @@ class Window(QWidget):
                 self.pages[name] = self.log_page()
             elif name == 'about':
                 self.pages[name] = self.scrolled(self.about_page())
+            elif name == 'mods':
+                body = self.schema_page(O.MODS)
+                self.mod_group_holder = QWidget()
+                QVBoxLayout(self.mod_group_holder).setContentsMargins(0, 0, 0, 0)
+                body.layout().insertWidget(body.layout().count() - 1, self.mod_group_holder)
+                self.pages[name] = self.scrolled(body)
             elif name == 'trophies':
                 self.trophy_holder = QWidget()
                 self.trophy_holder.setObjectName('scrollBody')
@@ -123,6 +129,46 @@ class Window(QWidget):
         check.clicked.connect(lambda: self.check_update(manual=True))
         links.add(Row('Updates', 'Ask GitHub for a newer version', check))
         return self.page([head, links])
+
+    # ---- mods -----------------------------------------------------------------------------------
+    def show_mods(self):
+        """Your mods, read again on each visit (folders come and go while the launcher is open)."""
+        lay = self.mod_group_holder.layout()
+        while lay.count():
+            item = lay.takeAt(0)
+            if item.widget():
+                item.widget().deleteLater()
+        try:
+            listed, bad = self.backend.mod_list()
+        except (OSError, ValueError) as error:
+            listed, bad = [], [('mods.json', str(error))]
+        folder = self.backend.mods_dir()
+        group = Group('Your mods', f'{len(listed)} in {folder}' if listed else
+                      f'None yet: put each mod in its own folder in {folder}')
+        open_button = QPushButton('Open folder')
+        open_button.setObjectName('pill')
+        open_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        open_button.clicked.connect(lambda: self.open_folder(folder))
+        group.add(Row('Mods folder', 'Add or remove mods there; this list follows', open_button))
+        for name, on in listed:
+            switch = Switch(on)
+            switch.toggled.connect(lambda v, name=name: self.mod_switched(name, v))
+            group.add(Row(name, '', switch))
+        for name, problem in bad:
+            group.add(Row(name, f'Not a mod: {problem}', None))
+        lay.addWidget(group)
+
+    def mod_switched(self, name, on):
+        try:
+            self.backend.set_mod(name, on)
+        except (OSError, ValueError) as error:
+            self.toast.show_text(f'Not saved: {error}', 6)
+
+    def open_folder(self, folder):
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+        folder.mkdir(parents=True, exist_ok=True)
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
 
     # ---- trophies -------------------------------------------------------------------------------
     GRADE_NAMES = {'P': 'Platinum', 'G': 'Gold', 'S': 'Silver', 'B': 'Bronze'}
@@ -319,6 +365,8 @@ class Window(QWidget):
         if name:
             if name == 'trophies':
                 self.show_trophies()
+            elif name == 'mods':
+                self.show_mods()
             self.stack.setCurrentWidget(self.pages[name])
             self.page_title.setText(next(e[1] for e in SECTIONS if e and e[0] == name))
 

@@ -233,11 +233,6 @@ ADVANCED = [
         Option('tweak_circle_confirm', 'Circle confirms', 'Japanese buttons: Circle confirms, Cross goes back',
                platforms=('windows',)),
     ]),
-    GroupSpec('Included mods', 'Mods that come with mzing, laid under your own mods', [
-        app_switch('jump_on_l3', 'Jump on L3 (mod)', 'L3 jumps, R1 in the air attacks, and you can let go of '
-                   'ladders. "Jump on L3 - Modern" by its author on Nexus Mods (nexusmods.com/bloodborne/mods/156); support '
-                   'them at ko-fi.com/n3r4_'),
-    ]),
     GroupSpec('Cheats', options=[
         Option('cheat_no_death', 'Immortal', 'Damage lands, but health stays at 1 or more'),
         Option('cheat_stealth', 'Invisible', 'Enemies do not see you until you attack'),
@@ -248,4 +243,16 @@ ADVANCED = [
     ]),
 ]
 
-PAGES = {'graphics': GRAPHICS, 'controls': CONTROLS, 'setup': SETUP, 'advanced': ADVANCED}
+MODS = [
+    GroupSpec('Mods', 'Folders of your mods folder, each with dvdroot_ps4 (or chr/, parts/, ...) inside', [
+        app_switch('mods_enabled', 'Load mods', 'Off: the game as it is, with the included mods only'),
+        folder('mods_dir', 'Mods folder', 'Empty: the launcher\'s own'),
+    ]),
+    GroupSpec('Included mods', 'Mods that come with mzing, laid under your own mods', [
+        app_switch('jump_on_l3', 'Jump on L3 (mod)', 'L3 jumps, R1 in the air attacks, and you can let go of '
+                   'ladders. "Jump on L3 - Modern" by its author on Nexus Mods (nexusmods.com/bloodborne/mods/156); support '
+                   'them at ko-fi.com/n3r4_'),
+    ]),
+]
+
+PAGES = {'mods': MODS, 'graphics': GRAPHICS, 'controls': CONTROLS, 'setup': SETUP, 'advanced': ADVANCED}
