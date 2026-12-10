@@ -12,6 +12,7 @@ from pathlib import Path
 from PySide6.QtGui import QFont, QFontDatabase
 from PySide6.QtWidgets import QApplication
 
+from mzing_qt import i18n
 from mzing_qt.backend import Backend
 from mzing_qt.widgets import QSS, HERE
 from mzing_qt.window import Window
@@ -42,7 +43,9 @@ def main(argv):
     app = QApplication(argv[:1])
     launcher_font(app)
     app.setStyleSheet(QSS)
-    window = Window(Backend())
+    backend = Backend()
+    i18n.setup(backend)
+    window = Window(backend)
     if '--shots' in argv:
         out = Path(argv[argv.index('--shots') + 1])
         out.mkdir(parents=True, exist_ok=True)

@@ -94,7 +94,7 @@ GRAPHICS = [
                choices=[('Mailbox', 'Mailbox'), ('Fifo', 'FIFO (VSync)'), ('FifoRelaxed', 'FIFO Relaxed'),
                         ('Immediate', 'Immediate')]),
         app_switch('hdr', 'Allow HDR'),
-        Option('display', 'Display', 'Picture for a TV, a PC monitor (darker shadows) or a dark monitor', 'combo',
+        Option('display', 'Display type', 'Picture for a TV, a PC monitor (darker shadows) or a dark monitor', 'combo',
                choices=[('monitor', 'PC monitor'), ('tv', 'TV'), ('dark', 'Dark monitor')]),
         Option('camera_fade', 'Camera fade', 'Characters close to the camera turn see-through'),
     ]),

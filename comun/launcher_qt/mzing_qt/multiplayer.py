@@ -6,6 +6,7 @@ import webbrowser
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QLineEdit, QPushButton, QVBoxLayout, QWidget
 
+from .i18n import tr
 from .widgets import Combo, Group, Row, Switch
 
 
@@ -13,7 +14,7 @@ def text_field(value, secret=False, placeholder=''):
     field = QLineEdit(value)
     field.setObjectName('field')
     field.setMinimumWidth(240)
-    field.setPlaceholderText(placeholder)
+    field.setPlaceholderText(tr(placeholder))
     if secret:
         field.setEchoMode(QLineEdit.EchoMode.Password)
     return field
@@ -48,7 +49,7 @@ class MultiplayerPage(QWidget):
             field.editingFinished.connect(self.account_typed)
         self.account_group.add(Row('Online ID', 'The account name (NPID)', self.npid))
         self.account_group.add(Row('Password', '', self.password))
-        register = QPushButton('Create')
+        register = QPushButton(tr('Create'))
         register.setObjectName('pill')
         register.setCursor(Qt.CursorShape.PointingHandCursor)
         register.clicked.connect(lambda: webbrowser.open(b.MZ_REGISTER_URL))
@@ -106,7 +107,7 @@ class MultiplayerPage(QWidget):
             try:
                 self.backend.set_account(self.kind, npid, password)
             except OSError as error:
-                self.window.toast.show_text(f'Not saved: {error}', 6)
+                self.window.toast.show_text(tr('Not saved: {}').format(error), 6)
 
     def show_kind(self):
         own = self.kind == self.backend.OWN_SERVER[self.backend.platform]

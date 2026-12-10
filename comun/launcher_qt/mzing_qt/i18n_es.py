@@ -1,0 +1,214 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""The shared launcher in Spanish (i18n.py: the key is the English text)."""
+
+ES = {
+    # Sections and the head
+    'Graphics': 'Gráficos', 'Controls': 'Controles', 'Multiplayer': 'Multijugador', 'Mods': 'Mods',
+    'Trophies': 'Trofeos', 'Setup': 'Configuración', 'Advanced': 'Avanzado', 'Log': 'Registro',
+    'About': 'Acerca de', 'Play': 'Jugar', 'Running': 'En marcha',
+    # Graphics
+    'Display': 'Pantalla', 'Auto': 'Automático', 'Aspect ratio': 'Relación de aspecto',
+    'Wider than 16:9 sees more to the sides, taller more above and below; the UI keeps to the screen edges':
+        'Más ancho que 16:9 ve más a los lados, más alto ve más arriba y abajo; la interfaz se queda en los bordes',
+    'Auto (by monitor)': 'Automática (según el monitor)', 'Output resolution': 'Resolución de salida',
+    'The upscaler fills the frame; Steam Deck: 1280×800 (16:10)':
+        'El escalador llena la imagen; Steam Deck: 1280×800 (16:10)',
+    'HUD position (ultrawide)': 'Posición del HUD (ultrapanorámico)',
+    'How far toward the screen edges the HUD goes on a screen wider than 16:9':
+        'Cuánto se acerca el HUD a los bordes en una pantalla más ancha que 16:9',
+    'Screen edges': 'Bordes de la pantalla', 'Halfway': 'A medio camino', 'Centred (16:9)': 'Centrado (16:9)',
+    'Field of view': 'Campo de visión',
+    "0 the game's, 10 widest (half again); applies at once, also in the game's menu":
+        '0 el del juego, 10 el más amplio (la mitad más); se aplica al instante, también en el menú del juego',
+    'Fullscreen': 'Pantalla completa', 'Present mode': 'Modo de presentación', 'Mailbox': 'Mailbox',
+    'FIFO (VSync)': 'FIFO (VSync)', 'FIFO Relaxed': 'FIFO relajado', 'Immediate': 'Inmediato',
+    'Allow HDR': 'Permitir HDR', 'Display type': 'Tipo de pantalla', 'PC monitor': 'Monitor de PC', 'TV': 'TV', 'Dark monitor': 'Monitor oscuro',
+    'Picture for a TV, a PC monitor (darker shadows) or a dark monitor':
+        'Imagen para TV, monitor de PC (sombras más oscuras) o monitor oscuro',
+    'Camera fade': 'Transparencia de la cámara',
+    'Characters close to the camera turn see-through': 'Los personajes pegados a la cámara se vuelven transparentes',
+    'Upscaler': 'Escalador', 'Stored in bbport.ini; in game, change it in the menu (Insert or L3+R3)':
+        'Se guarda en bbport.ini; en el juego se cambia en el menú (Insert o L3+R3)',
+    'TAA (native anti-aliasing)': 'TAA (suavizado nativo)', 'Off': 'Desactivado',
+    'DLSS (NVIDIA GeForce RTX)': 'DLSS (NVIDIA GeForce RTX)', 'FSR 4 (best quality)': 'FSR 4 (mejor calidad)',
+    'FSR 4.1.2 (experimental)': 'FSR 4.1.2 (experimental)', 'FSR 4.1.1 (experimental)': 'FSR 4.1.1 (experimental)',
+    'FSR 3.1 (every GPU)': 'FSR 3.1 (cualquier tarjeta)',
+    'Preset': 'Calidad', 'Native AA (×1.0)': 'AA nativo (×1,0)', 'Quality (×1.5)': 'Calidad (×1,5)',
+    'Balanced (×1.7)': 'Equilibrado (×1,7)', 'Performance (×2)': 'Rendimiento (×2)',
+    'Ultra Performance (×3)': 'Ultra rendimiento (×3)', 'Sharpening (RCAS)': 'Nitidez (RCAS)',
+    "Without an upscaler too: over the game's AA or FXAA":
+        'También sin escalador: sobre el AA del juego o FXAA',
+    'Sharpness': 'Intensidad de la nitidez', 'Object motion vectors': 'Vectores de movimiento de objetos',
+    'Less ghosting on characters; costs about 10% FPS': 'Menos estelas en los personajes; cuesta un 10 % de FPS',
+    'Show FPS': 'Mostrar FPS', 'Frame rate': 'Fotogramas por segundo', 'Mode': 'Modo',
+    'Which frame rate patch to apply to the game': 'Qué parche de fotogramas se aplica al juego',
+    'Unlocked (patch)': 'Sin límite (parche)', '30 (as on PS4)': '30 (como en PS4)',
+    'Frame generation': 'Generación de fotogramas', "Frames between the game's frames":
+        'Fotogramas intercalados entre los del juego',
+    'DLSS 2x (NVIDIA RTX 40/50)': 'DLSS 2x (NVIDIA RTX 40/50)', 'DLSS 3x (NVIDIA RTX 50)': 'DLSS 3x (NVIDIA RTX 50)',
+    'DLSS 4x (NVIDIA RTX 50)': 'DLSS 4x (NVIDIA RTX 50)',
+    'AMD FSR 3.1 Frame Generation (any GPU)': 'Generación de fotogramas AMD FSR 3.1 (cualquier tarjeta)',
+    'AMD ML-FG 4.0.1 (RX 9000, experimental)': 'AMD ML-FG 4.0.1 (RX 9000, experimental)',
+    'AMD ML-FG 4.0.2 (RX 9000, experimental)': 'AMD ML-FG 4.0.2 (RX 9000, experimental)',
+    'NVIDIA DLSS Frame Generation (RTX 40/50)': 'Generación de fotogramas NVIDIA DLSS (RTX 40/50)',
+    'Multiplier': 'Multiplicador', '2×': '2×', '3× (DLSS on RTX 50)': '3× (DLSS en RTX 50)',
+    '4× (DLSS on RTX 50)': '4× (DLSS en RTX 50)', 'Fit to display refresh': 'Ajustar a la frecuencia de la pantalla',
+    "Frame generation keeps to the screen's refresh rate":
+        'La generación de fotogramas no pasa de la frecuencia de la pantalla',
+    'Game effects': 'Efectos del juego', 'Game patches; they apply when the game starts':
+        'Parches del juego; se aplican al iniciarlo',
+    'Model detail': 'Detalle de los modelos', 'As in the game': 'Como en el juego', 'Highest (−2)': 'Máximo (−2)',
+    'Lower (1)': 'Menor (1)', 'Lowest (2)': 'Mínimo (2)', 'Texture quality': 'Calidad de las texturas',
+    'Large textures in video memory': 'Texturas grandes en la memoria de video', 'Full': 'Completa',
+    'Half': 'Mitad', 'Quarter': 'Cuarto', 'Anti-aliasing': 'Suavizado de bordes', "The game's own": 'El del juego',
+    'FXAA2_GS': 'FXAA2_GS', 'SMAA': 'SMAA', 'GT-VBAO ambient occlusion': 'Oclusión ambiental GT-VBAO',
+    "Instead of the game's SSAO (needs SSAO on)": 'En lugar del SSAO del juego (necesita SSAO activado)',
+    'Chromatic aberration': 'Aberración cromática', 'Depth of field (DoF)': 'Profundidad de campo (DoF)',
+    'Motion blur': 'Desenfoque de movimiento', 'SSAO': 'SSAO', 'Bloom': 'Resplandor (bloom)',
+    'Dynamic light shadows': 'Sombras de luces dinámicas',
+    'SSR reflections (not in the original game)': 'Reflejos SSR (no estaban en el juego)',
+    # Controls
+    'Gamepad': 'Mando', 'Button prompts': 'Iconos de botones', 'Automatic (by controller)': 'Automático (según el mando)',
+    'PlayStation': 'PlayStation', 'Xbox': 'Xbox', 'Nintendo Switch': 'Nintendo Switch',
+    'Keyboard and mouse': 'Teclado y ratón', 'Swap the sticks': 'Intercambiar los sticks',
+    'Invert the controller camera horizontally': 'Invertir la cámara del mando en horizontal',
+    'Invert the controller camera vertically': 'Invertir la cámara del mando en vertical',
+    'Even camera speed on diagonals': 'Misma velocidad de cámara en diagonal',
+    'Stick camera speed, horizontal': 'Velocidad de la cámara con el stick, horizontal',
+    'Stick camera speed, vertical': 'Velocidad de la cámara con el stick, vertical',
+    'Mouse look': 'Cámara con el ratón',
+    'A click in the game window takes the mouse, F1 releases it': 'Un clic en la ventana del juego captura el ratón; F1 lo suelta',
+    'Mouse sensitivity': 'Sensibilidad del ratón', 'Invert mouse Y axis': 'Invertir el eje Y del ratón',
+    'Invert mouse X axis': 'Invertir el eje X del ratón',
+    # Multiplayer
+    'Online play': 'Juego en línea',
+    'Messages, bloodstains, ghosts, bells and summons. Everyone needs game version 1.09 and the same server':
+        'Mensajes, manchas de sangre, fantasmas, campanas e invocaciones. Todos necesitan la versión 1.09 del juego '
+        'y el mismo servidor',
+    'Play online': 'Jugar en línea', 'On: the game signs in to the server when it starts':
+        'Activado: el juego inicia sesión en el servidor al arrancar',
+    'Server': 'Servidor', 'Mz Server': 'Servidor Mz', 'Seamless Hunt': 'Seamless Hunt',
+    'shadNet personalizado': 'shadNet personalizado', "The Hunter's Dream": 'The Hunter\'s Dream',
+    "bb.mzing.dev: Mz's server, with BBSC seamless co-op": 'bb.mzing.dev: el servidor de Mz, con cooperativo BBSC',
+    'play.seamlesshunt.com: the BBSC community server': 'play.seamlesshunt.com: el servidor BBSC de la comunidad',
+    "A shadNet server of your own (shadnet-p2p), or a friend's": 'Un servidor shadNet tuyo (shadnet-p2p) o de un amigo',
+    "A shadNet server of your own, or a friend's": 'Un servidor shadNet tuyo o de un amigo',
+    "Co-op with bbhost's players; sign in with Discord": 'Cooperativo con los jugadores de bbhost; se entra con Discord',
+    'Account': 'Cuenta', 'Each server keeps its own; the launcher remembers one for each':
+        'Cada servidor tiene la suya; el launcher recuerda una por servidor',
+    'Online ID': 'ID en línea', 'The account name (NPID)': 'El nombre de la cuenta (NPID)', 'Password': 'Contraseña',
+    'Create': 'Crear', 'Create a Mz Server account': 'Crear una cuenta en el Servidor Mz',
+    'On its registration page': 'En su página de registro',
+    'Its account is a Discord sign-in: for now, sign in from the current launcher; this one keeps it':
+        'Su cuenta se inicia con Discord: por ahora, inicia sesión desde el launcher actual; este la conserva',
+    "The server of your own (shadnet-p2p) or a friend's": 'Tu propio servidor (shadnet-p2p) o el de un amigo',
+    'Server address': 'Dirección del servidor', 'host:port; without a port, 31313': 'host:puerto; sin puerto, 31313',
+    'WebAPI address': 'Dirección de la WebAPI', "Empty: the server's port 31315": 'Vacío: el puerto 31315 del servidor',
+    'Game server': 'Servidor del juego',
+    'Messages, bloodstains and ghosts (http://host)': 'Mensajes, manchas de sangre y fantasmas (http://host)',
+    'Seamless co-op (BBSC)': 'Cooperativo continuo (BBSC)', 'Applies when the game starts': 'Se aplica al iniciar el juego',
+    'Seamless co-op': 'Cooperativo continuo',
+    'Summons stay through the whole world; its options are in the current launcher for now':
+        'Las invocaciones siguen por todo el mundo; por ahora sus opciones están en el launcher actual',
+    'Connection': 'Conexión', 'UPnP': 'UPnP',
+    'Opens the co-op port on the router by itself; off with Tailscale or another VPN':
+        'Abre solo el puerto del cooperativo en el router; desactívalo con Tailscale u otra VPN',
+    # Mods
+    'Folders of your mods folder, each with dvdroot_ps4 (or chr/, parts/, ...) inside':
+        'Las carpetas de tu carpeta de mods, cada una con dvdroot_ps4 (o chr/, parts/, ...) adentro',
+    'Load mods': 'Cargar mods', 'Off: the game as it is, with the included mods only':
+        'Desactivado: el juego tal cual, solo con los mods incluidos',
+    'Mods folder': 'Carpeta de mods', 'Choose…': 'Elegir…', 'Included mods': 'Mods incluidos',
+    'Mods that come with mzing, laid under your own mods': 'Mods que trae mzing, por debajo de los tuyos',
+    'Mz UI 2K': 'Mz UI 2K',
+    'Sharper menus, icons and item pictures for 1440p and 4K. Downloads its textures (165 MB) the first time; '
+    'applies when the game starts':
+        'Menús, iconos e imágenes de objetos más nítidos para 1440p y 4K. Descarga sus texturas (165 MB) la primera '
+        'vez; se aplica al iniciar el juego',
+    'Jump on L3 (mod)': 'Salto en L3 (mod)',
+    'L3 jumps, R1 in the air attacks, and you can let go of ladders. "Jump on L3 - Modern" by its author on Nexus '
+    'Mods (nexusmods.com/bloodborne/mods/156); support them at ko-fi.com/n3r4_':
+        'L3 salta, R1 en el aire ataca y puedes soltarte de las escaleras. "Jump on L3 - Modern", de su autor en '
+        'Nexus Mods (nexusmods.com/bloodborne/mods/156); apóyalo en ko-fi.com/n3r4_',
+    'Your mods': 'Tus mods', '{} in {}': '{} en {}', 'Open folder': 'Abrir carpeta',
+    'Add or remove mods there; this list follows': 'Agrega o quita mods ahí; esta lista se actualiza sola',
+    'Not a mod: {}': 'No es un mod: {}', 'None yet: put each mod in its own folder in {}':
+        'Ninguno todavía: pon cada mod en su propia carpeta dentro de {}',
+    'empty': 'vacía', 'still an archive: extract it here': 'todavía está comprimida: descomprímela aquí',
+    'several folders: put each mod in its own folder in Mods (each with dvdroot_ps4, or folders like chr, parts, map)':
+        'varias carpetas: pon cada mod en su propia carpeta dentro de Mods (cada una con dvdroot_ps4, o carpetas '
+        'como chr, parts, map)',
+    'no game files: expected dvdroot_ps4, or folders like chr, parts, map':
+        'no tiene archivos del juego: se espera dvdroot_ps4, o carpetas como chr, parts, map',
+    # Trophies
+    '{} of {} earned ({}%). They are kept when the game unlocks them, and shown in the game':
+        '{} de {} conseguidos ({} %). Se guardan cuando el juego los desbloquea y se muestran en el juego',
+    'List': 'Lista', 'Platinum': 'Platino', 'Gold': 'Oro', 'Silver': 'Plata', 'Bronze': 'Bronce',
+    'Hidden trophy': 'Trofeo oculto', 'Its name shows once you earn it': 'Su nombre aparece cuando lo consigues',
+    'Choose the game folder in Setup': 'Elige la carpeta del juego en Configuración',
+    # Setup
+    'Game': 'Juego', 'The decrypted game (CUSA03173 or another region), its add-ons and your saves':
+        'El juego descifrado (CUSA03173 u otra región), sus DLC y tus partidas',
+    'Game folder': 'Carpeta del juego', 'The folder with eboot.bin': 'La carpeta con eboot.bin',
+    'Add-ons folder': 'Carpeta de los DLC', 'The Old Hunters; empty: none': 'The Old Hunters; vacía: ninguno',
+    'Saves folder': 'Carpeta de las partidas', "Empty: the launcher's own": 'Vacía: la del launcher',
+    'Languages': 'Idiomas', 'Launcher language': 'Idioma del launcher', 'System': 'El del sistema',
+    'Game language': 'Idioma del juego', "The console's system language, which the game follows":
+        'El idioma de sistema de la consola, que el juego sigue',
+    'Game text': 'Textos del juego', 'Voices': 'Voces', 'As the game picks': 'Como elija el juego',
+    'Launcher': 'Launcher', 'Check for updates': 'Buscar actualizaciones',
+    'When the launcher opens; a newer version shows a pop-up': 'Al abrir el launcher; si hay una versión nueva, te avisa',
+    'Shortcut': 'Acceso directo',
+    'Start the game from your desktop or the applications menu': 'Inicia el juego desde el escritorio o el menú de aplicaciones',
+    'Applications menu': 'Menú de aplicaciones', 'Start menu': 'Menú Inicio', 'Desktop': 'Escritorio',
+    # Advanced
+    'Skip the start-up logos': 'Saltar los logos del inicio',
+    'Mute when the window is in the background': 'Silenciar cuando la ventana está en segundo plano',
+    'Free camera (Cross + L3)': 'Cámara libre (Equis + L3)',
+    'Debug menu (touchpad left / Tab; needs the fonts)': 'Menú de depuración (touchpad izquierdo / Tab; necesita las fuentes)',
+    'Tweaks': 'Ajustes', 'No Rally': 'Sin recuperación (Rally)', 'Attacks give no health back': 'Los ataques no devuelven vida',
+    'Camera further away': 'Cámara más lejos', 'No automatic camera turn': 'Sin giro automático de cámara',
+    'The camera does not turn by itself as you move; the stick and lock-on still work':
+        'La cámara no gira sola al moverte; el stick y el fijado siguen funcionando',
+    'Run with less stick tilt': 'Correr con menos inclinación del stick',
+    'About 70% tilt runs, not 90%': 'Se corre con un 70 % de inclinación, no un 90 %',
+    'Dark Souls body physics': 'Física de cuerpos de Dark Souls', 'Bodies and things fly from hits':
+        'Los cuerpos y objetos salen volando con los golpes',
+    'L3: jump while running': 'L3: saltar al correr',
+    "With Circle held, L3 jumps. Kyo's patch (from bbhost)": 'Con Círculo apretado, L3 salta. Parche de Kyo (de bbhost)',
+    'Circle confirms': 'Círculo confirma',
+    'Japanese buttons: Circle confirms, Cross goes back': 'Botones japoneses: Círculo confirma, Equis vuelve',
+    'Cheats': 'Trucos', 'Immortal': 'Inmortal', 'Damage lands, but health stays at 1 or more':
+        'El daño entra, pero la vida no baja de 1',
+    'Invisible': 'Invisible', 'Enemies do not see you until you attack': 'Los enemigos no te ven hasta que atacas',
+    'Silent': 'Silencioso', 'Enemies do not hear you, but see you': 'Los enemigos no te oyen, pero sí te ven',
+    'Rally does not fade': 'El Rally no se pierde', 'Control an enemy': 'Controlar a un enemigo',
+    'R3: control the target, L3: back. Not with the free camera':
+        'R3: controlar al objetivo, L3: volver. No junto con la cámara libre',
+    # About
+    'The native {} port of Bloodborne, for your own copy of the game. No game files are included. Not affiliated '
+    'with Sony Interactive Entertainment or FromSoftware.':
+        'El port nativo de Bloodborne para {}, para tu propia copia del juego. No incluye archivos del juego. Sin '
+        'relación con Sony Interactive Entertainment ni FromSoftware.',
+    'Links': 'Enlaces', 'Open': 'Abrir', 'mzing on GitHub': 'mzing en GitHub',
+    'The code, the issues and the releases': 'El código, los reportes y las versiones', 'Downloads': 'Descargas',
+    'Every version, with what changed': 'Todas las versiones, con sus cambios', 'Credits and licences': 'Créditos y licencias',
+    'The projects mzing builds on': 'Los proyectos en los que se basa mzing', 'Updates': 'Actualizaciones',
+    'Check now': 'Comprobar ahora', 'Ask GitHub for a newer version': 'Pregunta a GitHub si hay una versión nueva',
+    # Messages
+    'Not saved: {}': 'No se guardó: {}', 'Could not start: {}': 'No se pudo iniciar: {}',
+    'The game ended with an error ({}): see Log': 'El juego terminó con un error ({}): mira el Registro',
+    'Could not check for updates: {}': 'No se pudo buscar actualizaciones: {}',
+    'You have the latest version ({})': 'Tienes la última versión ({})', 'Version {} is available': 'La versión {} está disponible',
+    'Saves and settings are kept.': 'Tus partidas y ajustes se conservan.', "What's new": 'Novedades', 'Later': 'Más tarde',
+    'Update': 'Actualizar', 'Download': 'Descargar', 'Downloading… {} %': 'Descargando… {} %',
+    'Downloading… {} MB': 'Descargando… {} MB', 'Could not update: {}': 'No se pudo actualizar: {}',
+    'Updated: the new version opens next time': 'Actualizado: la versión nueva se abre la próxima vez',
+    'Could not create the shortcut: {}': 'No se pudo crear el acceso directo: {}',
+    'Shortcut created on the desktop': 'Acceso directo creado en el escritorio',
+    'Bloodborne added to the applications menu': 'Bloodborne agregado al menú de aplicaciones',
+    'Mz UI 2K: downloading… {} %': 'Mz UI 2K: descargando… {} %', 'Mz UI 2K: downloading… {} MB': 'Mz UI 2K: descargando… {} MB',
+    'Mz UI 2K could not be downloaded: {}': 'No se pudo descargar Mz UI 2K: {}',
+    'Mz UI 2K is ready: it applies when the game starts': 'Mz UI 2K está listo: se aplica al iniciar el juego',
+    'This section is still in the old launcher.': 'Esta sección sigue en el launcher anterior.',
+}

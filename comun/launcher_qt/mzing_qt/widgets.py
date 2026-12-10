@@ -8,6 +8,8 @@ from PySide6.QtGui import QColor, QIcon, QLinearGradient, QPainter, QPixmap
 from PySide6.QtWidgets import (QAbstractButton, QDialog, QFrame, QHBoxLayout, QLabel, QMenu, QPushButton, QToolButton,
                                QVBoxLayout, QWidget)
 
+from .i18n import tr
+
 HERE = Path(__file__).resolve().parent.parent
 
 # launcher/mzing.css (Linux): the same colours.
@@ -140,7 +142,7 @@ class Combo(QToolButton):
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         self.setIcon(QIcon(symbolic('pan-down', C['fg'])))
         self.setIconSize(QSize(16, 16))
-        self.choices = list(choices)
+        self.choices = [(v, tr(t)) for v, t in choices]
         self.popup_menu = QMenu(self)
         for v, text in self.choices:
             self.popup_menu.addAction(text, lambda v=v: self.choose(v, user=True))
@@ -199,10 +201,10 @@ class Row(QFrame):
         lay.setSpacing(16)
         text = QVBoxLayout()
         text.setSpacing(3)
-        self.title = QLabel(title)
+        self.title = QLabel(tr(title))
         self.title.setWordWrap(True)
         text.addWidget(self.title)
-        self.subtitle = QLabel(subtitle)
+        self.subtitle = QLabel(tr(subtitle))
         self.subtitle.setObjectName('rowSub')
         self.subtitle.setWordWrap(True)
         f = self.subtitle.font()
@@ -232,11 +234,11 @@ class Group(QWidget):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(6)
-        head = QLabel(title)
+        head = QLabel(tr(title))
         head.setObjectName('groupTitle')
         lay.addWidget(head)
         if description:
-            d = QLabel(description)
+            d = QLabel(tr(description))
             d.setObjectName('groupDesc')
             d.setWordWrap(True)
             lay.addWidget(d)
@@ -303,7 +305,7 @@ class Toast(QLabel):
         self.timer.timeout.connect(self.hide)
 
     def show_text(self, text, seconds=3):
-        self.setText(text)
+        self.setText(tr(text))
         self.adjustSize()
         self.move((self.page.width() - self.width()) // 2, self.page.height() - self.height() - 24)
         self.show()
@@ -323,14 +325,14 @@ class Alert(QDialog):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(26, 24, 26, 22)
         lay.setSpacing(10)
-        head = QLabel(title)
+        head = QLabel(tr(title))
         head.setObjectName('alertTitle')
         head.setAlignment(Qt.AlignmentFlag.AlignCenter)
         f = head.font()
         f.setPointSizeF(f.pointSizeF() * 1.25)
         head.setFont(f)
         lay.addWidget(head)
-        text = QLabel(body)
+        text = QLabel(tr(body))
         text.setWordWrap(True)
         text.setAlignment(Qt.AlignmentFlag.AlignCenter)
         lay.addWidget(text)
@@ -338,7 +340,7 @@ class Alert(QDialog):
         row = QHBoxLayout()
         row.setSpacing(10)
         for key, label, suggested in buttons:
-            b = QPushButton(label)
+            b = QPushButton(tr(label))
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             if suggested:
                 b.setObjectName('play')

@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (QFileDialog, QFrame, QHBoxLayout, QLabel, QListWi
                                QScrollArea, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
 
 from . import options as O
+from .i18n import tr
 from .widgets import C, Alert, Combo, Content, Group, Row, Stepper, Switch, Toast, symbolic
 
 SECTIONS = [('graphics', 'Graphics', 'video-display'), ('controls', 'Controls', 'input-gaming'),
@@ -59,7 +60,7 @@ class Window(QWidget):
         self.page_title.setObjectName('pageTitle')
         head.addWidget(self.page_title)
         head.addStretch(1)
-        self.play = QPushButton('Play')
+        self.play = QPushButton(tr('Play'))
         self.play.setObjectName('play')
         self.play.setCursor(Qt.CursorShape.PointingHandCursor)
         self.play.setEnabled(backend.game_found())
@@ -115,20 +116,20 @@ class Window(QWidget):
 
     def about_page(self):
         port = 'Linux' if self.backend.platform == 'linux' else 'Windows'
-        head = Group(f'mzing {self.backend.version()}', f'The native {port} port of Bloodborne, for your own '
+        head = Group(f'mzing {self.backend.version()}', tr('The native {} port of Bloodborne, for your own '
                      'copy of the game. No game files are included. Not affiliated with Sony Interactive '
-                     'Entertainment or FromSoftware.')
+                     'Entertainment or FromSoftware.').format(port))
         links = Group('Links')
         for title, help, url in (('mzing on GitHub', 'The code, the issues and the releases', self.REPOSITORY),
                                  ('Downloads', 'Every version, with what changed', self.REPOSITORY + '/releases'),
                                  ('Credits and licences', 'The projects mzing builds on',
                                   self.REPOSITORY + '#readme')):
-            button = QPushButton('Open')
+            button = QPushButton(tr('Open'))
             button.setObjectName('pill')
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             button.clicked.connect(lambda _c=False, url=url: webbrowser.open(url))
             links.add(Row(title, help, button))
-        check = QPushButton('Check now')
+        check = QPushButton(tr('Check now'))
         check.setObjectName('pill')
         check.setCursor(Qt.CursorShape.PointingHandCursor)
         check.clicked.connect(lambda: self.check_update(manual=True))
@@ -143,8 +144,8 @@ class Window(QWidget):
         switch.setEnabled(False)
 
         def progress(done, total):
-            self.relay.progress.emit(f'Mz UI 2K: downloading… {done * 100 // total} %' if total else
-                                     f'Mz UI 2K: downloading… {done >> 20} MB')
+            self.relay.progress.emit(tr('Mz UI 2K: downloading… {} %').format(done * 100 // total) if total else
+                                     tr('Mz UI 2K: downloading… {} MB').format(done >> 20))
 
         def work():
             try:
@@ -165,7 +166,7 @@ class Window(QWidget):
             switch.setChecked(False)
             switch.blockSignals(False)
             switch.set_knob(0.0)
-            self.toast.show_text(f'Mz UI 2K could not be downloaded: {error}', 8)
+            self.toast.show_text(tr('Mz UI 2K could not be downloaded: {}').format(error), 8)
             return
         self.backend.set('ini', 'ui_2k', '1')
         self.toast.show_text('Mz UI 2K is ready: it applies when the game starts', 6)
@@ -183,9 +184,9 @@ class Window(QWidget):
         except (OSError, ValueError) as error:
             listed, bad = [], [('mods.json', str(error))]
         folder = self.backend.mods_dir()
-        group = Group('Your mods', f'{len(listed)} in {folder}' if listed else
-                      f'None yet: put each mod in its own folder in {folder}')
-        open_button = QPushButton('Open folder')
+        group = Group('Your mods', tr('{} in {}').format(len(listed), folder) if listed else
+                      tr('None yet: put each mod in its own folder in {}').format(folder))
+        open_button = QPushButton(tr('Open folder'))
         open_button.setObjectName('pill')
         open_button.setCursor(Qt.CursorShape.PointingHandCursor)
         open_button.clicked.connect(lambda: self.open_folder(folder))
@@ -195,14 +196,20 @@ class Window(QWidget):
             switch.toggled.connect(lambda v, name=name: self.mod_switched(name, v))
             group.add(Row(name, '', switch))
         for name, problem in bad:
-            group.add(Row(name, f'Not a mod: {problem}', None))
+            group.add(Row(name, tr('Not a mod: {}').format(tr(self.MOD_PROBLEMS.get(problem, problem))), None))
         lay.addWidget(group)
+
+    # mods.problem's reasons (Linux's codes; Windows already writes these texts).
+    MOD_PROBLEMS = {'empty': 'empty', 'archive': 'still an archive: extract it here',
+                    'several': 'several folders: put each mod in its own folder in Mods (each with dvdroot_ps4, '
+                               'or folders like chr, parts, map)',
+                    'no-game-files': 'no game files: expected dvdroot_ps4, or folders like chr, parts, map'}
 
     def mod_switched(self, name, on):
         try:
             self.backend.set_mod(name, on)
         except (OSError, ValueError) as error:
-            self.toast.show_text(f'Not saved: {error}', 6)
+            self.toast.show_text(tr('Not saved: {}').format(error), 6)
 
     def open_folder(self, folder):
         from PySide6.QtCore import QUrl
@@ -232,8 +239,8 @@ class Window(QWidget):
             lay.addStretch(1)
             return
         earned = sum(1 for t in listed if t['earned'])
-        summary = Group('Trophies', f'{earned} of {len(listed)} earned ({earned * 100 // len(listed)}%). '
-                                    'They are kept when the game unlocks them, and shown in the game')
+        summary = Group('Trophies', tr('{} of {} earned ({}%). They are kept when the game unlocks them, and '
+                                       'shown in the game').format(earned, len(listed), earned * 100 // len(listed)))
         lay.addWidget(summary)
         lay.addSpacing(18)
         cards = Group('List')
@@ -241,9 +248,11 @@ class Window(QWidget):
             secret = t['hidden'] and not t['earned']
             title = 'Hidden trophy' if secret else t['name']
             detail = 'Its name shows once you earn it' if secret else t['detail']
+            if secret:
+                title, detail = tr(title), tr(detail)
             if t['earned']:
                 detail += time.strftime('  ·  %Y-%m-%d', time.localtime(t['earned']))
-            grade = QLabel(self.GRADE_NAMES.get(t['grade'], ''))
+            grade = QLabel(tr(self.GRADE_NAMES.get(t['grade'], '')))
             grade.setStyleSheet(f"color: {self.GRADE_COLOURS.get(t['grade'], C['fg'])};")
             row = Row(title, detail, grade)
             icon = QLabel()
@@ -294,10 +303,10 @@ class Window(QWidget):
             self.process = subprocess.Popen(self.backend.play_command(), stdout=subprocess.PIPE,
                                             stderr=subprocess.STDOUT, text=True, errors='replace', bufsize=1)
         except OSError as error:
-            self.toast.show_text(f'Could not start: {error}', 6)
+            self.toast.show_text(tr('Could not start: {}').format(error), 6)
             return
         self.play.setEnabled(False)
-        self.play.setText('Running')
+        self.play.setText(tr('Running'))
         self.nav.setCurrentRow(self.names.index('log'))
         process = self.process
 
@@ -309,10 +318,10 @@ class Window(QWidget):
 
     def game_ended(self, code):
         self.process = None
-        self.play.setText('Play')
+        self.play.setText(tr('Play'))
         self.play.setEnabled(self.backend.game_found())
         if code:
-            self.toast.show_text(f'The game ended with an error ({code}): see Log', 6)
+            self.toast.show_text(tr('The game ended with an error ({}): see Log').format(code), 6)
 
     # ---- updates --------------------------------------------------------------------------------
     def check_update(self, manual=False):
@@ -321,19 +330,19 @@ class Window(QWidget):
                 offer = self.backend.update_offer()
             except Exception as error:  # offline, GitHub's limit, a broken reply: the next start asks again
                 if manual:
-                    self.relay.progress.emit(f'Could not check for updates: {error}')
+                    self.relay.progress.emit(tr('Could not check for updates: {}').format(error))
                 return
             if offer:
                 self.relay.offer.emit(offer)
             elif manual:
-                self.relay.progress.emit(f'You have the latest version ({self.backend.version()})')
+                self.relay.progress.emit(tr('You have the latest version ({})').format(self.backend.version()))
         threading.Thread(target=work, daemon=True).start()
 
     def offer_update(self, offer):
         """The pop-up: a newer version, with Update (or Download, where the launcher cannot put it in
         place itself) and Later."""
         install = self.backend.can_install(offer)
-        alert = Alert(self, f'Version {offer["version"]} is available', 'Saves and settings are kept.',
+        alert = Alert(self, tr('Version {} is available').format(offer['version']), 'Saves and settings are kept.',
                       [('news', "What's new", False), ('later', 'Later', False),
                        ('update', 'Update' if install else 'Download', True)])
         alert.exec()
@@ -344,8 +353,8 @@ class Window(QWidget):
 
     def install_update(self, offer):
         def progress(done, total):
-            self.relay.progress.emit(f'Downloading… {done * 100 // total} %' if total else
-                                     f'Downloading… {done >> 20} MB')
+            self.relay.progress.emit(tr('Downloading… {} %').format(done * 100 // total) if total else
+                                     tr('Downloading… {} MB').format(done >> 20))
 
         def work():
             try:
@@ -356,7 +365,7 @@ class Window(QWidget):
         threading.Thread(target=work, daemon=True).start()
 
     def update_installed(self, error):
-        self.toast.show_text(f'Could not update: {error}' if error else
+        self.toast.show_text(tr('Could not update: {}').format(error) if error else
                              'Updated: the new version opens next time', 6)
 
     # ---- the sidebar ----------------------------------------------------------------------------
@@ -393,7 +402,7 @@ class Window(QWidget):
                 self.names.append(None)
                 continue
             name, text, icon = entry
-            item = QListWidgetItem(QIcon(symbolic(icon, C['fg'])), text)
+            item = QListWidgetItem(QIcon(symbolic(icon, C['fg'])), tr(text))
             item.setSizeHint(QSize(0, 36))
             self.nav.addItem(item)
             self.names.append(name)
@@ -408,7 +417,7 @@ class Window(QWidget):
             elif name == 'mods':
                 self.show_mods()
             self.stack.setCurrentWidget(self.pages[name])
-            self.page_title.setText(next(e[1] for e in SECTIONS if e and e[0] == name))
+            self.page_title.setText(tr(next(e[1] for e in SECTIONS if e and e[0] == name)))
 
     # ---- pages ----------------------------------------------------------------------------------
     def scrolled(self, body):
@@ -486,7 +495,7 @@ class Window(QWidget):
             control.changed.connect(lambda v, o=o, key=key: self.store(o, key, v))
         elif o.kind == 'folder':
             row = Row(o.label, str(current or '') or o.help, None)
-            button = QPushButton('Choose…')
+            button = QPushButton(tr('Choose…'))
             button.setObjectName('pill')
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             button.clicked.connect(lambda _c=False, o=o, key=key, row=row: self.choose_folder(o, key, row))
@@ -516,7 +525,7 @@ class Window(QWidget):
             try:
                 path = self.backend.create_shortcut(desktop)
             except OSError as error:
-                self.toast.show_text(f'Could not create the shortcut: {error}', 6)
+                self.toast.show_text(tr('Could not create the shortcut: {}').format(error), 6)
                 return
             print(f'Launcher: shortcut written to {path}')
             self.toast.show_text('Shortcut created on the desktop' if desktop else
@@ -533,10 +542,10 @@ class Window(QWidget):
         try:
             self.backend.set('app', key, value)
         except OSError as error:
-            self.toast.show_text(f'Not saved: {error}', 6)
+            self.toast.show_text(tr('Not saved: {}').format(error), 6)
 
     def store(self, o, key, value):
         try:
             self.backend.set(o.store_for(self.backend.platform), key, value)
         except OSError as error:
-            self.toast.show_text(f'Not saved: {error}', 6)
+            self.toast.show_text(tr('Not saved: {}').format(error), 6)
