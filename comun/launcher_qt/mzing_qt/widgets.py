@@ -244,8 +244,10 @@ class Group(QWidget):
         self.rows.setContentsMargins(1, 1, 1, 1)
         self.rows.setSpacing(0)
         lay.addWidget(self.card)
+        self.card.hide()  # a group with only a title and text has no card
 
     def add(self, row):
+        self.card.show()
         if self.rows.count():
             sep = QFrame()
             sep.setObjectName('sep')

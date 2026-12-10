@@ -123,3 +123,48 @@ class Backend:
         if done.returncode or not done.stdout.strip():
             raise OSError(done.stderr.strip() or 'PowerShell could not write the shortcut')
         return done.stdout.strip().splitlines()[-1]
+
+    # ---- trophies -------------------------------------------------------------------------------
+    def user_dir(self):
+        chosen = str(self.app.get('user_dir') or '')
+        return Path(chosen).expanduser() if chosen else self.port.DATA_DIR / 'user'
+
+    def trophy_list(self):
+        """Bloodborne's trophies, each {'id', 'grade' (P/G/S/B), 'name', 'detail', 'hidden', 'earned'
+        (Unix time or None), 'icon' (PNG bytes or None)}, in the port's language; [] without a game."""
+        game = Path(str(self.app.get('game_dir') or '')).expanduser()
+        if self.platform == 'linux':
+            import trophies
+            language = self.port.number(self.app.get('language') or self.port.system_game_language(),
+                                        self.port.system_game_language(), int)
+            directory = trophies.prepare(game, self.user_dir(), trophies.parse_key(self.app.get('trophy_key', '')),
+                                         language)
+            if directory is None:
+                return []
+            earned = trophies.read_earned(directory)
+            found = []
+            for line in (directory / 'trophies.tsv').read_text(encoding='utf-8').splitlines():
+                i, grade, hidden, name, detail = line.split('\t')[:5]
+                icon = directory / 'icons' / f'TROP{int(i):03d}.PNG'
+                found.append({'id': int(i), 'grade': grade, 'name': name or f'#{i}', 'detail': detail,
+                              'hidden': hidden == '1', 'earned': earned.get(int(i)),
+                              'icon': icon.read_bytes() if icon.is_file() else None})
+            return found
+        import bbport_trophies
+        from bbport_lang_trophies import TRANSLATIONS
+        from bbport_trophy_icons import TrophyIcons
+        tracker = bbport_trophies.Tracker(self.user_dir())
+        tracker.poll(run_log=True)
+        words = TRANSLATIONS.get(self.port.LANG, {})
+        art = TrophyIcons(str(game))
+        return [{'id': i, 'grade': grade[0].upper(), 'name': words.get(name, name),
+                 'detail': ' '.join(words.get(detail, detail).split()), 'hidden': False,
+                 'earned': tracker.unlocked.get(i), 'icon': art.get(i)}
+                for i, name, detail, grade, _group in bbport_trophies.TROPHIES]
+
+    # ---- about ----------------------------------------------------------------------------------
+    def version(self):
+        if self.platform == 'linux':
+            import bbport_update
+            return bbport_update.VERSION_TEXT
+        return getattr(self.port, 'VERSION_TEXT', self.port.VERSION)

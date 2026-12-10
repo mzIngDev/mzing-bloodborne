@@ -2,11 +2,12 @@
 """The shared launcher's window: the Linux launcher's layout (sections in a sidebar, each page
 beside it, Play in the head) with pages built from options.py."""
 import subprocess
+import time
 import threading
 import webbrowser
 
 from PySide6.QtCore import QObject, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QIcon
+from PySide6.QtGui import QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (QFileDialog, QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPlainTextEdit, QPushButton,
                                QScrollArea, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
 
@@ -73,6 +74,13 @@ class Window(QWidget):
             groups = O.PAGES.get(name)
             if name == 'log':
                 self.pages[name] = self.log_page()
+            elif name == 'about':
+                self.pages[name] = self.scrolled(self.about_page())
+            elif name == 'trophies':
+                self.trophy_holder = QWidget()
+                self.trophy_holder.setObjectName('scrollBody')
+                QVBoxLayout(self.trophy_holder).setContentsMargins(0, 0, 0, 0)
+                self.pages[name] = self.scrolled(self.trophy_holder)
             else:
                 body = self.schema_page(groups) if groups else self.placeholder(name)
                 self.pages[name] = self.scrolled(body)
@@ -90,6 +98,94 @@ class Window(QWidget):
         self.relay.ended.connect(self.game_ended)
         if backend.app.get('check_updates', True):
             QTimer.singleShot(1500, self.check_update)
+
+    # ---- about ----------------------------------------------------------------------------------
+    REPOSITORY = 'https://github.com/mzIngDev/mzing-bloodborne'
+
+    def about_page(self):
+        port = 'Linux' if self.backend.platform == 'linux' else 'Windows'
+        head = Group(f'mzing {self.backend.version()}', f'The native {port} port of Bloodborne, for your own '
+                     'copy of the game. No game files are included. Not affiliated with Sony Interactive '
+                     'Entertainment or FromSoftware.')
+        links = Group('Links')
+        for title, help, url in (('mzing on GitHub', 'The code, the issues and the releases', self.REPOSITORY),
+                                 ('Downloads', 'Every version, with what changed', self.REPOSITORY + '/releases'),
+                                 ('Credits and licences', 'The projects mzing builds on',
+                                  self.REPOSITORY + '#readme')):
+            button = QPushButton('Open')
+            button.setObjectName('pill')
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            button.clicked.connect(lambda _c=False, url=url: webbrowser.open(url))
+            links.add(Row(title, help, button))
+        check = QPushButton('Check now')
+        check.setObjectName('pill')
+        check.setCursor(Qt.CursorShape.PointingHandCursor)
+        check.clicked.connect(lambda: self.check_update(manual=True))
+        links.add(Row('Updates', 'Ask GitHub for a newer version', check))
+        return self.page([head, links])
+
+    # ---- trophies -------------------------------------------------------------------------------
+    GRADE_NAMES = {'P': 'Platinum', 'G': 'Gold', 'S': 'Silver', 'B': 'Bronze'}
+    GRADE_COLOURS = {'P': '#b9c4d6', 'G': '#c2a878', 'S': '#a9adb3', 'B': '#b07a4f'}
+
+    def show_trophies(self):
+        """Each visit reads the list again (the game adds to it while it runs)."""
+        lay = self.trophy_holder.layout()
+        while lay.count():
+            item = lay.takeAt(0)
+            if item.widget():
+                item.widget().deleteLater()
+        try:
+            listed = self.backend.trophy_list()
+        except (OSError, ValueError) as error:
+            listed, problem = [], str(error)
+        else:
+            problem = 'Choose the game folder in Setup' if not listed else ''
+        if problem:
+            lay.addWidget(Group('Trophies', problem))
+            lay.addStretch(1)
+            return
+        earned = sum(1 for t in listed if t['earned'])
+        summary = Group('Trophies', f'{earned} of {len(listed)} earned ({earned * 100 // len(listed)}%). '
+                                    'They are kept when the game unlocks them, and shown in the game')
+        lay.addWidget(summary)
+        lay.addSpacing(18)
+        cards = Group('List')
+        for t in listed:
+            secret = t['hidden'] and not t['earned']
+            title = 'Hidden trophy' if secret else t['name']
+            detail = 'Its name shows once you earn it' if secret else t['detail']
+            if t['earned']:
+                detail += time.strftime('  ·  %Y-%m-%d', time.localtime(t['earned']))
+            grade = QLabel(self.GRADE_NAMES.get(t['grade'], ''))
+            grade.setStyleSheet(f"color: {self.GRADE_COLOURS.get(t['grade'], C['fg'])};")
+            row = Row(title, detail, grade)
+            icon = QLabel()
+            pixmap = QPixmap()
+            if t['icon'] and pixmap.loadFromData(t['icon']):
+                pixmap = pixmap.scaled(44, 44, Qt.AspectRatioMode.KeepAspectRatio,
+                                       Qt.TransformationMode.SmoothTransformation)
+                if not t['earned']:
+                    pixmap = self.dimmed(pixmap)
+                icon.setPixmap(pixmap)
+            icon.setFixedSize(44, 44)
+            row.layout().insertWidget(0, icon)
+            if not t['earned']:
+                row.title.setStyleSheet('color: rgba(217, 212, 202, 0.6);')
+            cards.add(row)
+        lay.addWidget(cards)
+        lay.addStretch(1)
+
+    @staticmethod
+    def dimmed(pixmap):
+        """A trophy not earned yet: its art faded."""
+        faded = QPixmap(pixmap.size())
+        faded.fill(Qt.GlobalColor.transparent)
+        p = QPainter(faded)
+        p.setOpacity(0.3)
+        p.drawPixmap(0, 0, pixmap)
+        p.end()
+        return faded
 
     # ---- the game -------------------------------------------------------------------------------
     def log_page(self):
@@ -133,14 +229,18 @@ class Window(QWidget):
             self.toast.show_text(f'The game ended with an error ({code}): see Log', 6)
 
     # ---- updates --------------------------------------------------------------------------------
-    def check_update(self):
+    def check_update(self, manual=False):
         def work():
             try:
                 offer = self.backend.update_offer()
-            except Exception:  # offline, GitHub's limit, a broken reply: the next start asks again
+            except Exception as error:  # offline, GitHub's limit, a broken reply: the next start asks again
+                if manual:
+                    self.relay.progress.emit(f'Could not check for updates: {error}')
                 return
             if offer:
                 self.relay.offer.emit(offer)
+            elif manual:
+                self.relay.progress.emit(f'You have the latest version ({self.backend.version()})')
         threading.Thread(target=work, daemon=True).start()
 
     def offer_update(self, offer):
@@ -217,6 +317,8 @@ class Window(QWidget):
     def show_row(self, row):
         name = self.names[row]
         if name:
+            if name == 'trophies':
+                self.show_trophies()
             self.stack.setCurrentWidget(self.pages[name])
             self.page_title.setText(next(e[1] for e in SECTIONS if e and e[0] == name))
 
