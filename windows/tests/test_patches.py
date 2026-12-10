@@ -485,3 +485,20 @@ class GameVersionTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+@unittest.skipUnless(os.environ.get('BB_TEST_GAME'), 'BB_TEST_GAME: a clean CUSA03173 v01.09 folder')
+class RealGameFingerprints(unittest.TestCase):
+    """PATCH_FINGERPRINTS against a clean 1.09 game: a group whose patches changed without its fingerprint matches
+    no game, and its patches are skipped for everyone (the effects group's, a0bfa00 to 0.1.4: no Skip Intro, no
+    Mz UI 2K)."""
+
+    def test_every_group_matches(self):
+        import patches
+        from prepare import parse_self, span
+        elf, _header, ph, _segments, _missing = parse_self((Path(os.environ['BB_TEST_GAME']) / 'eboot.bin').read_bytes())
+        loads = [p for p in ph if p['type'] in (1, 0x61000010)]
+        image = bytearray(max(p['vaddr'] + p['memsz'] for p in loads))
+        for p in loads:
+            image[p['vaddr']:p['vaddr'] + p['filesz']] = span(elf, p['offset'], p['filesz'])
+        self.assertEqual(patches.image_groups(image), set(patches.PATCH_GROUPS))

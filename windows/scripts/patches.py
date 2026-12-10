@@ -345,7 +345,7 @@ FINGERPRINT_PATCHES=sorted({n for names in FPS_PRESETS.values() for n in names}|
 PATCH_FINGERPRINTS={'01.09':{
     'fps':'6a0f9b8e586dfb9e8cbfe15a852b72d07404589a4728497ebee5568f01bb1197',
     'resolution':'47357d5f72288b628769eb3f7b7a77b6cc60b29acfd215c9e259a6940c9d77f4',
-    'effects':'49fbe0e9fddc3d02edc4b121f4f0b5a9a79705cb802460b7cf2d4d406771d70b',
+    'effects':'584255c596af4df017e5059509948c9b6c51372f328a054ee4022500aff28286',
 }}
 
 
