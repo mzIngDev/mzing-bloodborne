@@ -1121,6 +1121,12 @@ class SetupMixin:
                 if hide_empty and not card.winfo_ismapped():
                     card.pack(**card.pack_options)
         def start():  # after the caller placed the card (and gave hide_empty its pack_options)
+            if manager and not card.winfo_viewable():
+                # The Saves page is built with the window: its search (a walk of up to 30,000 folders beside the
+                # port, which slowed the whole window through the GIL) waits until the page is first shown
+                # (show_page). Tk maps a hidden page's elements anyway: viewable, not mapped, tells.
+                self.found_search_pending = start
+                return
             if getattr(self, 'save_found', None) is not None and not getattr(self, 'save_searching', False)                     and getattr(self, 'save_found_seamless', None) == kind():
                 show(self.save_found)
             else:

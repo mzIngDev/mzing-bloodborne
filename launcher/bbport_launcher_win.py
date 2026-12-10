@@ -2819,6 +2819,9 @@ class Launcher(bbport_setup.SetupMixin, bbport_help.HelpMixin, bbport_search.Sea
                 view.set('seamless' if self.plays_seamless() else 'normal')  # opened: what Play starts with
             self.saves_view_next = None
             self.refresh_saves(only_if_changed=True)
+            pending, self.found_search_pending = getattr(self, 'found_search_pending', None), None
+            if pending:  # the other versions' saves, searched once the page is there (bbport_setup.saves_card)
+                self.root.after_idle(pending)
         elif name == 'system':
             self.update_rating()
 
