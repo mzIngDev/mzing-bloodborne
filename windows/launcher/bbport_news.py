@@ -532,6 +532,13 @@ NOTES['1.9.9'] = (
         'could hide the NVIDIA card ("no graphics card found").',
      ])])
 
+NOTES['0.1.4'] = (
+    None,
+    [('Launcher', [
+        "The graphics card is found again: 0.1.3 did not check it, so the settings for your PC could not be made.",
+        "The window with what changed is readable: dark, like the launcher.",
+        "The classic launcher is gone from Setup: the new one has everything it had.",
+     ])])
 NOTES['0.1.3'] = (
     None,
     [('Launcher', [
