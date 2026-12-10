@@ -956,8 +956,13 @@ int runtime_memory_vma_info(uintptr_t address, int *prot, int *type, uintptr_t *
 /* The low region's mapping holding address (the game's image, runtime_low_map's): 1 with its protection
  * (PS4 bits: 1 read, 2 write, 4 execute) and end. Windows asks the system; elsewhere 0 (none known). */
 int runtime_memory_low_info(uintptr_t address, int *prot, uintptr_t *end) {
-    if (address<LOW_INFO_MIN || address>=USER_MIN) return 0;
 #ifdef _WIN32
+    /* The calling thread's own stack too: Windows places guest stacks itself (runtime_thread.c), below
+     * the low region, and BBSC reads the hooked function's frame there (the bells' item check: its
+     * frame unreadable, the Kin / Bloodlust Bell stayed greyed in the Hunter's Dream). */
+    const NT_TIB *tib=(const NT_TIB *)NtCurrentTeb();
+    const int own_stack=address>=(uintptr_t)tib->StackLimit && address<(uintptr_t)tib->StackBase;
+    if ((address<LOW_INFO_MIN && !own_stack) || address>=USER_MIN) return 0;
     MEMORY_BASIC_INFORMATION mi;
     if (!VirtualQuery((void *)address,&mi,sizeof(mi)) || mi.State!=MEM_COMMIT) return 0;
     const DWORD p=mi.Protect & 0xff;
@@ -970,7 +975,7 @@ int runtime_memory_low_info(uintptr_t address, int *prot, uintptr_t *end) {
     *end=(uintptr_t)mi.BaseAddress+mi.RegionSize;
     return 1;
 #else
-    (void)prot; (void)end;
+    (void)address; (void)prot; (void)end;
     return 0; /* shortcut: no low-region table here; the Windows build is the one that ships */
 #endif
 }
