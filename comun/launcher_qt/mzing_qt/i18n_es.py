@@ -429,3 +429,25 @@ ES.update({
     "Could not install the generator's libraries ({}). Check the internet connection and try again":
         'No se pudieron instalar las bibliotecas del generador ({}). Revisa la conexión a internet y vuelve a intentarlo',
 })
+
+# BBSC's options (bbsc_options.json) whose English differs from the Linux launcher's.
+ES.update({
+    'Summons stay through the whole world': 'Las invocaciones siguen juntas por todo el mundo',
+    'BBSC settings': 'Ajustes de BBSC', 'Show': 'Mostrar', 'Hide': 'Ocultar',
+    'The guest uses the Doll, workshop and messengers': 'El invitado usa la Muñeca, el taller y los mensajeros',
+    'A dead player respawns / spectates instead of leaving': 'Quien muere reaparece o mira en vez de irse',
+    "Removes the summoned guest's 30% max HP cut": 'Quita el recorte del 30 % de la vida máxima del invitado',
+    "The kit's bells ring anywhere, the Hunter's Dream included, and without Insight (your role and being online "
+    'still count)': 'Las campanas de BBSC suenan en cualquier lugar, también en el Sueño del Cazador, y sin '
+                    'Perspicacia (tu rol y estar en línea siguen contando)',
+    'Henryk, Djura and the other hostile hunters also get the enemy scaling (off = vanilla)':
+        'Henryk, Djura y los otros cazadores hostiles también se escalan (apagado = como el original)',
+    'Harder to stagger normal enemies, per guest': 'Cuesta más aturdir a los enemigos normales, por invitado',
+    'Harder to stagger bosses, per guest': 'Cuesta más aturdir a los jefes, por invitado',
+    "When a guest goes home, bosses, shortcuts, doors and lamps the host has done are added to the guest's own world "
+    '(adds only, never removes; NPC quests and your character are not touched; saves backed up first)':
+        'Al volver a su mundo, el invitado suma los jefes, atajos, puertas y faroles que hizo el anfitrión (solo '
+        'suma, nunca quita; no toca misiones de NPC ni tu personaje; antes respalda las partidas)',
+    'host:20444 - leave empty to use the game server address from host_overrides.json (JOIN-HOST sets it)':
+        'host:20444; vacío: la dirección del servidor de juego de host_overrides.json (la pone JOIN-HOST)',
+})

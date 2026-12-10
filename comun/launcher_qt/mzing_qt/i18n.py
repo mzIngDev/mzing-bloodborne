@@ -21,12 +21,31 @@ def setup(backend):
         else:
             chosen = backend.port.windows_language()
     LANG = chosen.split('_')[0].lower() or 'en'
+    if backend.platform == 'linux':
+        import bbport_i18n
+        bbport_i18n.set_language(chosen)  # the port's own texts (monitor and GPU names) in the same one
+        _port_table = linux_table(chosen) if LANG != 'en' else None
     if backend.platform == 'windows' and LANG != 'en':
         try:
             import bbport_lang
             _port_table = bbport_lang.table(LANG)
         except (ImportError, ValueError):
             _port_table = None
+
+
+def linux_table(chosen):
+    """The Linux port's launcher texts (bbport_i18n: Russian keys, an English table, one per
+    language) as English -> `chosen`; None without that language."""
+    import bbport_i18n
+    russian_english = bbport_i18n.EN
+    if chosen.split('_')[0].lower() == 'ru':
+        return {english: russian for russian, english in russian_english.items()}
+    tables = bbport_i18n.TRANSLATIONS
+    table = tables.get(chosen) or next((t for code, t in tables.items()
+                                        if code.split('_')[0] == chosen.split('_')[0].lower()), None)
+    if not table:
+        return None
+    return {english: table[russian] for russian, english in russian_english.items() if russian in table}
 
 
 def tr(text):

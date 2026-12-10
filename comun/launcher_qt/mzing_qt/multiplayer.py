@@ -7,7 +7,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QLineEdit, QPushButton, QVBoxLayout, QWidget
 
 from .i18n import tr
-from .widgets import Combo, Group, Row, Switch
+from .widgets import Combo, Group, Row, Stepper, Switch
 
 
 def text_field(value, secret=False, placeholder=''):
@@ -76,9 +76,20 @@ class MultiplayerPage(QWidget):
         bbsc_key = 'bbsc' if platform == 'linux' else 'online_bbsc'
         bbsc = Switch(bool(b.app.get(bbsc_key, True)))
         bbsc.toggled.connect(lambda v: self.window.store_app(bbsc_key, v))
-        coop.add(Row('Seamless co-op', 'Summons stay through the whole world; its options are in the current '
-                                       'launcher for now', bbsc))
+        coop.add(Row('Seamless co-op', 'Summons stay through the whole world', bbsc))
         lay.addWidget(coop)
+        self.bbsc_options = self.bbsc_group()
+        if self.bbsc_options is not None:
+            more = QPushButton(tr('Show'))
+            more.setObjectName('pill')
+            more.setCursor(Qt.CursorShape.PointingHandCursor)
+            more.clicked.connect(lambda: (self.bbsc_options.setVisible(not self.bbsc_options.isVisible()),
+                                          more.setText(tr('Hide' if self.bbsc_options.isVisible() else 'Show'))))
+            coop.add(Row('BBSC settings', 'Applies when the game starts', more))
+            bbsc.toggled.connect(self.bbsc_options.setEnabled)
+            self.bbsc_options.setEnabled(bbsc.isChecked())
+            self.bbsc_options.hide()
+            lay.addWidget(self.bbsc_options)
 
         net = Group('Connection')
         upnp = Switch(bool(b.app.get('online_upnp', True)))
@@ -87,6 +98,36 @@ class MultiplayerPage(QWidget):
         lay.addWidget(net)
         lay.addStretch(1)
         self.show_kind()
+
+    def bbsc_group(self):
+        """BBSC's own options (scripts/bbsc.py); settings keep only the ones the player changed
+        (bbsc_options), so BBSC's defaults stay its own. None without its list."""
+        port = self.backend.port
+        path = getattr(port, 'BBSC_OPTIONS', None)
+        listed = port.bbsc.options(path) if path else port.bbsc.options()
+        if not listed:
+            return None
+        group = Group('BBSC settings')
+
+        def chosen_now(option_id, value):
+            chosen = dict(self.backend.app.get('bbsc_options') or {})
+            chosen[option_id] = value
+            self.window.store_app('bbsc_options', chosen)
+
+        chosen = self.backend.app.get('bbsc_options') or {}
+        for option in listed:
+            value = port.bbsc.value_of(option, chosen)
+            if option['type'] == 'bool':
+                widget = Switch(value)
+                widget.toggled.connect(lambda v, i=option['id']: chosen_now(i, v))
+            elif option['type'] == 'int':
+                widget = Stepper(value, option.get('min', 0), option.get('max', 1000), 5)
+                widget.changed.connect(lambda v, i=option['id']: chosen_now(i, int(v)))
+            else:
+                widget = text_field(value)
+                widget.editingFinished.connect(lambda w=widget, i=option['id']: chosen_now(i, w.text().strip()))
+            group.add(Row(option.get('name', ''), option.get('description', ''), widget))
+        return group
 
     def help_of(self, kind):
         return next((h for v, _t, h in self.backend.SERVERS[self.backend.platform] if v == kind), '')
