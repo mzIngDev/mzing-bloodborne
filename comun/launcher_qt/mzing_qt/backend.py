@@ -327,6 +327,42 @@ class Backend:
         if self.platform == 'windows':  # the port reads the address fields only with this on (game_server)
             self.set('app', 'online_custom_servers', kind == 'shadnet')
 
+    def check_connection(self):
+        """[(ok, line)] about each online address of the chosen server, as each port's own test does it.
+        Blocking (network): run it off the window's thread."""
+        from .i18n import tr
+        kind = self.server_kind()
+        if self.platform == 'windows':
+            p, s = self.port, self.app
+            address, webapi = ((p.SUPERMEDO_SERVER, p.SUPERMEDO_WEBAPI) if kind == 'supermedo' else
+                               (p.SEAMLESS_SERVER, p.SEAMLESS_WEBAPI) if kind == 'seamless' else p.shadnet_servers(s))
+            text = p.server_check(address, webapi, p.game_server({**s, 'online_pool': kind}))
+            return [(None, line) for line in text.splitlines()]  # the port's lines say it themselves
+        import online
+        names = {'game': 'Game server', 'shadnet': 'shadNet server', 'service': 'Co-op service',
+                 'stun': "shadNet server's UDP (summons)", 'webapi': 'WebAPI', 'login': 'shadNet sign-in'}
+        login_errors = {'wrong name or password': 'wrong name or password',
+                        'no such account': 'no such account on this server',
+                        'already signed in': 'this account is already signed in (is the game running?)'}
+        if kind == 'thd':
+            results = online.check_thd(self.app.get('thd_server'))
+        else:
+            server, webapi, community = online.addresses(self.app)
+            results = online.check(server, webapi, community, self.account(kind))
+        lines = []
+        for name, address, ok, detail in results:
+            if name == 'stun' and ok:
+                status = tr('answers; your public address: {}').format(detail)
+            elif name == 'stun' and detail == 'timeout':
+                status = tr('no answer: summons will not connect')
+            elif name == 'login':
+                status = tr('signed in') if ok else (tr(login_errors[detail]) if detail in login_errors
+                                                     else tr('sign-in failed ({})').format(detail))
+            else:
+                status = tr('reachable') if ok else f"{tr('not reachable')} ({detail})"
+            lines.append((ok, f'{tr(names[name])}: {address}: {status}'))
+        return lines
+
     def account(self, kind):
         """(online ID, password) kept for one server: Linux keeps one per server (online_accounts),
         Windows one for Mz Server and Seamless Hunt, another for shadNet's boxes."""

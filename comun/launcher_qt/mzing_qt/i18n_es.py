@@ -451,3 +451,8 @@ ES.update({
     'host:20444 - leave empty to use the game server address from host_overrides.json (JOIN-HOST sets it)':
         'host:20444; vacío: la dirección del servidor de juego de host_overrides.json (la pone JOIN-HOST)',
 })
+
+ES.update({
+    'Reaches the chosen server with these settings': 'Prueba el servidor elegido con estos ajustes',
+    'The check stopped: {}': 'La prueba se detuvo: {}',
+})
