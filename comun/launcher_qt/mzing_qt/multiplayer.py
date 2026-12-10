@@ -130,9 +130,28 @@ class MultiplayerPage(QWidget):
                 value = int(port.text()) if port.text().strip().isdigit() and int(port.text()) <= 65535 else 0
                 port.setText(str(value))
                 self.window.store_app('online_p2p_port', value)
-            port.editingFinished.connect(port_typed)
             net.add(Row('Co-op port (UDP)', tr('0: the default port, {}. Open it in the firewall or on the router by '
                                                'hand').format(online.P2P_PORT), port))
+            # ufw and firewalld drop the peers' packets and, for UPnP, the router's answers.
+            gateway = online.default_gateway()
+            warnings = []
+            for firewall in online.active_firewalls():
+                warning = net.add(Row(tr('Firewall on: {}').format(firewall), '', None))
+                warning.subtitle.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+                warnings.append((warning, firewall))
+
+            def show_firewalls():
+                number = int(b.app.get('online_p2p_port') or 0) or online.P2P_PORT
+                for warning, firewall in warnings:
+                    port_rule, router_rule = online.firewall_commands(firewall, gateway, number)
+                    lines = [tr("UPnP opens the port on the router only; this computer's firewall still blocks "
+                                'co-op. Open the port: {}').format(port_rule)]
+                    if router_rule:
+                        lines.append(tr("UPnP needs the router's answers: {}").format(router_rule))
+                    warning.subtitle.setText('\n'.join(lines))
+                    warning.subtitle.setVisible(True)
+            port.editingFinished.connect(lambda: (port_typed(), show_firewalls()))
+            show_firewalls()
         self.test_button = pill('Test', self.test_connection)
         net.add(Row('Connection test', 'Reaches the chosen server with these settings', self.test_button))
         self.test_result = QLabel()
