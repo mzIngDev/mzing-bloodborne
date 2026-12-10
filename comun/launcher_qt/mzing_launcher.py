@@ -5,6 +5,7 @@ port's launcher module, which also plays the game (Linux --play, Windows --play-
     python3 mzing_launcher.py                # the window
     python3 mzing_launcher.py --shots DIR    # a PNG of each page (QT_QPA_PLATFORM=offscreen)
 """
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -45,6 +46,9 @@ def main(argv, notice=None, failed=False, front_requests=None):
     """The window. From the Windows launcher's start: `notice`, why its --play could not start; `failed`, the
     game it started ended with an error; `front_requests(callback)` calls back when another start asks for
     this window (from a helper thread)."""
+    if sys.platform.startswith('linux'):
+        # Qt's GTK 3 theme (picked by itself on GNOME) loads GTK 3; the port's module then hangs loading GTK 4.
+        os.environ.setdefault('QT_QPA_PLATFORMTHEME', 'xdgdesktopportal')
     app = QApplication(argv[:1])
     launcher_font(app)
     app.setStyleSheet(QSS)
