@@ -2,7 +2,7 @@
 (scripts/clean_eboot.py), the game files against the clean 1.09's checksums (scripts/game_files.py), a game folder
 in OneDrive, the Visual C++ runtime AMD's DirectX 12 files need, and a firewall rule that blocks the game
 (launcher/bbport_help.py)."""
-from paths import ROOT
+from paths import ROOT, UNDER_WINE
 import ctypes
 import gzip
 import importlib.util
@@ -225,6 +225,7 @@ class GameFolderTests(Folder):
         self.assertFalse(help_.synced_game(''))
 
     @unittest.skipUnless(sys.platform == 'win32', "Windows' file attributes")
+    @unittest.skipIf(UNDER_WINE, 'Wine has no OneDrive online-only attribute')
     def test_files_kept_online_only(self):
         game = self.root / 'game'
         (game / 'dvdroot_ps4').mkdir(parents=True)

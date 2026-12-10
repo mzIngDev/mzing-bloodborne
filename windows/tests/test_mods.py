@@ -1,4 +1,4 @@
-from paths import ROOT
+from paths import ROOT, UNDER_WINE
 import importlib.util
 import json
 import os
@@ -267,6 +267,8 @@ class ModTests(unittest.TestCase):
         config.write_text('{"disabled":"A"}')
         with self.assertRaises(ValueError):
             mods.selected(self.moddir, config)
+
+    @unittest.skipIf(UNDER_WINE, 'Wine runs this child process differently')
 
     def test_run_uses_overlay_propagates_exit_and_cleans_view(self):
         self.mod('A')

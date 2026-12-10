@@ -2,7 +2,7 @@
 install_update and main in launcher/bbport_launcher_win.py). Up to 1.9.6 it copied the new version file by file over
 the installation: a file in use stayed old, and 1.9.5's Python 3.12 files mixed with 1.9.6's 3.14 ("Failed to import
 encodings module"). A second start during the update deleted the files it copied from."""
-from paths import ROOT
+from paths import ROOT, UNDER_WINE
 import hashlib
 import io
 import json
@@ -195,6 +195,8 @@ class SwapTests(unittest.TestCase):
     def test_the_launchers_two_halves_go_last_one_right_after_the_other(self):
         self.assertEqual(U.order(['run.py', 'Bloodborne.exe', '_internal', 'bin', 'scripts']),
                          ['bin', 'run.py', 'scripts', '_internal', 'Bloodborne.exe'])
+
+    @unittest.skipIf(UNDER_WINE, 'Wine does not lock files in use as Windows does')
 
     def test_a_file_in_use_undoes_everything(self):
         for held in ('bin/bb-probe.exe', '_internal/python312.dll', 'Bloodborne.exe'):

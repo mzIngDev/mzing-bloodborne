@@ -1,7 +1,7 @@
 """Saves and settings written safely (the launcher check of 2026-10-30): files written whole or not at all through
 bbport_textfile, a read-only bbport.ini that kept the launcher and Play Bloodborne.exe from starting, and the saves
 an unfinished game test of the 1.9.3 test builds left in place of the player's."""
-from paths import ROOT
+from paths import ROOT, UNDER_WINE
 import io
 import json
 import os
@@ -269,6 +269,7 @@ class BenchmarkBackupTests(Folder):
         self.assertEqual((self.who(self.live), sorted(os.listdir(self.user))), ('player', ['savedata']))
 
     @unittest.skipUnless(os.name == 'nt', 'only Windows keeps a folder with a file open in it from being renamed')
+    @unittest.skipIf(UNDER_WINE, 'Wine does not lock files in use as Windows does')
     def test_saves_in_use_stay_as_they_are(self):
         self.save(self.live, 'test')
         self.save(self.backup, 'player')

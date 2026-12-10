@@ -11,6 +11,7 @@ vulkan = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(vulkan)
 
 
+@unittest.skipIf(__import__('sys').platform == 'win32', 'the Linux AppImage entry point (Nix store paths)')
 class PackagedVulkanTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

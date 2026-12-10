@@ -5,3 +5,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT / 'scripts') not in sys.path:
     sys.path.insert(0, str(ROOT / 'scripts'))
+
+
+def _under_wine():
+    """True under Wine (the cross build's test runs), which lacks Windows' file locks, OneDrive's
+    attributes and some process behaviour; those tests still run on Windows itself."""
+    if sys.platform != 'win32':
+        return False
+    try:
+        import ctypes
+        return hasattr(ctypes.windll.ntdll, 'wine_get_version')
+    except (AttributeError, OSError):
+        return False
+
+
+UNDER_WINE = _under_wine()
