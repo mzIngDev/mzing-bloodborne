@@ -22,7 +22,8 @@ SECTIONS = [('graphics', 'Graphics', 'video-display'), ('controls', 'Controls', 
             ('multiplayer', 'Multiplayer', 'system-users'), ('saves', 'Saves', 'document-save'),
             ('mods', 'Mods', 'application-x-addon'),
             ('trophies', 'Trophies', 'starred'), None, ('setup', 'Setup', 'folder'),
-            ('advanced', 'Advanced', 'preferences-other'), ('log', 'Log', 'utilities-terminal'),
+            ('advanced', 'Advanced', 'preferences-other'), ('help', 'Help', 'help-browser'),
+            ('log', 'Log', 'utilities-terminal'),
             ('about', 'About', 'help-about')]
 
 
@@ -619,6 +620,10 @@ class Window(QWidget):
             from .windows_saves import SavesPage
             self.saves_page = SavesPage(self.tools.pc)
             return self.scrolled(self.saves_page.body)
+        if name == 'help':
+            from .windows_help import HelpPage
+            self.help_page = HelpPage(self.tools)
+            return self.scrolled(self.help_page.body)
         if name == 'trophies':
             self.trophy_holder = QWidget()
             self.trophy_holder.setObjectName('scrollBody')
@@ -660,7 +665,7 @@ class Window(QWidget):
         self.nav.setIconSize(QSize(16, 16))
         self.names = []
         for entry in SECTIONS:
-            if entry and entry[0] == 'saves' and self.backend.platform != 'windows':
+            if entry and entry[0] in ('saves', 'help') and self.backend.platform != 'windows':
                 continue  # Linux: Export and Import saves on Setup
             if entry is None:  # the line between the game's sections and the launcher's
                 sep = QListWidgetItem()
@@ -693,6 +698,8 @@ class Window(QWidget):
                 self.show_mods()
             elif name == 'saves':
                 self.saves_page.shown()
+            elif name == 'help':
+                self.help_page.shown()
             self.stack.setCurrentWidget(self.pages[name])
             self.page_title.setText(tr(next(e[1] for e in SECTIONS if e and e[0] == name)))
 

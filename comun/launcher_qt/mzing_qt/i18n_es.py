@@ -756,3 +756,5 @@ ES.update({
     'Game folder': 'Carpeta del juego', 'Resolution': 'Resolución',
     'Downloading the FSR 4 files…': 'Descargando los archivos de FSR 4…', 'FSR 4 is ready.': 'FSR 4 está listo.',
 })
+
+ES.update({'Help': 'Ayuda', 'Check this installation': 'Revisar esta instalación', 'Upkeep': 'Mantenimiento'})

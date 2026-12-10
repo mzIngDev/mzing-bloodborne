@@ -16,6 +16,7 @@ from .i18n import tr
 from .widgets import Alert, Combo, Row, Switch
 
 import bbport_display as display  # noqa: E402 (the port's folder is on the path once Backend exists)
+import bbport_help
 import bbport_setup
 
 
@@ -94,7 +95,17 @@ class FileDialog:
         return chosen + defaultextension if chosen and defaultextension and '.' not in Path(chosen).name else chosen
 
 
-class PcSetup(bbport_setup.SetupMixin):
+class Clipboard:
+    """The Tk root's clipboard calls the mixins make."""
+
+    def clipboard_clear(self):
+        QGuiApplication.clipboard().clear()
+
+    def clipboard_append(self, text):
+        QGuiApplication.clipboard().setText(QGuiApplication.clipboard().text() + text)
+
+
+class PcSetup(bbport_setup.SetupMixin, bbport_help.HelpMixin):
     def __init__(self, tools):
         self.window, self.backend, self.port = tools.window, tools.backend, tools.port
         self.app = self.backend.app  # the same dict: what the mixin writes into it is saved by save()
@@ -105,7 +116,8 @@ class PcSetup(bbport_setup.SetupMixin):
         self.fsr411_support = self.fg401_support = None
         self.GOAL_TEXTS = self.port.Launcher.GOAL_TEXTS
         self.messagebox, self.filedialog = MessageBox(self.window), FileDialog(self.window)
-        self.root = None  # the Tk window the message boxes are given as their parent
+        self.root = Clipboard()  # the Tk window: its clipboard (and the message boxes' parent)
+        self.help_results = []  # the Help page's last check (a report has them)
         self.saves_views = []  # redraws of the Saves page (refresh_saves)
         self.init_hardware()
 
@@ -146,6 +158,14 @@ class PcSetup(bbport_setup.SetupMixin):
 
     def trophies_changed(self, *_args, **_kwargs):
         pass  # the Trophies page reads them again when it is shown
+
+    def help_check(self):
+        page = getattr(self.window, 'help_page', None)
+        if page is not None:
+            page.check()
+
+    def clear_cache(self):
+        self.port.Launcher.clear_cache(self)
 
     def collect(self):
         pass  # the shared launcher saves every change at once
