@@ -41,6 +41,7 @@ BB_ENV(BB_FFX_FG_DEBUG, DEBUG, "=1: AMD's frame generation draws its tear lines 
 BB_ENV(BB_ATLAS_ENABLED, SETTING, "=1 / 0: Hunter's Atlas, the in-game map, on or off (the launcher's Map switch; unset: the map's own settings.ini)")
 BB_ENV(BB_CJK_FONT, SETTING, "=path: a font file with Chinese characters for the menu in Simplified Chinese (default: fontconfig's choice for zh-cn)")
 BB_ENV(BB_DISCORD, SETTING, "=0: no Discord Rich Presence (the launcher's Discord switch)")
+BB_ENV(BB_DISCORD_STATS, SETTING, "=0: the Discord status without build and level (area, boss and co-op still show)")
 BB_ENV(BB_FFX_VERSION, SETTING, "=<part of a name>: the upscaler AMD's FSR DLLs run, from those the log lists (default: theirs)")
 BB_ENV(BB_FSR411_DIR, SETTING, "the FSR 4.1.1 assets folder (default fsr4_411)")
 BB_ENV(BB_FSR411_VARIANT, SETTING, "=int8 / fp8 / fp8emu / navi2 / lite: FSR 4.1.1 model variant (default: the menu's model)")

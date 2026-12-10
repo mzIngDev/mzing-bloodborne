@@ -1405,7 +1405,7 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.steam_overlay_row.connect("notify::active", lambda *_: self.store())
         game.add(self.steam_overlay_row)
         self.discord_row = Adw.SwitchRow(title=tr("Статус в Discord"),
-                                         subtitle=tr("«Играет в Bloodborne» в профиле Discord, онлайн или офлайн"),
+                                         subtitle=tr("«Играет в Bloodborne» в Discord: локация или босс, билд, уровень и кооператив"),
                                          active=self.settings.get("discord", True))
         self.discord_row.add_prefix(themed_icon("discord-symbolic"))
         game.add(self.discord_row)

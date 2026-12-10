@@ -679,7 +679,7 @@ EN = {
     'Цвет световой полосы геймпада': 'Controller light bar colour',
     'DualShock 4 и DualSense; выключено — цвет игрока. Применяется при запуске игры': "DualShock 4 and DualSense; off: the player's colour. Applied when the game starts",
     "Кнопка Steam, счётчик FPS и снимки экрана Steam, когда игра запущена из Steam": "The Steam button, Steam's FPS counter and screenshots when the game is started from Steam",
-    "«Играет в Bloodborne» в профиле Discord, онлайн или офлайн": "“Playing Bloodborne” on your Discord profile, online or offline",
+    "«Играет в Bloodborne» в Discord: локация или босс, билд, уровень и кооператив": "“Playing Bloodborne” on Discord: the area or boss, your build, level and co-op",
     # Button prompts (scripts/menu_prompts.py)
     "Применяется при запуске игры": "Applies when the game starts",
     "Иконки кнопок": "Button prompts",
@@ -1622,7 +1622,7 @@ PT_BR = {
     'Цвет световой полосы геймпада': 'Cor da barra de luz do controle',
     'DualShock 4 и DualSense; выключено — цвет игрока. Применяется при запуске игры': 'DualShock 4 e DualSense; desligado: a cor do jogador. Aplicado ao iniciar o jogo',
     "Кнопка Steam, счётчик FPS и снимки экрана Steam, когда игра запущена из Steam": "O botão Steam, o contador de FPS e as capturas da Steam quando o jogo é iniciado pela Steam",
-    "«Играет в Bloodborne» в профиле Discord, онлайн или офлайн": "“Jogando Bloodborne” no seu perfil do Discord, online ou offline",
+    "«Играет в Bloodborne» в Discord: локация или босс, билд, уровень и кооператив": "“Jogando Bloodborne” no Discord: a área ou o chefe, sua build, nível e cooperativo",
     # Button prompts (scripts/menu_prompts.py)
     "Клавиатура": "Teclado",
     "Применяется при запуске игры": "Aplicado ao iniciar o jogo",
@@ -2749,7 +2749,7 @@ ES = {
     'Цвет световой полосы геймпада': 'Color de la barra de luz del mando',
     'DualShock 4 и DualSense; выключено — цвет игрока. Применяется при запуске игры': 'DualShock 4 y DualSense; desactivado: el color del jugador. Se aplica al iniciar el juego',
     "Кнопка Steam, счётчик FPS и снимки экрана Steam, когда игра запущена из Steam": "El botón de Steam, su contador de FPS y sus capturas cuando el juego se inicia desde Steam",
-    "«Играет в Bloodborne» в профиле Discord, онлайн или офлайн": "«Jugando a Bloodborne» en tu perfil de Discord, online o sin conexión",
+    "«Играет в Bloodborne» в Discord: локация или босс, билд, уровень и кооператив": "«Jugando a Bloodborne» en Discord: la zona o el jefe, tu build, nivel y cooperativo",
     # Button prompts (scripts/menu_prompts.py)
     "Применяется при запуске игры": "Se aplica al iniciar el juego",
     "Иконки кнопок": "Iconos de botones",
@@ -3784,7 +3784,7 @@ IT = {
     'Цвет световой полосы геймпада': 'Colore della barra luminosa del controller',
     'DualShock 4 и DualSense; выключено — цвет игрока. Применяется при запуске игры': "DualShock 4 e DualSense; disattivato: il colore del giocatore. Applicato all'avvio del gioco",
     "Кнопка Steam, счётчик FPS и снимки экрана Steam, когда игра запущена из Steam": "Il pulsante Steam, il contatore FPS e gli screenshot di Steam quando il gioco viene avviato da Steam",
-    "«Играет в Bloodborne» в профиле Discord, онлайн или офлайн": "“Sta giocando a Bloodborne” sul tuo profilo Discord, online o offline",
+    "«Играет в Bloodborne» в Discord: локация или босс, билд, уровень и кооператив": "“Sta giocando a Bloodborne” su Discord: la zona o il boss, la build, il livello e la cooperativa",
     # Button prompts (scripts/menu_prompts.py)
     "Применяется при запуске игры": "Si applica all'avvio del gioco",
     "Иконки кнопок": "Icone dei pulsanti",
@@ -4819,7 +4819,7 @@ FR = {
     'Цвет световой полосы геймпада': 'Couleur de la barre lumineuse de la manette',
     'DualShock 4 и DualSense; выключено — цвет игрока. Применяется при запуске игры': 'DualShock 4 et DualSense ; désactivé : la couleur du joueur. Appliqué au lancement du jeu',
     "Кнопка Steam, счётчик FPS и снимки экрана Steam, когда игра запущена из Steam": "Le bouton Steam, le compteur d'IPS et les captures de Steam quand le jeu est lancé depuis Steam",
-    "«Играет в Bloodborne» в профиле Discord, онлайн или офлайн": "« Joue à Bloodborne » sur votre profil Discord, en ligne ou hors ligne",
+    "«Играет в Bloodborne» в Discord: локация или босс, билд, уровень и кооператив": "« Joue à Bloodborne » sur Discord : la zone ou le boss, ton build, ton niveau et la coop",
     # Button prompts (scripts/menu_prompts.py)
     "Применяется при запуске игры": "S'applique au lancement du jeu",
     "Иконки кнопок": "Icônes des boutons",
@@ -5854,7 +5854,7 @@ DE = {
     'Цвет световой полосы геймпада': 'Farbe der Lichtleiste des Controllers',
     'DualShock 4 и DualSense; выключено — цвет игрока. Применяется при запуске игры': 'DualShock 4 und DualSense; aus: die Farbe des Spielers. Wird beim Spielstart übernommen',
     "Кнопка Steam, счётчик FPS и снимки экрана Steam, когда игра запущена из Steam": "Die Steam-Taste, Steams FPS-Anzeige und Screenshots, wenn das Spiel über Steam gestartet wird",
-    "«Играет в Bloodborne» в профиле Discord, онлайн или офлайн": "„Spielt Bloodborne“ in deinem Discord-Profil, online oder offline",
+    "«Играет в Bloodborne» в Discord: локация или босс, билд, уровень и кооператив": "„Spielt Bloodborne“ auf Discord: Gebiet oder Boss, Build, Level und Koop",
     # Button prompts (scripts/menu_prompts.py)
     "Применяется при запуске игры": "Wird beim Spielstart übernommen",
     "Иконки кнопок": "Tastensymbole",
@@ -7018,7 +7018,7 @@ ZH_CN = {
     "UDP сервера shadNet (призывы)": "shadNet 服务器的 UDP（召唤）",
     "UPnP (открыть порт на роутере автоматически)": "UPnP（自动在路由器上打开端口）",
     "UPnP открывает порт только на роутере; брандмауэр этого компьютера всё равно блокирует кооператив. Откройте порт: {}": "UPnP 只会在路由器上开放端口，本机防火墙仍会阻止联机合作。请开放端口：{}",
-    "«Играет в Bloodborne» в профиле Discord, онлайн или офлайн": "无论在线或离线，都在你的 Discord 个人资料上显示“正在玩 Bloodborne”",
+    "«Играет в Bloodborne» в Discord: локация или босс, билд, уровень и кооператив": "在 Discord 上显示“正在玩 Bloodborne”：区域或首领、流派、等级和合作",
     "Автоматически (по контроллеру)": "自动（按手柄）",
     "Адрес WebAPI (пусто: порт 31315 сервера)": "WebAPI 地址（留空：使用服务器的 31315 端口）",
     "Адрес сервера (host:port)": "服务器地址（主机:端口）",

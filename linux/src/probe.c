@@ -874,6 +874,7 @@ int main(int argc, char **argv) {
         }
     }
     runtime_net_start(); /* online sessions start with the game */
+    runtime_presence_start(image); /* the Discord status's boss and stats */
     if (bb_env("BB_LOW_INFO_TEST")) {
         /* What the online module's memory queries get for the game's statics (#282): the local
          * player's and the global state's pointers, code, and the end of the image. */

@@ -388,13 +388,19 @@ if [[ -z ${BB_IMAGE_SHAPES+set} && -f image_shapes.txt ]]; then
 fi
 export BB_SHADER_GAME_DIR=${BB_SHADER_GAME_DIR:-$(realpath "$original_game")}
 # Discord Rich Presence (launcher: Discord; BB_DISCORD=0 turns it off): $$ becomes the game
-# below (exec), and the helper ends with it. The game writes its area and co-op partners into
+# below (exec), and the helper ends with it. The game writes its area, boss, stats and co-op partners into
 # BB_PRESENCE_DIR (scripts/discord_presence.py), new for each start.
 if [[ ${BB_DISCORD:-1} != 0 ]]; then
     BB_PRESENCE_DIR=$(cd -- "$out" && pwd)/presence; export BB_PRESENCE_DIR
     rm -rf "$BB_PRESENCE_DIR" && mkdir -p "$BB_PRESENCE_DIR"
     presence=(--pid $$ --presence-dir "$BB_PRESENCE_DIR")
     [[ ${BB_ONLINE:-0} == 1 ]] && presence+=(--online)
+    [[ ${BB_DISCORD_STATS:-1} == 0 ]] && presence+=(--no-stats)
+    # The places, bosses and the word Level in the game's own text and language (as on Windows).
+    if "$PYTHON" scripts/discord_names.py "$original_game" --out "$BB_PRESENCE_DIR/names.txt" \
+            --language "${BB_LANGUAGE:-1}" >/dev/null 2>&1; then
+        presence+=(--names "$BB_PRESENCE_DIR/names.txt")
+    fi
     "$PYTHON" scripts/discord_presence.py "${presence[@]}" </dev/null &
 fi
 # Steam overlay (#77, #217: Shift+Tab, Remote Play, the controller's Steam Input layout): the

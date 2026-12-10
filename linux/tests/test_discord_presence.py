@@ -24,47 +24,61 @@ class AreaTests(unittest.TestCase):
 
 
 class StateTests(unittest.TestCase):
-    def test_area_and_partners(self):
+    def test_area_partners_boss_and_stats(self):
         with tempfile.TemporaryDirectory() as tmp:
-            self.assertEqual(presence.read_state(tmp), (None, []))
+            self.assertEqual(presence.read_state(tmp), (None, [], -1, None))
             (Path(tmp) / 'area').write_text('m24_01\n')
             (Path(tmp) / 'coop').write_text('Hunter\n\nFriend_2\n')
-            self.assertEqual(presence.read_state(tmp), ('m24_01', ['Hunter', 'Friend_2']))
-            (Path(tmp) / 'coop').write_text('')
-            self.assertEqual(presence.read_state(tmp), ('m24_01', []))
-        self.assertEqual(presence.read_state(None), (None, []))
+            (Path(tmp) / 'game').write_text('boss 209000\nstats 54 12 25 9 40\n')
+            self.assertEqual(presence.read_state(tmp),
+                             ('m24_01', ['Hunter', 'Friend_2'], 209000, (54, 12, 25, 9, 40)))
+            (Path(tmp) / 'game').write_text('boss -1\nstats garbage\n')
+            self.assertEqual(presence.read_state(tmp)[2:], (-1, None))
+        self.assertEqual(presence.read_state(None), (None, [], -1, None))
+
+
+class BuildTests(unittest.TestCase):
+    def test_builds_as_bbsc_names_them(self):
+        self.assertEqual(presence.build_name((10, 10, 10, 10, 10)), '')
+        self.assertEqual(presence.build_name((60, 30, 12, 9, 10)), 'Strength build')
+        self.assertEqual(presence.build_name((60, 25, 27, 9, 10)), 'Quality build')
+        self.assertEqual(presence.build_name((60, 9, 10, 9, 40)), 'Arcane build')
+        self.assertEqual(presence.build_name((60, 9, 30, 9, 28)), 'Skill/Arcane build')
+        self.assertEqual(presence.build_name((60, 9, 30, 30, 9)), 'Skill/Bloodtinge build')  # tie: Skill first
+
+    def test_names_file_gives_the_game_language(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'names.txt'
+            path.write_text('p 2410 Yharnam central\nb 209000 Bestia sedienta de sangre\nl Nivel\n'
+                            'w arcane Arcano\nw build Build de %s\nw coop Cooperativo\nw build %d bad\n',
+                            encoding='utf-8')
+            names = presence.read_names(path)
+        self.assertEqual(presence.build_name((60, 9, 10, 9, 40), names['w']), 'Build de Arcano')
+        value = presence.activity(100, 'm24_01', ['Amigo'], 209000, (60, 9, 10, 9, 40), names, boss_start=150)
+        self.assertEqual(value['details'], 'Bestia sedienta de sangre')
+        self.assertEqual(value['state'], 'Build de Arcano \u2022 Nivel 60 \u2022 Cooperativo 2')
+        self.assertEqual(value['timestamps']['start'], 150)  # the fight's time
+        self.assertEqual(value['assets']['large_text'], 'Yharnam central')
 
 
 class ActivityTests(unittest.TestCase):
     def test_before_an_area(self):
-        value = presence.activity(True, 100)
-        self.assertEqual(value['details'], 'Online')
+        value = presence.activity(100)
+        self.assertNotIn('details', value)
         self.assertNotIn('state', value)
+        self.assertEqual(value['assets'], {'large_image': 'bloodborne', 'large_text': 'Bloodborne'})
 
-    def test_area_and_session(self):
-        self.assertEqual(presence.activity(False, 100, 'm24_01')['state'], 'Offline')
-        value = presence.activity(True, 100, 'm21_00', ['Hunter'])
-        self.assertEqual((value['details'], value['state']), ("Hunter's Dream", 'Co-op with Hunter'))
-        self.assertEqual(presence.activity(True, 100, 'm24_01', ['A', 'B'])['state'],
-                         'Co-op with A, B')
+    def test_area_build_and_level(self):
+        value = presence.activity(100, 'm21_00', [], -1, (20, 9, 16, 9, 9))
+        self.assertEqual((value['details'], value['state']), ("Hunter's Dream", 'Skill build \u2022 Level 20'))
+        self.assertEqual(presence.activity(100, 'm21_00', [], -1, (20, 9, 16, 9, 9), show_stats=False).get('state'),
+                         None)
 
-    def test_unknown_map_shows_the_session(self):
-        value = presence.activity(True, 100, 'm99_99', ['Hunter'])
-        self.assertEqual(value['details'], 'Co-op with Hunter')
-        self.assertNotIn('state', value)
+    def test_unknown_boss_shows_the_area(self):
+        self.assertEqual(presence.activity(100, 'm24_01', [], 999)['details'], 'Central Yharnam')
 
-
-class RepositoryLinkTests(unittest.TestCase):
-    def test_tooltip_and_button_lead_to_the_repository(self):
-        value = presence.activity(True, 0)
-        text = value['assets']['large_text']
-        self.assertIn('ayozetr/bloodborne_linux', text)
-        # Discord's hover box wraps at spaces and cuts a longer word (about 27 characters).
-        self.assertLessEqual(max(len(word) for word in text.split()), 26)
-        self.assertLessEqual(len(text), 128)  # Discord's limits
-        [button] = value['buttons']
-        self.assertEqual(button['url'], 'https://github.com/ayozetr/bloodborne_linux')
-        self.assertLessEqual(len(button['label']), 32)
+    def test_mzing_application(self):
+        self.assertEqual(presence.CLIENT_ID, '1580399019534852158')
 
 if __name__ == '__main__':
     unittest.main()

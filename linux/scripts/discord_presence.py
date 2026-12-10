@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: Copyright 2026 bbport contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Discord Rich Presence while the game runs: "Playing Bloodborne", the area the player is in,
-online or offline or the co-op partners, and the time played. run.sh starts it next to the game
-(BB_DISCORD=0 turns it off); it ends with the game.
+"""Discord Rich Presence while the game runs, as the Windows port's (src/runtime_discord.c there):
+"Playing Bloodborne", the boss during a boss fight or else the area, then the build, the level and
+the hunters in a co-op session, with the time since the game (or the fight) started. run.sh starts
+it next to the game (BB_DISCORD=0 turns it off; BB_DISCORD_STATS=0 leaves build and level out); it
+ends with the game.
 
 The game writes what the helper shows into BB_PRESENCE_DIR (--presence-dir): `area`, the map of
-the player's area (src/runtime_file.c), and `coop`, the online IDs of the players connected with
-this one, one per line (the online module, np_signaling_state.cpp).
+the player's area (src/runtime_file.c), `game`, the boss bar's name id and the hunter's level and
+attributes (src/runtime_presence.c), and `coop`, the online IDs of the players connected with this
+one, one per line (the online module). The names are the game's own text in its language
+(scripts/discord_names.py, --names).
 
 Discord's local IPC: a Unix socket discord-ipc-N in the runtime directory (also inside the
 Flatpak, Snap and Vesktop sandboxes' directories). Frames are a little-endian op code and length,
@@ -23,14 +27,12 @@ import struct
 import time
 import uuid
 
-# The "Bloodborne" application on Discord's developer portal (its icon is the art asset
-# "bloodborne").
-CLIENT_ID = '1558176258121269389'
-REPO_URL = 'https://github.com/ayozetr/bloodborne_linux'
-# Shown when the art is hovered. Discord wraps that text at spaces only, in a narrow box: the
-# whole URL was cut off ("github.com/ayozetr/bloodbor"), so the repository goes on a line of its
-# own, short enough to fit. The button below opens it.
-REPO_TEXT = 'ayozetr/bloodborne_linux'
+# mzing's "Bloodborne" application on Discord's developer portal (comun/README.md), the same as
+# the Windows port's; its icon is the art asset "bloodborne".
+CLIENT_ID = '1580399019534852158'
+# The build line's words when no names file gives them (scripts/discord_names.py WORDS).
+WORDS = {'strength': 'Strength', 'skill': 'Skill', 'bloodtinge': 'Bloodtinge', 'arcane': 'Arcane',
+         'quality': 'Quality', 'build': '%s build', 'coop': 'Co-op'}
 HANDSHAKE, FRAME, CLOSE = 0, 1, 2
 # The areas by map (map/mapstudio/mXX_YY_...): the names of Smithbox's Bloodborne map aliases
 # (github.com/vawser/Smithbox, MIT). The Chalice Dungeons (m29) are one name.
@@ -116,10 +118,35 @@ def area_name(map_id):
     return AREAS.get(map_id)
 
 
+def read_names(path):
+    """{'p': {id: place}, 'b': {id: boss}, 'l': 'Level', 'w': {key: word}} from discord_names.py's file."""
+    names = {'p': {}, 'b': {}, 'l': 'Level', 'w': dict(WORDS)}
+    try:
+        lines = Path(path).read_text(encoding='utf-8').splitlines() if path else []
+    except OSError:
+        lines = []
+    for line in lines:
+        kind, _, rest = line.partition(' ')
+        if kind == 'l' and rest:
+            names['l'] = rest
+        elif kind in ('p', 'b', 'w'):
+            key, _, text = rest.partition(' ')
+            if not text:
+                continue
+            if kind == 'w':
+                if key == 'build' and text.count('%') != 1 or key == 'build' and '%s' not in text:
+                    continue
+                names['w'][key] = text
+            elif key.lstrip('-').isdigit():
+                names[kind][int(key)] = text
+    return names
+
+
 def read_state(directory):
-    """(map, co-op partners) from the game's presence directory; (None, []) without it."""
+    """(map, co-op partners, boss id or -1, (level, strength, skill, bloodtinge, arcane) or None)
+    from the game's presence directory."""
     if directory is None:
-        return None, []
+        return None, [], -1, None
     directory = Path(directory)
     try:
         area = (directory / 'area').read_text(encoding='utf-8').strip() or None
@@ -129,24 +156,71 @@ def read_state(directory):
         lines = (directory / 'coop').read_text(encoding='utf-8', errors='replace').splitlines()
     except OSError:
         lines = []
-    return area, [line.strip() for line in lines if line.strip()]
+    boss, stats = -1, None
+    try:
+        for line in (directory / 'game').read_text(encoding='utf-8').splitlines():
+            kind, *values = line.split()
+            if kind == 'boss' and len(values) == 1 and values[0].lstrip('-').isdigit():
+                boss = int(values[0])
+            elif kind == 'stats' and len(values) == 5 and all(v.isdigit() for v in values):
+                stats = tuple(int(v) for v in values)
+    except OSError:
+        pass
+    return area, [line.strip() for line in lines if line.strip()], boss, stats
 
 
-def activity(online, start, area=None, partners=()):
-    """The area on the first line and the session on the second: "Co-op with <partners>",
-    "Online" or "Offline". Before the game is in an area, the session alone."""
-    session = (f'Co-op with {", ".join(partners)}' if partners
-               else 'Online' if online else 'Offline')
+def build_name(stats, words=WORDS):
+    """BBSC's build (bloodborne_re.cpp BbscBuildName), as the Windows port's: the highest of
+    Strength, Skill, Bloodtinge and Arcane from 15; Strength and Skill both on top = Quality; a
+    second within 3 = "A/B". '' before any reaches 15."""
+    _level, strength, skill, bloodtinge, arcane = stats
+    ranked = sorted([(strength, 'strength'), (skill, 'skill'), (bloodtinge, 'bloodtinge'), (arcane, 'arcane')],
+                    key=lambda item: -item[0])  # stable: on a tie the earlier attribute stays first
+    top = ranked[0][0]
+    if top < 15:
+        return ''
+    near = lambda value: value >= 15 and value >= top - 3  # noqa: E731
+    if near(strength) and near(skill):
+        what = words['quality']
+    elif near(ranked[1][0]):
+        what = f"{words[ranked[0][1]]}/{words[ranked[1][1]]}"
+    else:
+        what = words[ranked[0][1]]
+    return words['build'].replace('%s', what)
+
+
+def place_name(map_id, names):
+    """The area in the game's language (names file), else English (AREAS)."""
+    map_id = (map_id or '').strip().lower()
+    if len(map_id) == 6 and map_id[1:3].isdigit() and map_id[4:6].isdigit():
+        area, block = int(map_id[1:3]), int(map_id[4:6])
+        name = names['p'].get(area * 100 + block * 10) or names['p'].get(area * 100)
+        if name:
+            return name
+    return area_name(map_id)
+
+
+def activity(start, area=None, partners=(), boss=-1, stats=None, names=None, show_stats=True, boss_start=None):
+    """The boss (in a fight) or the area first; then build, level and the co-op session's hunters."""
+    names = names or read_names(None)
+    place = place_name(area, names) if area else None
+    fighting = boss != -1 and area is not None
+    details = (names['b'].get(boss) or place) if fighting else place
+    parts = []
+    if show_stats and stats and area:
+        build = build_name(stats, names['w'])
+        parts += [build] if build else []
+        parts.append(f"{names['l']} {stats[0]}")
+    if partners and area:
+        parts.append(f"{names['w']['coop']} {len(partners) + 1}")
     value = {
-        'details': area_name(area) or session,
-        'timestamps': {'start': start},
-        # The image's tooltip names the repository, and a button opens it (Discord shows the
-        # buttons to the other people looking at the profile, not to the player).
-        'assets': {'large_image': 'bloodborne', 'large_text': f'Bloodborne on Linux · {REPO_TEXT} on GitHub'},
-        'buttons': [{'label': 'Get the Linux port', 'url': REPO_URL}],
+        'timestamps': {'start': boss_start if fighting and boss_start else start},
+        'assets': {'large_image': 'bloodborne', 'large_text': place if fighting and place else 'Bloodborne'},
     }
-    if area_name(area):
-        value['state'] = session
+    if details:
+        value['details'] = details
+    if parts:
+        value['state'] = ' \u2022 '.join(parts)
     return value
 
 
@@ -171,15 +245,22 @@ def alive(pid):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('--pid', type=int, required=True, help='the game process: ends with it')
-    parser.add_argument('--online', action='store_true')
-    parser.add_argument('--presence-dir', help="the game's area and co-op partners")
+    parser.add_argument('--online', action='store_true', help='(kept for run.sh; the co-op file tells)')
+    parser.add_argument('--presence-dir', help="the game's area, boss, stats and co-op partners")
+    parser.add_argument('--names', help="discord_names.py's file: the game's own names")
+    parser.add_argument('--no-stats', action='store_true', help='leave build and level out')
     parser.add_argument('--retry', type=float, default=15.0, help='seconds between attempts')
     a = parser.parse_args()
     start = int(time.time())
+    names = read_names(a.names)
     sock = None
     shown = None
+    last_boss, boss_start = -1, None
     while alive(a.pid):
-        value = activity(a.online, start, *read_state(a.presence_dir))
+        area, partners, boss, stats = read_state(a.presence_dir)
+        if boss != last_boss:
+            last_boss, boss_start = boss, int(time.time())
+        value = activity(start, area, partners, boss, stats, names, not a.no_stats, boss_start)
         if sock is None:
             sock = connect(CLIENT_ID)
             shown = None
