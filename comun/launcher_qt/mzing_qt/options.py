@@ -141,10 +141,11 @@ GRAPHICS = [
     GroupSpec('Frame rate', options=[
         Option('fps_mode', 'Mode', 'Which frame rate patch to apply to the game', 'combo', store='app',
                choices=[('uncap', 'Unlocked (patch)'), ('60', '60'), ('90', '90'), ('30', '30 (as on PS4)')]),
-        Option({'linux': 'frame_generation', 'windows': 'frame_gen'}, 'Frame generation',
-               'Frames between the game\'s frames', 'combo', choices={
-                   'linux': [('off', 'Off'), ('dlss2', 'DLSS 2x (NVIDIA RTX 40/50)'), ('dlss3', 'DLSS 3x (NVIDIA RTX 50)'),
-                             ('dlss4', 'DLSS 4x (NVIDIA RTX 50)')],
+        # Linux keeps DLSS's 2x/3x/4x in two keys (frame_generation=dlss, frame_generation_multiplier): a row of its own.
+        Option('frame_generation', 'Frame generation', "Frames between the game's frames. FSR 3.1: any GPU, "
+               'experimental. DLSS: GeForce RTX 40 or newer; 3x and 4x, RTX 50', 'tool', platforms=LINUX),
+        Option({'windows': 'frame_gen'}, 'Frame generation',
+               'Frames between the game\'s frames', 'combo', platforms=WINDOWS, choices={
                    'windows': [('off', 'Off'), ('fsr3', 'AMD FSR 3.1 Frame Generation (any GPU)'),
                                ('fsr401', 'AMD ML-FG 4.0.1 (RX 9000, experimental)'),
                                ('fsr402', 'AMD ML-FG 4.0.2 (RX 9000, experimental)'),

@@ -472,3 +472,10 @@ ES.update({
         'Parches XML en formato shadPS4 para la versión 01.09, de la carpeta de parches. Se aplican al iniciar el juego.',
     'Author: {}': 'Autor: {}',
 })
+
+ES.update({
+    "Frames between the game's frames. FSR 3.1: any GPU, experimental. DLSS: GeForce RTX 40 or newer; 3x and 4x, "
+    'RTX 50': 'Fotogramas entre los del juego. FSR 3.1: cualquier GPU, experimental. DLSS: GeForce RTX 40 o más '
+              'nueva; 3x y 4x, RTX 50',
+    'FSR 3.1 (experimental)': 'FSR 3.1 (experimental)',
+})

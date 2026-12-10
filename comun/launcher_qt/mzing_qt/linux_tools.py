@@ -18,7 +18,7 @@ from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QColorDialog, QFileDialog, QHBoxLayout, QPushButton, QWidget
 
 from .i18n import tr
-from .widgets import Alert, Row, Switch
+from .widgets import Alert, Combo, Row, Switch
 
 ATLAS_STEPS = {'uv': 'Downloading uv', 'python': 'Installing Python', 'packages': "Installing the generator's libraries",
                'maps': 'Making the maps', 'names': "Names in the game's language", 'art': "The map's art",
@@ -388,7 +388,24 @@ class LinuxTools:
         lay.addWidget(switch)
         return Row(o.label, o.help, holder)
 
-    ROWS = {'ab_swap': ab_swap_row, 'lightbar': lightbar_row}
+    FRAME_GENS = [('off', 'Off'), ('fsr3', 'FSR 3.1 (experimental)'), ('dlss2', 'DLSS 2x (NVIDIA RTX 40/50)'),
+                  ('dlss3', 'DLSS 3x (NVIDIA RTX 50)'), ('dlss4', 'DLSS 4x (NVIDIA RTX 50)')]
+
+    def frame_gen_row(self, o):
+        """The GTK launcher's frame_gen_choice / frame_gen_ini: one choice, two bbport.ini keys."""
+        combo = Combo(self.FRAME_GENS, self.port.frame_gen_choice(self.backend.ini))
+
+        def chosen(value):
+            try:
+                for key, written in self.port.frame_gen_ini(value).items():
+                    self.backend.ini[key] = written
+                self.backend.set('ini', 'frame_generation', self.backend.ini['frame_generation'])
+            except OSError as error:
+                self.say(tr('Not saved: {}').format(error))
+        combo.changed.connect(chosen)
+        return Row(o.label, o.help, combo)
+
+    ROWS = {'ab_swap': ab_swap_row, 'lightbar': lightbar_row, 'frame_generation': frame_gen_row}
 
     ACTIONS = {'steam': add_to_steam, 'pkg': install_pkg, 'saves_export': export_saves,
                'saves_import_folder': import_saves_folder, 'saves_import_zip': import_saves_archive,
