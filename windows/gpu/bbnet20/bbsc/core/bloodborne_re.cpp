@@ -16522,7 +16522,8 @@ void TickBbscTimelineContext() {
 //   Lifted for the kit bells - where you are: [rbp-0x1E0] the character's SpEffect holder refuses
 //   the goods ([chr+0x1C8] vfunc +0x10, ?); [rbp-0x1E1] candidate state (goods 9998/9999);
 //   [rbp-0x1EC] / [rbp-0x1BA] the bell branches (area check 0x0191A750, the Blank's session tests);
-//   [rbp-0x1F4] goods 120; [rbp-0x1F0] the Beckoning Bell's area result; [rbp-0x200] Insight (bbport).
+//   [rbp-0x1F4] goods 120; [rbp-0x1F0] the Beckoning Bell's area result; [rbp-0x200] Insight and,
+//   in the Hunter's Dream only, [rbp-0x1C8] "offline" (bbport).
 // Only the local, living player's kit bells (rows with BBSC's sortId 240010-240013: Hunt, Kin,
 // Bloodlust, Duel Bell), only when the game said no and nothing in the kept list did. Switch
 // SHADPS4_BBSC_BELLS_ANYWHERE. Logs 'BBSC bells anywhere:' on every change of bell / reasons / map.
@@ -16558,7 +16559,11 @@ void ApplyBbscBellsAnywhere(const GuestRegisterSnapshot* registers) {
     };
     keep((registers->r12 & 0xFF) == 0, "not for this player type");
     keep((ReadValue<u64>(frame - 0x1D0, 0) & 0xFFFFFFFFFFull) != 0, "character state");
-    keep((low(0x1C8) & 1) != 0, "offline");
+    // bbport: the game reads the Hunter's Dream as offline (global+0x1590 = 0 there) while the
+    // network is up. The Small Resonant / Sinister Bell rows - and so the Kin / Bloodlust Bell -
+    // are online-only (+0x44 bit 5), the Beckoning Bell's is not: only the Hunt Bell rang there.
+    const bool in_dream = GetCurrentPackedMap() == BbscHuntersDreamMap;
+    keep(!in_dream && (low(0x1C8) & 1) != 0, "offline");
     keep(low(0x1DA) != 0, "in a co-op session");
     keep(low(0x1F8) != 0 || low(0x1FC) != 0, "menu just closed");
     keep(low(0x1B8) != 0, "bullets");
@@ -16579,6 +16584,7 @@ void ApplyBbscBellsAnywhere(const GuestRegisterSnapshot* registers) {
     lift(low(0x1E1) == 0, "candidate state");
     lift(low(0x1EC) == 0, "bell branch");
     lift((low(0x1F4) & 1) != 0, "goods 120 rule");
+    lift(in_dream && (low(0x1C8) & 1) != 0, "offline in the Dream");
     // bbport: mzing's choice, the kit's bells need no Insight either (a new hunter had none and
     // could not ring the Kin Bell; the Small Resonant Bell it copies wants at least one).
     lift(low(0x200) != 0, "Insight");
