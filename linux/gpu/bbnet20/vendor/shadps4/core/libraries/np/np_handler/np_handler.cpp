@@ -753,6 +753,11 @@ bool NpHandler::IsPsnSignedIn(s32 user_id) const {
     return it != m_clients.end() && it->second->IsAuthenticated();
 }
 
+// bbport: for BBSC's bells (bloodborne_re.cpp), without pulling this header in there.
+bool AnySignedIn() {
+    return NpHandler::GetInstance().IsAnySignedIn();
+}
+
 bool NpHandler::IsAnySignedIn() const {
     std::lock_guard lock(m_mutex_clients);
     for (auto& [_, client] : m_clients)
