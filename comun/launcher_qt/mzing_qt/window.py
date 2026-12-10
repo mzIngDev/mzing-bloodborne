@@ -88,36 +88,7 @@ class Window(QWidget):
             self.tools = WindowsTools(self)
         self.pages = {}
         for name in [n for n in self.names if n]:
-            groups = O.PAGES.get(name)
-            if name == 'log':
-                self.pages[name] = self.log_page()
-            elif name == 'about':
-                self.pages[name] = self.scrolled(self.about_page())
-            elif name == 'multiplayer':
-                from .multiplayer import MultiplayerPage
-                body = MultiplayerPage(self)
-                coop = self.schema_page(O.COOP)  # local co-op (Linux), host rules (Windows): under the online groups
-                for group in coop.findChildren(Group, options=Qt.FindChildOption.FindDirectChildrenOnly):
-                    body.layout().insertWidget(body.layout().count() - 1, group)
-                self.pages[name] = self.scrolled(body)
-            elif name == 'mods':
-                body = self.schema_page(O.MODS)
-                self.mod_group_holder = QWidget()
-                QVBoxLayout(self.mod_group_holder).setContentsMargins(0, 0, 0, 0)
-                body.layout().insertWidget(body.layout().count() - 1, self.mod_group_holder)
-                self.pages[name] = self.scrolled(body)
-            elif name == 'saves':
-                from .windows_saves import SavesPage
-                self.saves_page = SavesPage(self.tools.pc)
-                self.pages[name] = self.scrolled(self.saves_page.body)
-            elif name == 'trophies':
-                self.trophy_holder = QWidget()
-                self.trophy_holder.setObjectName('scrollBody')
-                QVBoxLayout(self.trophy_holder).setContentsMargins(0, 0, 0, 0)
-                self.pages[name] = self.scrolled(self.trophy_holder)
-            else:
-                body = self.schema_page(groups) if groups else self.placeholder(name)
-                self.pages[name] = self.scrolled(body)
+            self.pages[name] = self.build_page(name)
             self.stack.addWidget(self.pages[name])
         self.process = None
         self.play.clicked.connect(self.play_clicked)
@@ -624,6 +595,53 @@ class Window(QWidget):
                              'Updated: the new version opens next time', 6)
 
     # ---- the sidebar ----------------------------------------------------------------------------
+    def build_page(self, name):
+        groups = O.PAGES.get(name)
+        if name == 'log':
+            return self.log_page()
+        if name == 'about':
+            return self.scrolled(self.about_page())
+        if name == 'multiplayer':
+            from .multiplayer import MultiplayerPage
+            body = MultiplayerPage(self)
+            coop = self.schema_page(O.COOP)  # local co-op (Linux), host rules (Windows): under the online groups
+            body.coop_page = coop  # the groups below are its children: kept with the page
+            for group in coop.findChildren(Group, options=Qt.FindChildOption.FindDirectChildrenOnly):
+                body.layout().insertWidget(body.layout().count() - 1, group)
+            return self.scrolled(body)
+        if name == 'mods':
+            body = self.schema_page(O.MODS)
+            self.mod_group_holder = QWidget()
+            QVBoxLayout(self.mod_group_holder).setContentsMargins(0, 0, 0, 0)
+            body.layout().insertWidget(body.layout().count() - 1, self.mod_group_holder)
+            return self.scrolled(body)
+        if name == 'saves':
+            from .windows_saves import SavesPage
+            self.saves_page = SavesPage(self.tools.pc)
+            return self.scrolled(self.saves_page.body)
+        if name == 'trophies':
+            self.trophy_holder = QWidget()
+            self.trophy_holder.setObjectName('scrollBody')
+            QVBoxLayout(self.trophy_holder).setContentsMargins(0, 0, 0, 0)
+            return self.scrolled(self.trophy_holder)
+        return self.scrolled(self.schema_page(groups) if groups else self.placeholder(name))
+
+    def rebuild_page(self, name):
+        """A page made again from the settings as they are now (where it is, and as far down as it was)."""
+        old = self.pages[name]
+        shown = self.stack.currentWidget() is old
+        bar = getattr(old, 'verticalScrollBar', None)
+        scroll = bar().value() if bar else 0
+        new = self.build_page(name)
+        self.stack.insertWidget(self.stack.indexOf(old), new)
+        self.stack.removeWidget(old)
+        old.deleteLater()
+        self.pages[name] = new
+        if shown:
+            self.stack.setCurrentWidget(new)
+            if bar:
+                new.verticalScrollBar().setValue(scroll)
+
     def build_sidebar(self):
         side = QFrame()
         side.setObjectName('sidebar')
@@ -844,19 +862,7 @@ class Window(QWidget):
 
     def settings_changed(self):
         """Settings were changed for the player (Windows: the settings for this PC): Graphics shows them again."""
-        def rebuild():
-            old = self.pages['graphics']
-            shown = self.stack.currentWidget() is old
-            scroll = old.verticalScrollBar().value()
-            new = self.scrolled(self.schema_page(O.PAGES['graphics']))
-            self.stack.insertWidget(self.stack.indexOf(old), new)
-            self.stack.removeWidget(old)
-            old.deleteLater()
-            self.pages['graphics'] = new
-            if shown:
-                self.stack.setCurrentWidget(new)
-                new.verticalScrollBar().setValue(scroll)
-        QTimer.singleShot(0, rebuild)  # not from inside a row of the page being replaced
+        QTimer.singleShot(0, lambda: self.rebuild_page('graphics'))  # not from inside a row of the page replaced
 
     def store_app(self, key, value):
         try:

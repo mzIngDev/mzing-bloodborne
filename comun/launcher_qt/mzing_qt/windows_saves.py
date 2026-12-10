@@ -8,13 +8,19 @@ import types
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QHBoxLayout, QInputDialog, QMenu, QPushButton, QToolButton, QVBoxLayout, QWidget
 
+from .i18n import tr
 from .widgets import Combo, Group, Row
 
 import bbport_character as character  # noqa: E402 (the port's folder is on the path once Backend exists)
 import bbport_saves as saves
 import bbport_setup
 
-_ = bbport_setup._  # the port's texts, in the launcher's language
+
+
+def _(*texts):
+    """The port's texts in the launcher's language; the shared launcher's own (i18n_es) where the port has none."""
+    text = bbport_setup._(*texts)
+    return tr(texts[0]) if text == texts[0] else text
 
 
 def pill(text, action, accent=False):
@@ -52,8 +58,10 @@ class Section:
 
 
 class SavesPage:
-    def __init__(self, pc):
-        self.pc = pc
+    def __init__(self, pc, parts=('characters', 'other', 'backups'), on_found=None):
+        """`parts`: the groups shown (the setup guide: only the saves of other versions); on_found(saves) after
+        each search."""
+        self.pc, self.parts, self.on_found = pc, parts, on_found
         self.view = 'seamless' if pc.plays_seamless() else 'normal'
         pc.saves_view = types.SimpleNamespace(get=lambda: self.view)
         self.opened = {}  # slot: its earlier states shown
@@ -68,8 +76,8 @@ class SavesPage:
         self.characters = Section('Your characters')
         self.other = Section('From other versions')
         self.backups = Section('Backups')
-        for section in (self.characters, self.other, self.backups):
-            lay.addWidget(section.group)
+        for name in parts:
+            lay.addWidget(getattr(self, name).group)
         lay.addStretch(1)
         pc.saves_views.append(self.draw)
 
@@ -82,9 +90,8 @@ class SavesPage:
     # ---- drawing -------------------------------------------------------------------------------
     def draw(self):
         self.body.objectName()  # RuntimeError once the page is gone: refresh_saves drops this view
-        self.draw_characters()
-        self.draw_other()
-        self.draw_backups()
+        for name in self.parts:
+            getattr(self, 'draw_' + name)()
 
     def draw_characters(self):
         pc = self.pc
@@ -237,6 +244,8 @@ class SavesPage:
             self.found = found
             try:
                 self.draw_other()
+                if self.on_found:
+                    self.on_found(found)
             except RuntimeError:
                 pass  # the page is gone
         self.pc.find_saves(show, self.view == 'seamless')

@@ -23,6 +23,9 @@ class WindowsTools:
         from .windows_setup import PcSetup
         self.pc = PcSetup(self)
         self.pc.start()
+        from PySide6.QtCore import QTimer
+        from .windows_guide import maybe_open
+        QTimer.singleShot(0, lambda: maybe_open(self))  # the first start's guide, over the window once it is up
 
     def later(self, function):
         self.signals.done.emit(function)
@@ -68,23 +71,28 @@ class WindowsTools:
             return (tr('Installed: {} files in {}.').format(total, folder) if not missing else
                     tr('{} of {} files missing in {}.').format(missing, total, folder)), bool(missing)
 
-        def download(progress, finish):
-            def work():
-                try:
-                    folder.mkdir(parents=True, exist_ok=True)
-                    names = port.fsr4_missing()
-                    for done, name in enumerate(names, 1):
-                        part = folder / (name + '.part')
-                        with port.bbport_tls.urlopen(f'{port.FSR4_BASE}/{name}', timeout=60) as response:
-                            part.write_bytes(response.read())
-                        part.replace(folder / name)
-                        progress(f'{done * 100 // len(names)}%')
-                except Exception as failure:  # a broken download too (IncompleteRead)
-                    finish(port.connection_error(failure, port.FSR4_BASE))
-                    return
-                finish()
-            threading.Thread(target=work, daemon=True).start()
-        return self.download_row(o, status, download)
+        return self.download_row(o, status, self.download_fsr4)
+
+    def download_fsr4(self, progress, finish):
+        """FSR 4's missing files into fsr4_shaders, in a thread: progress('n%'), then finish(error or nothing)."""
+        port = self.port
+        folder = port.PORT_DIR / 'fsr4_shaders'
+
+        def work():
+            try:
+                folder.mkdir(parents=True, exist_ok=True)
+                names = port.fsr4_missing()
+                for done, name in enumerate(names, 1):
+                    part = folder / (name + '.part')
+                    with port.bbport_tls.urlopen(f'{port.FSR4_BASE}/{name}', timeout=60) as response:
+                        part.write_bytes(response.read())
+                    part.replace(folder / name)
+                    progress(f'{done * 100 // len(names)}%')
+            except Exception as failure:  # a broken download too (IncompleteRead)
+                finish(port.connection_error(failure, port.FSR4_BASE))
+                return
+            finish()
+        threading.Thread(target=work, daemon=True).start()
 
     # ---- fsr4vk (FSR 4.1 on Vulkan) ---------------------------------------------------------------
     def fsr4vk_row(self, o):

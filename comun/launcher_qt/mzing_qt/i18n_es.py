@@ -751,3 +751,8 @@ ES.update({
     'What changed could not be read ({}). It is on GitHub.': 'No se pudo leer qué cambió ({}). Está en GitHub.',
     "What's new in this version": 'Novedades de esta versión',
 })
+
+ES.update({
+    'Game folder': 'Carpeta del juego', 'Resolution': 'Resolución',
+    'Downloading the FSR 4 files…': 'Descargando los archivos de FSR 4…', 'FSR 4 is ready.': 'FSR 4 está listo.',
+})

@@ -157,6 +157,14 @@ class Backend:
         start = [sys.executable] if getattr(sys, 'frozen', False) else [sys.executable, str(Path(self.port.__file__))]
         return start + ['--after', str(os.getpid())], {**os.environ, 'MZING_TK_LAUNCHER': '1'}
 
+    def restart_command(self):
+        """This launcher again (its language applies at start); Windows: once this one closed (--after)."""
+        command, env = self.classic_command()
+        env.pop('MZING_TK_LAUNCHER', None)
+        if self.platform == 'linux':
+            command = [sys.executable, *sys.argv]
+        return command, env
+
     # ---- shortcuts ------------------------------------------------------------------------------
     def create_shortcut(self, desktop):
         """The launcher's shortcut on the desktop or in the applications (Start) menu; its path.
