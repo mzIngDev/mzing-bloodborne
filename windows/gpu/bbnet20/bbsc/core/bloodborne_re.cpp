@@ -25,6 +25,7 @@
 #include <limits>
 #include <map>
 #include <mutex>
+#include <set>
 #include <optional>
 #include <random>
 #include <span>
@@ -16534,29 +16535,40 @@ void TickBbscTimelineContext() {
 constexpr u64 ItemUsableResultOffset = 0x015800D1;
 void ApplyBbscBellsAnywhere(const GuestRegisterSnapshot* registers) {
     static const bool enabled = EnvFlagEnabled("SHADPS4_BBSC_BELLS_ANYWHERE");
-    // bbport: why a kit bell (resolved goods id in r12, as the trace capture reads it) was left as the
-    // game said, once per reason: a greyed Kin / Bloodlust Bell in the Dream on Windows left no line.
+    static std::atomic<bool> reached{false};
+    if (!reached.exchange(true)) {
+        LOG_INFO(Debug, "BBSC bells anywhere: the item check reached the hook (switch {})",
+                 enabled ? "on" : "off");
+    }
+    // bbport: why the game left a goods as it said, each reason once: a greyed Kin / Bloodlust Bell in
+    // the Dream on Windows left no line. r12 may hold the goods the kit's bell copies (205 / 225), so
+    // every goods left unusable is said (with rbx, the original argument, and its row's sortId).
     const s32 goods = static_cast<s32>(registers->r12);
-    const auto skipped = [goods](std::string_view why) {
-        if (goods != 4016 && goods != 4121 && goods != 11201 && goods != 4313) {
-            return;
-        }
+    const s32 argument = static_cast<s32>(registers->rbx);
+    const auto skipped = [&](std::string_view why) {
+        const s32 sort = ReadablePointer(registers->r13, 0x48) ? ReadValue<s32>(registers->r13, 28) : -1;
         static std::mutex skipped_mutex;
-        static std::string skipped_last;
-        const std::string line = fmt::format("goods {} in map {:#x} left as the game said - {}", goods,
-                                             GetCurrentPackedMap(), why);
+        static std::set<std::string> said;
+        const std::string line =
+            fmt::format("goods {} (argument {}, sortId {}) in map {:#x} left as the game said - {}", goods,
+                        argument, sort, GetCurrentPackedMap(), why);
         std::scoped_lock lock{skipped_mutex};
-        if (line != skipped_last) {
-            skipped_last = line;
+        if (said.size() < 200 && said.insert(line).second) {
             LOG_INFO(Debug, "BBSC bells anywhere: {}", line);
             BBSC_TIMELINE("BELL", "{}", line);
         }
+    };
+    const auto bell_goods = [](s32 id) {
+        return id == 200 || id == 205 || id == 225 || id == 4016 || id == 4121 || id == 11201 || id == 4313;
     };
     if (!enabled) {
         return skipped("switched off");
     }
     if ((registers->rcx & 0xFF) != 0) {
-        return skipped("the game says usable");
+        if (bell_goods(goods) || bell_goods(argument)) {
+            skipped("the game says usable");
+        }
+        return;
     }
     const u64 row = registers->r13;
     if (!ReadablePointer(row, 0x48)) {
