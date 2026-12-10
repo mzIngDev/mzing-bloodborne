@@ -705,3 +705,12 @@ ES.update({
     'Achievements added: {} new.': 'Logros agregados: {} nuevos.',
     'Your previous list is kept as {}.': 'Tu lista anterior se guarda como {}.',
 })
+
+ES.update({
+    'Controller test': 'Prueba del mando', 'Test…': 'Probar…',
+    'Press the buttons: what lights up here reaches the game.': 'Presiona los botones: lo que se ilumina aquí llega al juego.',
+    'The game is running: the test waits until it is closed.': 'El juego está abierto: la prueba espera a que se cierre.',
+    "SDL3.dll is missing in the port's bin folder.": 'Falta SDL3.dll en la carpeta bin del port.',
+    'The controller test cannot start: {}': 'La prueba del mando no puede iniciar: {}',
+    'No controller found. Connect it by cable or Bluetooth.': 'No se encontró ningún mando. Conéctalo por cable o Bluetooth.',
+})

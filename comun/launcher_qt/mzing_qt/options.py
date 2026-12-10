@@ -208,6 +208,8 @@ CONTROLS = [
         Option('button_prompts', 'Button prompts', '', 'combo',
                choices=[('auto', 'Automatic (by controller)'), ('playstation', 'PlayStation'), ('xbox', 'Xbox'),
                         ('switch', 'Nintendo Switch'), ('keyboard', 'Keyboard and mouse')]),
+        Option('pad_test', 'Controller test', 'Press the buttons: what lights up here reaches the game.', 'tool',
+               platforms=WINDOWS),
         Option('pad_bindings', 'Gamepad buttons', 'Which button does what; applies when the game starts', 'tool'),
         Option('ab_swap', 'Swap A and B', 'For Nintendo-style controllers: confirm on A, cancel on B. Applies when '
                'the game starts', 'tool', platforms=LINUX),
