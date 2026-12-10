@@ -109,5 +109,19 @@ class WindowsTools:
             threading.Thread(target=work, daemon=True).start()
         return self.download_row(o, status, download)
 
-    ROWS = {'fsr4_assets': fsr4_row, 'fsr4vk': fsr4vk_row}
+    # ---- controls (windows_input.py: input.ini) -------------------------------------------------
+    def input(self):
+        if getattr(self, '_input', None) is None:
+            from .windows_input import WindowsInput
+            self._input = WindowsInput(self)
+        return self._input
+
+    ROWS = {'fsr4_assets': fsr4_row, 'fsr4vk': fsr4vk_row,
+            'play_with': lambda self, o: self.input().play_with_row(o),
+            'ds3_layout': lambda self, o: self.input().layout_row(o),
+            'key_bindings': lambda self, o: self.input().editor_row(o),
+            'pad_bindings': lambda self, o: self.input().editor_row(o),
+            **{f'mouse_{key}': lambda self, o: self.input().mouse_row(o)
+               for key in ('enabled', 'stick', 'camera', 'camera_sensitivity', 'speed', 'speed_offset',
+                           'sensitivity_y', 'invert_x', 'invert_y')}}
     ACTIONS = {}

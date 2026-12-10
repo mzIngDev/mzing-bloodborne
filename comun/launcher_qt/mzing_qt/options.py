@@ -199,13 +199,16 @@ GRAPHICS = [
 
 CONTROLS = [
     GroupSpec('Gamepad', options=[
+        Option('play_with', 'You play with', 'Keyboard and mouse turns the mouse camera on and uses the Dark Souls III '
+               'layout (asked first if you changed keys yourself). Controller turns the mouse camera off, so the game '
+               'leaves the pointer alone. Keys and controller buttons keep working either way.', 'tool',
+               platforms=WINDOWS),
         Option('gamepad', 'Controller', 'The chosen one is taken as soon as it connects', 'combo', store='app',
                platforms=LINUX, choices='gamepads'),
         Option('button_prompts', 'Button prompts', '', 'combo',
                choices=[('auto', 'Automatic (by controller)'), ('playstation', 'PlayStation'), ('xbox', 'Xbox'),
                         ('switch', 'Nintendo Switch'), ('keyboard', 'Keyboard and mouse')]),
-        Option('pad_bindings', 'Gamepad buttons', 'Which button does what; applies when the game starts', 'tool',
-               platforms=LINUX),
+        Option('pad_bindings', 'Gamepad buttons', 'Which button does what; applies when the game starts', 'tool'),
         Option('ab_swap', 'Swap A and B', 'For Nintendo-style controllers: confirm on A, cancel on B. Applies when '
                'the game starts', 'tool', platforms=LINUX),
         Option('lightbar', "Controller light bar colour", "DualShock 4 and DualSense; off: the player's colour. "
@@ -233,8 +236,28 @@ CONTROLS = [
         app_combo('menu_key', 'In-game menu key', '', [(k, k) for k in ('Insert', 'Home', 'End', 'Delete')] +
                   [('PageUp', 'Page Up'), ('PageDown', 'Page Down')] +
                   [(f'F{n}', f'F{n}') for n in range(1, 13) if n not in (7, 8, 9)] + [('none', 'No key')], WINDOWS),
-        Option('key_bindings', 'Keys and mouse buttons', 'Which key does what; applies when the game starts', 'tool',
-               platforms=LINUX),
+        Option('key_bindings', 'Keys and mouse buttons', 'Which key does what; applies when the game starts', 'tool'),
+        Option('ds3_layout', 'Layout', 'WASD, Space to dodge, left click / Shift + left click to attack, right click / '
+               'Shift + right click (or Ctrl) for the off hand, E interact, R item, F vial, Q lock on, Tab or Esc menu, '
+               'and the 1:1 mouse camera. Replaces the keyboard and mouse bindings; the controller keeps its own.',
+               'tool', platforms=WINDOWS),
+        *[Option({'windows': f'mouse_{key}'}, label, help, 'tool', platforms=WINDOWS, low=low, high=high)
+          for key, label, help, low, high in (
+              ('enabled', 'Enable mouse look', 'F7 also toggles this in-game, instantly; F8 reloads these settings '
+               'without restarting.', 0, 1),
+              ('stick', 'Mouse controls', '', 0, 1),
+              ('camera', 'Camera', "Direct turns the game's camera by exact angles: no stick acceleration or "
+               'turn-speed cap. While locked on, moving the mouse switches target.', 0, 1),
+              ('camera_sensitivity', 'Sensitivity (direct)', 'How far the direct camera turns per mouse movement '
+               '(1.00 = 900 counts per radian).', 0.1, 5),
+              ('speed', 'Sensitivity (stick)', 'How fast the camera turns for a given mouse movement in stick '
+               'emulation.', 0.1, 5),
+              ('speed_offset', 'Minimum turn speed (stick)', 'A constant added on top of sensitivity; raises the '
+               'floor for slow movements without affecting fast ones as much.', 0, 1),
+              ('sensitivity_y', 'Vertical sensitivity', 'Up and down as a multiple of left and right (1.00 = the '
+               'same).', 0.1, 3),
+              ('invert_x', 'Invert horizontal', '', 0, 1),
+              ('invert_y', 'Invert vertical', 'Vertical sensitivity and inverting apply to both camera modes.', 0, 1))],
         Option('mouse_look', 'Mouse look', 'A click in the game window takes the mouse, F1 releases it',
                platforms=('linux',)),
         Option('mouse_sensitivity', 'Mouse sensitivity', '', 'spin', platforms=('linux',),

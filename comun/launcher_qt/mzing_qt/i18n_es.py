@@ -590,3 +590,97 @@ ES.update({
 ES.update({'FSR 4 assets': 'Archivos de FSR 4', "From FireBurn/Q2RTX on GitHub (built from AMD's MIT-licensed FidelityFX source), about 30 MB, into the fsr4_shaders folder of the port.": 'Desde FireBurn/Q2RTX en GitHub (compilados del código FidelityFX de AMD con licencia MIT), unos 30 MB, en la carpeta fsr4_shaders del port.', 'FSR 4.1.1 (experimental)': 'FSR 4.1.1 (experimental)', 'Download fsr4vk here. AMD DX12 is included.': 'Descarga fsr4vk aquí. AMD DX12 está incluido.', 'Installed: {} files in {}.': 'Instalados: {} archivos en {}.', '{} of {} files missing in {}.': 'Faltan {} de {} archivos en {}.', 'Vulkan (fsr4vk): files missing or need updating.': 'Vulkan (fsr4vk): faltan archivos o necesitan actualizarse.', 'Download failed: {}': 'La descarga falló: {}', 'Installed in {}.': 'Instalado en {}.'})
 
 ES.update({'Party (play with friends)': 'Grupo (jugar con amigos)', "While you are in a party, your bells and summon signs find only your party's hunters, with no level limit. Leave the password in the game's network settings empty: the party brings you together.": 'Mientras estés en un grupo, tus campanas y señales de invocación solo encuentran a los cazadores de tu grupo, sin límite de nivel. Deja vacía la contraseña de los ajustes de red del juego: el grupo os reúne.', 'Not in a party.': 'No estás en un grupo.', 'Your party': 'Tu grupo', 'Copy': 'Copiar', 'New code': 'Código nuevo', 'Party code': 'Código de grupo', 'Send this code to your friends. A new code stops the old one; friends already in stay.': 'Envía este código a tus amigos. Un código nuevo anula el anterior; los amigos que ya están se quedan.', 'Join': 'Unirse', 'Join a party': 'Unirse a un grupo', 'Paste the code a friend sent you (SM-XXXX-XXXX).': 'Pega el código que te envió un amigo (SM-XXXX-XXXX).', 'Make party code': 'Crear código de grupo', 'Leave party': 'Salir del grupo', 'Refresh': 'Actualizar', 'IN THE PARTY  {}/{}': 'EN EL GRUPO  {}/{}', 'Level {}': 'Nivel {}', 'Kick': 'Expulsar', 'Sign in to your SuperMedo account first (above).': 'Primero inicia sesión en tu cuenta de SuperMedo (arriba).', 'Checking…': 'Comprobando…', 'an answer that is not a party': 'una respuesta que no es un grupo', 'SuperMedo Server said: {}': 'SuperMedo Server respondió: {}'})
+
+ES.update({'Keyboard and mouse turns the mouse camera on and uses the Dark Souls III layout (asked first if you changed keys yourself). Controller turns the mouse camera off, so the game leaves the pointer alone. Keys and controller buttons keep working either way.': 'Teclado y ratón activa la cámara de ratón y usa el esquema de Dark Souls III (se pregunta antes si cambiaste teclas tú mismo). Mando desactiva la cámara de ratón para que el juego no retenga el puntero. Las teclas y los botones del mando siguen funcionando en ambos casos.', 'You play with': 'Juegas con'})
+
+ES.update({  # Windows controls (windows_input.py)
+    'You play with': 'Juegas con',
+    'Keyboard and mouse turns the mouse camera on and uses the Dark Souls III layout (asked first if you changed keys '
+    'yourself). Controller turns the mouse camera off, so the game leaves the pointer alone. Keys and controller '
+    'buttons keep working either way.':
+        'Teclado y ratón activa la cámara con el ratón y usa la distribución de Dark Souls III (pregunta antes si '
+        'cambiaste las teclas). Mando la desactiva, y el juego deja el puntero en paz. Las teclas y los botones del '
+        'mando siguen funcionando en ambos casos.',
+    'WASD, Space to dodge, left click / Shift + left click to attack, right click / Shift + right click (or Ctrl) for '
+    'the off hand, E interact, R item, F vial, Q lock on, Tab or Esc menu, and the 1:1 mouse camera. Replaces the '
+    'keyboard and mouse bindings; the controller keeps its own.':
+        'WASD, Espacio para esquivar, clic izquierdo / Shift + clic izquierdo para atacar, clic derecho / Shift + clic '
+        'derecho (o Ctrl) para la mano izquierda, E interactuar, R objeto, F vial, Q fijar objetivo, Tab o Esc menú, y '
+        'la cámara del ratón 1:1. Reemplaza las teclas y botones del ratón; el mando conserva los suyos.',
+    'Use the Dark Souls III layout': 'Usar la distribución de Dark Souls III',
+    'Dark Souls III layout': 'Distribución de Dark Souls III',
+    'Replace your keyboard and mouse bindings with the Dark Souls III layout? Controller bindings stay as they are.':
+        '¿Reemplazar tus teclas y botones del ratón por la distribución de Dark Souls III? Los del mando no cambian.',
+    "You changed the keyboard and mouse bindings yourself. Replace them with the Dark Souls III layout? The "
+    "controller's buttons stay.\n\nNo keeps your keys and only turns the mouse camera on.":
+        'Cambiaste tú las teclas y botones del ratón. ¿Reemplazarlos por la distribución de Dark Souls III? Los botones '
+        'del mando no cambian.\n\nNo conserva tus teclas y solo activa la cámara con el ratón.',
+    'Yes': 'Sí', 'No': 'No', 'Reserved': 'Reservada', 'Controller': 'Mando',
+    'Enable mouse look': 'Activar la cámara con el ratón',
+    'F7 also toggles this in-game, instantly; F8 reloads these settings without restarting.':
+        'F7 también lo cambia en el juego, al instante; F8 recarga estos ajustes sin reiniciar.',
+    'Mouse controls': 'El ratón controla', 'Camera (right stick)': 'La cámara (stick derecho)',
+    'Movement (left stick)': 'El movimiento (stick izquierdo)', 'Camera': 'Cámara',
+    'Direct (1:1, like a PC game)': 'Directa (1:1, como en un juego de PC)', 'Stick emulation': 'Emulación de stick',
+    "Direct turns the game's camera by exact angles: no stick acceleration or turn-speed cap. While locked on, moving "
+    'the mouse switches target.':
+        'Directa gira la cámara del juego en ángulos exactos: sin aceleración de stick ni límite de giro. Con un '
+        'objetivo fijado, mover el ratón cambia de objetivo.',
+    'Sensitivity (direct)': 'Sensibilidad (directa)',
+    'How far the direct camera turns per mouse movement (1.00 = 900 counts per radian).':
+        'Cuánto gira la cámara directa por movimiento del ratón (1,00 = 900 cuentas por radián).',
+    'Sensitivity (stick)': 'Sensibilidad (stick)',
+    'How fast the camera turns for a given mouse movement in stick emulation.':
+        'Qué tan rápido gira la cámara con un movimiento del ratón en la emulación de stick.',
+    'Minimum turn speed (stick)': 'Velocidad mínima de giro (stick)',
+    'A constant added on top of sensitivity; raises the floor for slow movements without affecting fast ones as much.':
+        'Una constante que se suma a la sensibilidad; sube el mínimo de los movimientos lentos sin afectar tanto a '
+        'los rápidos.',
+    'Vertical sensitivity': 'Sensibilidad vertical',
+    'Up and down as a multiple of left and right (1.00 = the same).':
+        'Arriba y abajo como múltiplo de izquierda y derecha (1,00 = igual).',
+    'Invert horizontal': 'Invertir horizontal', 'Invert vertical': 'Invertir vertical',
+    'Vertical sensitivity and inverting apply to both camera modes.':
+        'La sensibilidad vertical y la inversión valen para los dos modos de cámara.',
+    'Press…': 'Presiona…', 'Esc cancels.': 'Esc cancela.',
+    'Press a key, click a mouse button or turn the wheel; Esc cancels.':
+        'Presiona una tecla, haz clic con un botón del ratón o gira la rueda; Esc cancela.',
+    'That key has no bbport name; pick another one.': 'Esa tecla no tiene nombre en bbport; elige otra.',
+    'A stick direction can only be bound to a key, not a mouse button.':
+        'Una dirección del stick solo se puede asignar a una tecla, no a un botón del ratón.',
+    '{} is reserved (menu, recording, or a hotkey) and cannot be bound to a game action.':
+        '{} está reservada (menú, grabación o atajo) y no se puede asignar a una acción del juego.',
+    'Click a slot, then press a key, click a mouse button or turn the wheel; Esc cancels. Right-click a slot to clear '
+    'it. Movement and camera directions take keys only.':
+        'Haz clic en una casilla y presiona una tecla, un botón del ratón o gira la rueda; Esc cancela. Clic derecho en '
+        'una casilla la vacía. Las direcciones de movimiento y cámara solo aceptan teclas.',
+    'Click a slot, then press the controller button for that action; Esc cancels. Right-click a slot to put back its '
+    'default. A button on two actions presses both. The sticks always move and turn the camera.':
+        'Haz clic en una casilla y presiona el botón del mando para esa acción; Esc cancela. Clic derecho vuelve al '
+        'predeterminado. Un botón en dos acciones presiona ambas. Los sticks siempre mueven y giran la cámara.',
+    'Right-click clears it': 'Clic derecho la vacía', 'also {}': 'también {}',
+    'No controller found. Connect one, then click the slot again.':
+        'No se encontró ningún mando. Conecta uno y vuelve a hacer clic en la casilla.',
+    'Press a button…': 'Presiona un botón…', 'Reset controller buttons': 'Restablecer los botones del mando',
+    'Movement and camera': 'Movimiento y cámara', 'Combat': 'Combate', 'Items and menus': 'Objetos y menús',
+    'Move forward': 'Avanzar', 'Move back': 'Retroceder', 'Move left': 'Ir a la izquierda', 'Move right': 'Ir a la derecha',
+    'Walk (hold)': 'Caminar (mantener)', 'Camera up': 'Cámara arriba', 'Camera down': 'Cámara abajo',
+    'Camera left': 'Cámara a la izquierda', 'Camera right': 'Cámara a la derecha',
+    'Dodge / dash (hold); back in menus (Circle)': 'Esquivar / correr (mantener); atrás en los menús (Círculo)',
+    'Left stick click (L3)': 'Clic del stick izquierdo (L3)', 'Lock on / reset camera (R3)':
+        'Fijar objetivo / centrar cámara (R3)', 'Attack (R1)': 'Atacar (R1)', 'Strong attack (R2)': 'Ataque fuerte (R2)',
+    'Transform weapon (L1)': 'Transformar arma (L1)', 'Firearm (L2)': 'Arma de fuego (L2)',
+    'Interact; confirm in menus (Cross)': 'Interactuar; confirmar en los menús (Cruz)',
+    'Use quick item (Square)': 'Usar objeto rápido (Cuadrado)', 'Blood vial (Triangle)': 'Vial de sangre (Triángulo)',
+    'Switch left hand weapon (d-pad left)': 'Cambiar arma izquierda (cruceta izquierda)',
+    'Switch right hand weapon (d-pad right)': 'Cambiar arma derecha (cruceta derecha)',
+    'Switch quick item (d-pad down)': 'Cambiar objeto rápido (cruceta abajo)', 'D-pad up': 'Cruceta arriba',
+    'Game menu (Options)': 'Menú del juego (Options)', 'Gestures (touchpad)': 'Gestos (panel táctil)',
+    'Right half of the touchpad (debug menu)': 'Mitad derecha del panel táctil (menú de depuración)',
+    'Space': 'Espacio', 'Left click': 'Clic izquierdo', 'Right click': 'Clic derecho', 'Wheel click': 'Clic de la rueda',
+    'Wheel up': 'Rueda arriba', 'Wheel down': 'Rueda abajo', 'Wheel left': 'Rueda a la izquierda',
+    'Wheel right': 'Rueda a la derecha', 'Mouse back': 'Ratón atrás', 'Mouse forward': 'Ratón adelante',
+    'Right Shift': 'Shift derecho', 'Right Ctrl': 'Ctrl derecho', 'Left Alt': 'Alt izquierdo', 'Right Alt': 'Alt derecho',
+    'Right Win': 'Win derecha', 'Right Meta': 'Meta derecha', 'Print Screen': 'Impr Pant', 'Scroll Lock': 'Bloq Despl',
+    'Pause': 'Pausa', 'Caps Lock': 'Bloq Mayús', 'Backspace': 'Retroceso',
+})
