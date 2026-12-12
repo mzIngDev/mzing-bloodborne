@@ -40,11 +40,11 @@ readonly MARCA="$CARPETA/salida/.linux-version"
 readonly INSTALADO="${MZING_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mzing-bloodborne}"
 
 # El commit más una huella de los cambios sin commit y los archivos nuevos de linux/ y de comun/ (el
-# AppImage lleva el launcher compartido).
+# AppImage lleva el launcher compartido y dos módulos del de Windows: los ajustes para este PC).
 version_fuente() (
 	cd -- "$FUENTE"
-	git rev-parse HEAD:linux HEAD:comun
-	{ git diff --binary HEAD -- . ../comun; git ls-files -z -o --exclude-standard -- . ../comun | xargs -0r sha256sum; } | sha256sum
+	git rev-parse HEAD:linux HEAD:comun HEAD:windows/launcher/bbport_{hardware,profile}.py
+	{ git diff --binary HEAD -- . ../comun ../windows/launcher/bbport_{hardware,profile}.py; git ls-files -z -o --exclude-standard -- . ../comun | xargs -0r sha256sum; } | sha256sum
 )
 
 instalar() {

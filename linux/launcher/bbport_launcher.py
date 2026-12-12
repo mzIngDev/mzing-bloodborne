@@ -265,6 +265,17 @@ DEFAULTS = {
     "frames_ahead": "",  # BB_FRAMES_AHEAD
     # The shared launcher's: the name the game shows (BB_USER_NAME), and the window when a game starts and ends.
     "player_name": "",
+    # The shared launcher's settings for this PC (windows/launcher/bbport_profile.py): the goal, a card chosen by
+    # hand, and what was applied for which hardware. setup_done: this launcher has no guide to wait for.
+    "goal": "smooth",
+    "gpu_override": "",
+    "setup_done": True,
+    "auto_graphics": True,
+    "auto_hw": "",
+    "auto_undo": {},
+    "auto_applied": {},
+    "auto_applied_hw": "",
+    "auto_gpus": [],
     "on_play": "stay",
     "reopen_after_game": False,
     "readbacks": "",
@@ -788,11 +799,7 @@ def game_environment(s):
     # The GPU chosen by name: its index in Vulkan's order now (BB_GPU_ID). One not found (taken
     # out, renamed by a driver update) leaves the choice to the port. BB_GPU_ID from the shell
     # wins.
-    if s.get("gpu") and "BB_GPU_ID" not in os.environ:
-        index = next((index for index, _vendor, _kind, name, _best in connected_gpus()
-                      if name == s["gpu"]), None)
-        if index is not None:
-            env["BB_GPU_ID"] = str(index)
+    env.update(chosen_gpu(s))
     if s.get("crash_diag"):
         env["BB_FREE_CHECK"] = "1"
         env["BB_WRITE_LOG"] = "1"
@@ -1054,6 +1061,22 @@ def connected_gpus():
     rows = [line.split("\t") for line in run.stdout.splitlines() if line.count("\t") == 4]
     return [(int(index), vendor, kind, name, best == "1")
             for index, vendor, kind, name, best in rows if index.isdigit()]
+
+
+def chosen_gpu(s):
+    """{"BB_GPU_ID": index} of the GPU chosen by name, {} for the port's own choice."""
+    if not s.get("gpu") or "BB_GPU_ID" in os.environ:
+        return {}
+    return next(({"BB_GPU_ID": str(index)} for index, _vendor, _kind, name, _best in connected_gpus()
+                 if name == s["gpu"]), {})
+
+
+def graphics_card(s):
+    """'Name, discrete, 16304 MiB' of the GPU the game uses (bb-gpu-capabilities), "" if unknown."""
+    tool = PORT_DIR / ("bin" if PACKAGED else "out") / "bb-gpu-capabilities"
+    run = subprocess.run([str(tool), "--live-resolution"], capture_output=True, text=True, errors="replace",
+                         timeout=20, env={**os.environ, **chosen_gpu(s)})
+    return next((line[5:].split(":")[0] for line in run.stderr.splitlines() if line.startswith("GPU: ")), "")
 
 
 # mods.py problem(): why a folder in the mods folder is not loaded.

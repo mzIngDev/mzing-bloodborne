@@ -36,8 +36,14 @@ class LinuxTools:
         self.signals.line.connect(lambda text: window.log.appendPlainText(text))  # the Log is made later
         self.signals.done.connect(lambda finish: finish())
         self.fsr411 = None  # the running FSR 4.1.x build
+        from .linux_pc import LinuxPc
+        self.pc = LinuxPc(self)
+        self.pc.start()
 
     # ---- helpers --------------------------------------------------------------------------------
+    def later(self, function):
+        self.signals.done.emit(function)
+
     def say(self, text, seconds=6):
         self.window.toast.show_text(text, seconds)
 
@@ -577,7 +583,8 @@ class LinuxTools:
         edit.clicked.connect(lambda: self.bindings(kind, tr(o.label)))
         return Row(o.label, o.help, edit)
 
-    ROWS = {'key_bindings': bindings_row, 'pad_bindings': bindings_row, 'dlss_library': dlss_row, 'ab_swap': ab_swap_row, 'lightbar': lightbar_row, 'frame_generation': frame_gen_row}
+    ROWS = {'pc_settings': lambda self, o: self.pc.group(),
+            'key_bindings': bindings_row, 'pad_bindings': bindings_row, 'dlss_library': dlss_row, 'ab_swap': ab_swap_row, 'lightbar': lightbar_row, 'frame_generation': frame_gen_row}
 
     ACTIONS = {'steam': add_to_steam, 'pkg': install_pkg, 'saves_export': export_saves,
                'saves_import_folder': import_saves_folder, 'saves_import_zip': import_saves_archive,

@@ -831,3 +831,150 @@ ES.update({
     'own copy.': '{} de {} archivos del juego faltan o no son los de la 1.09 limpia, por ejemplo: {}. Vuelve a '
                  'instalar el juego desde tu propia copia.',
 })
+
+# The settings for this PC (bbport_hardware, bbport_profile, pc_page, linux_pc).
+ES.update({
+    '(chosen by hand)': '(elegido a mano)',
+    '1 setting differs from the recommendation.': '1 ajuste difiere de la recomendación.',
+    '120+ FPS': '120+ FPS',
+    '30–60 FPS': '30–60 FPS',
+    '4K-ready': 'Lista para 4K',
+    '60 FPS and a little less detail: the graphics card works less, stays cooler and quieter (laptops).':
+        '60 FPS y algo menos de detalle: la tarjeta gráfica trabaja menos y se mantiene más fresca y silenciosa (portátiles).',
+    '60–120 FPS': '60–120 FPS',
+    'A steady 60 FPS with the best picture your graphics card has room for.':
+        '60 FPS estables con la mejor imagen que permita tu tarjeta gráfica.',
+    'A steady cap at what your PC is expected to hold.': 'Un tope fijo en lo que se espera que tu PC mantenga.',
+    'About 30 FPS': 'Unos 30 FPS',
+    'Above minimum': 'Por encima del mínimo',
+    'Above the minimum.': 'Por encima del mínimo.',
+    'Adjust them automatically when the hardware changes': 'Ajustarlos automáticamente cuando cambie el hardware',
+    'All settings match the recommendation.': 'Todos los ajustes coinciden con la recomendación.',
+    'Ambient occlusion costs GPU time: on from "Above minimum".':
+        'La oclusión ambiental cuesta tiempo de GPU: activada a partir de «Por encima del mínimo».',
+    'Apply the settings for my PC': 'Aplicar los ajustes para mi PC',
+    'As many frames as the game allows, up to 120 FPS; the picture made for your PC.':
+        'Tantos fotogramas como permita el juego, hasta 120 FPS; la imagen ajustada a tu PC.',
+    "Auto: the display refresh, at most 120 (the game's timing breaks above).":
+        'Automático: la frecuencia de la pantalla, como máximo 120 (por encima se descompone la sincronización del juego).',
+    'Balanced (goal)': 'Equilibrado',
+    'Balanced: Performance would render 720p from only 360 lines.':
+        'Equilibrado: Performance dibujaría 720p a partir de solo 360 líneas.',
+    'Below minimum': 'Por debajo del mínimo',
+    'Below the minimum (Core i3-10100 / Ryzen 3 3100): expect low frame rates and stutter.':
+        'Por debajo del mínimo (Core i3-10100 / Ryzen 3 3100): espera FPS bajos y tirones.',
+    'Below the minimum (GTX 1050 Ti / GTX 1650 / RX 570).':
+        'Por debajo del mínimo (GTX 1050 Ti / GTX 1650 / RX 570).',
+    'Below the minimum at 1080p: 720p, the low end of the minimum requirements.':
+        'Por debajo del mínimo a 1080p: 720p, lo más bajo de los requisitos mínimos.',
+    'DLSS on a GeForce RTX.': 'DLSS en una GeForce RTX.',
+    'Detected automatically': 'Detectado automáticamente',
+    'Enough for 4K (RTX 4070 / RTX 5070 / RX 7800 XT / RX 9070 class).':
+        'Suficiente para 4K (gama RTX 4070 / RTX 5070 / RX 7800 XT / RX 9070).',
+    'Expected: {} at {}': 'Esperado: {} en {}',
+    "FSR 3.1: DLSS needs NVIDIA's driver and its library (chosen below).":
+        'FSR 3.1: DLSS necesita el controlador de NVIDIA y su biblioteca (se elige más abajo).',
+    'FSR 3.1: FSR 4 is slow below the Radeon RX 7000/9000.':
+        'FSR 3.1: FSR 4 va lento por debajo de las Radeon RX 7000/9000.',
+    'FSR 4 on a Radeon RX 7000/9000.': 'FSR 4 en una Radeon RX 7000/9000.',
+    'FSR 4 sharpens by itself: sharpening on top of it brings flaws along edges.':
+        'FSR 4 aplica nitidez por sí mismo: más nitidez encima deja defectos en los bordes.',
+    'Frame generation needs about 60 base FPS and 12–16 GB of video memory.':
+        'La generación de fotogramas necesita unos 60 FPS base y 12–16 GB de memoria de vídeo.',
+    'Goal': 'Objetivo',
+    'Goal "Balanced": a steady 60 FPS.': 'Objetivo «Equilibrado»: 60 FPS estables.',
+    'Goal "Balanced": at 60 FPS your card has room for a sharper picture, one quality step up.':
+        'Objetivo «Equilibrado»: a 60 FPS tu tarjeta permite una imagen más nítida, un paso más de calidad.',
+    'Goal "Quiet": 60 FPS; the card rests between frames.':
+        'Objetivo «Silencioso»: 60 FPS; la tarjeta descansa entre fotogramas.',
+    'Goal "Quiet": model detail as in the game.': 'Objetivo «Silencioso»: detalle de modelos como en el juego.',
+    'Goal "Quiet": object motion vectors off (they cost about 5–10% FPS).':
+        'Objetivo «Silencioso»: vectores de movimiento de objetos desactivados (cuestan un 5–10% de FPS).',
+    'Goal "Quiet": one quality step down, less work for the graphics card.':
+        'Objetivo «Silencioso»: un paso menos de calidad, menos trabajo para la tarjeta gráfica.',
+    'Good for 1440p at 60 FPS or more.': 'Bien para 1440p a 60 FPS o más.',
+    'Integrated graphics use your RAM as video memory.':
+        'Los gráficos integrados usan tu RAM como memoria de vídeo.',
+    'Intel graphics: stretched polygons can still appear with an upscaler on.':
+        'Gráficos Intel: con un escalador activado aún pueden aparecer polígonos estirados.',
+    'It may start, but expect low frame rates and problems.':
+        'Puede que se inicie, pero espera FPS bajos y problemas.',
+    'Laptop processor: counted lower than the desktop chip of its generation (it holds lower clocks under long load).':
+        'Procesador de portátil: cuenta menos que el chip de escritorio de su generación (mantiene frecuencias más bajas con carga prolongada).',
+    'Lower model detail: below "Above minimum" every millisecond counts.':
+        'Menos detalle de modelos: por debajo de «Por encima del mínimo» cada milisegundo cuenta.',
+    'Meets the minimum (Core i3-10100 / Ryzen 3 3100).': 'Cumple el mínimo (Core i3-10100 / Ryzen 3 3100).',
+    'Meets the minimum (GTX 1050 Ti / GTX 1650 / RX 570 / RX 6500 XT).':
+        'Cumple el mínimo (GTX 1050 Ti / GTX 1650 / RX 570 / RX 6500 XT).',
+    'Meets the recommendation (RTX 3060 Ti / RTX 4060 / RX 6700 XT / RX 7600).':
+        'Cumple la recomendación (RTX 3060 Ti / RTX 4060 / RX 6700 XT / RX 7600).',
+    'Meets the recommendation (Ryzen 7 5700X / Core i7-12700).':
+        'Cumple la recomendación (Ryzen 7 5700X / Core i7-12700).',
+    'Memory': 'Memoria',
+    'Minimum': 'Mínimo',
+    'Model detail as in the game.': 'Detalle de modelos como en el juego.',
+    'New hardware detected. Your own graphics settings were kept; the ones for it are on Graphics.':
+        'Nuevo hardware detectado. Se mantuvieron tus propios ajustes gráficos; los adecuados para él están en Gráficos.',
+    'New hardware detected: the graphics settings were adjusted to it.':
+        'Nuevo hardware detectado: los ajustes gráficos se han adaptado a él.',
+    'New installation: the graphics settings were made for this PC.':
+        'Instalación nueva: los ajustes gráficos se eligieron para este PC.',
+    "Not in the website's list; it has every instruction the port needs. Counted as the minimum.":
+        'No está en la lista del sitio web, pero tiene todas las instrucciones que necesita el port. Se cuenta como el mínimo.',
+    'Not recommended': 'No recomendado',
+    'Not supported': 'No compatible',
+    'Not supported: no Vulkan 1.3 driver for this card.':
+        'No compatible: no hay controlador Vulkan 1.3 para esta tarjeta.',
+    'Not supported: the port needs AVX, BMI1 and LZCNT (Intel 4th gen or newer, or any Ryzen).':
+        'No compatible: el port necesita AVX, BMI1 y LZCNT (Intel de 4.ª generación o posterior, o cualquier Ryzen).',
+    'Object motion vectors cost about 5–10% FPS: on from "Recommended".':
+        'Los vectores de movimiento de objetos cuestan alrededor de un 5–10% de FPS: activados a partir de «Recomendado».',
+    'Playable at 1080p; 1440p with upscaling.': 'Jugable a 1080p; 1440p con escalado.',
+    'Playable at 720p–1080p at about 30 FPS.': 'Jugable a 720p–1080p a unos 30 FPS.',
+    'Processor': 'Procesador',
+    'Quiet (goal)': 'Silencioso',
+    'Ready for 4K with upscaling, and high frame rates at 1440p.':
+        'Preparado para 4K con escalado, y FPS altos a 1440p.',
+    'Recommended': 'Recomendado',
+    'Screen-space reflections are expensive: off below "4K-ready" headroom.':
+        'Los reflejos en espacio de pantalla son costosos: desactivados si la tarjeta no está preparada para 4K.',
+    'Shadows of dynamic lights: on from "Above minimum".':
+        'Sombras de luces dinámicas: activadas a partir de «Por encima del mínimo».',
+    'Smooth (goal)': 'Fluido',
+    "The display's refresh rate, at most 120 (the game's timing breaks above).":
+        'La frecuencia de la pantalla, como máximo 120 (por encima se descompone la sincronización del juego).',
+    "The game's own anti-aliasing only without an upscaler: the upscaler smooths edges itself.":
+        'El antialiasing propio del juego solo sin escalador: el escalador ya suaviza los bordes por sí mismo.',
+    'The highest resolution up to your display at which your PC is expected to reach 60 FPS or more (else 30–60, else 1080p).':
+        'La resolución más alta, hasta la de tu pantalla, a la que se espera que tu PC alcance 60 FPS o más (si no, 30–60; si no, 1080p).',
+    "The website's settings for 4 GB cards: FSR 3.1.": 'Ajustes para tarjetas de 4 GB: FSR 3.1.',
+    "The website's settings for 4 GB cards: Performance.": 'Ajustes para tarjetas de 4 GB: Performance.',
+    "The website's settings for 4 GB cards: a 60 FPS cap.": 'Ajustes para tarjetas de 4 GB: un límite de 60 FPS.',
+    "The website's settings for 4 GB cards: model detail as in the game.":
+        'Ajustes para tarjetas de 4 GB: detalle de modelos como en el juego.',
+    "The website's suggestion for the expected frame rate.": 'Lo sugerido para los FPS esperados.',
+    "This PC can't run the port.": 'Este PC no puede ejecutar el port.',
+    'Too slow for the port.': 'Demasiado lenta para el port.',
+    'Under 30 FPS': 'Menos de 30 FPS',
+    'Undo': 'Deshacer',
+    'Unknown processor': 'Procesador desconocido',
+    'Unlocked, capped at the display refresh (at most 120): your PC is expected above 60 FPS.':
+        'Sin límite, con tope en la frecuencia de la pantalla (como máximo 120): se espera que tu PC supere los 60 FPS.',
+    'Upscaler off': 'Escalador desactivado',
+    'Upscaler off, lower details': 'Escalador desactivado, menos detalle',
+    'Wrong graphics card?': '¿Tarjeta gráfica equivocada?',
+    'Your graphics card ({}) is not in the list of the hardware check. Pick it or the closest model:':
+        'Tu tarjeta gráfica ({}) no está en la lista de la comprobación de hardware. Elígela o el modelo más parecido:',
+    'Your graphics card sets the limit.': 'El límite lo pone tu tarjeta gráfica.',
+    'Your graphics card was not detected. Pick it or the closest model:':
+        'No se ha detectado tu tarjeta gráfica. Elígela o el modelo más parecido:',
+    'Your memory sets the limit.': 'El límite lo pone tu memoria.',
+    'Your processor sets the limit.': 'El límite lo pone tu procesador.',
+    'Your processor sets the limit: a steady cap at what it is expected to hold. Lower graphics settings would not raise the frame rate.':
+        'El límite lo pone tu procesador: un tope fijo en lo que se espera que mantenga. Bajar los ajustes gráficos no subiría la tasa de fotogramas.',
+    '{} GB is below the minimum of 16 GB: the game may run out of memory.':
+        '{} GB están por debajo del mínimo de 16 GB: al juego le puede faltar memoria.',
+    '{} GB meets the minimum (32 GB recommended).': '{} GB cumplen el mínimo (se recomiendan 32 GB).',
+    '{} GB meets the recommendation.': '{} GB cumplen la recomendación.',
+    '{} settings differ from the recommendation.': '{} ajustes difieren de la recomendación.',
+})

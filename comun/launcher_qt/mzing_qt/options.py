@@ -87,7 +87,7 @@ EFFECTS = [('effect_chromatic_aberration', 'Chromatic aberration', BOTH),
 
 GRAPHICS = [
     GroupSpec('Settings for your PC', 'From the hardware check of this PC; every setting below stays yours to change',
-              options=[Option('pc_settings', 'Settings for your PC', '', 'tool', platforms=WINDOWS)]),
+              options=[Option('pc_settings', 'Settings for your PC', '', 'tool')]),
     GroupSpec('Display', options=[
         Option('aspect_ratio', 'Aspect ratio', 'Wider than 16:9 sees more to the sides, taller more above and '
                'below; the UI keeps to the screen edges', 'combo', platforms=('linux',),

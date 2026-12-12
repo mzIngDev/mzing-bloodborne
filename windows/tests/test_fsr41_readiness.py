@@ -34,6 +34,7 @@ class ReadinessTests(unittest.TestCase):
         ui=types.SimpleNamespace(rating=object(), app={}, display_size=lambda:(1920,1080),
             current_settings=lambda:{}, var=lambda *_:types.SimpleNamespace(get=lambda:'balanced'),
             fsr411_support=None, set_by_hand=lambda *_a, **_k: False)
+        ui.port_entries=lambda entries: setup.SetupMixin.port_entries(ui, entries)
         for upscaler in ('fsr4', 'fsr3', 'dlss', 'off'):
             for mask in range(16):
                 states=[dict(supported=bool(mask&(1<<i))) for i in range(4)]

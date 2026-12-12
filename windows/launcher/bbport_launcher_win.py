@@ -2950,11 +2950,6 @@ class Launcher(bbport_setup.SetupMixin, bbport_help.HelpMixin, bbport_search.Sea
         self.var('online', 'app').trace_add('write', lambda *_a: self.refresh_status())
         self.show_rating_check()
 
-    GOAL_TEXTS = {'smooth': ('Smooth', 'As many frames as the game allows, up to 120 FPS; the picture made for your PC.'),
-                  'balanced': ('Balanced', 'A steady 60 FPS with the best picture your graphics card has room for.'),
-                  'quiet': ('Quiet', '60 FPS and a little less detail: the graphics card works less, stays cooler '
-                                     'and quieter (laptops).')}
-
     def goal_switch(self, parent, bg=None):
         """Three buttons in a row: smooth, balanced, quiet (the player's goal)."""
         tk, px = self.tk, self.px
@@ -2970,27 +2965,10 @@ class Launcher(bbport_setup.SetupMixin, bbport_help.HelpMixin, bbport_search.Sea
         var.trace_add('write', lambda *_a: self.show_goal())
         return holder
 
-    def goal_name(self, goal):
-        """A goal's button text. Its key has ' (goal)' after the English, because "Balanced" alone
-        also names an FSR/DLSS preset, which is not translated."""
-        english = self.GOAL_TEXTS.get(goal, self.GOAL_TEXTS['smooth'])[0]
-        text = _(f'{english} (goal)')
-        return english if text == f'{english} (goal)' else text
-
     def show_goal(self):
         goal = self.var('goal', 'app').get()
         for note in getattr(self, 'goal_notes', []):
             note.configure(text=_(self.GOAL_TEXTS.get(goal, self.GOAL_TEXTS['smooth'])[1]))
-
-    def set_goal(self, goal):
-        """The player chose a goal: the settings for this PC and that goal, at once (Undo on
-        Picture & performance); an upscaler chosen by hand for this card stays (goal_entries)."""
-        self.var('goal', 'app').set(goal)
-        chosen = self.recommended()
-        if chosen:
-            self.apply_profile(self.goal_entries(chosen[2]))
-        self.show_goal()
-        self.refresh_status()
 
     def follow_check(self, key):
         target = self.check_targets.get(key)

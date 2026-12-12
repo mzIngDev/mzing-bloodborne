@@ -23,8 +23,8 @@ sys.path.insert(0, str(ROOT / 'launcher'))
 sys.path.insert(0, str(ROOT / 'scripts'))
 
 LAUNCHER = ROOT / 'launcher'
-# One object at run time: Launcher(SetupMixin, HelpMixin, SearchMixin, PadMixin).
-LAUNCHER_GROUP = {'Launcher', 'SetupMixin', 'HelpMixin', 'SearchMixin', 'PadMixin'}
+# One object at run time: Launcher(SetupMixin(ProfileMixin), HelpMixin, SearchMixin, PadMixin).
+LAUNCHER_GROUP = {'Launcher', 'SetupMixin', 'ProfileMixin', 'HelpMixin', 'SearchMixin', 'PadMixin'}
 SKIP_FILES = {'bbport_launcher.py'}  # the Linux launcher (GTK): a program of its own
 
 

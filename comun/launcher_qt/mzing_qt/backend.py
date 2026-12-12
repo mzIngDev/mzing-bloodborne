@@ -30,6 +30,8 @@ class Backend:
         self.port = importlib.import_module('bbport_launcher' if platform == 'linux' else 'bbport_launcher_win')
         p = self.port
         if platform == 'linux':
+            # Nothing of the player's yet: the settings for this PC may replace the defaults (linux_pc).
+            self.new_install = not p.CONFIG_FILE.exists() and not p.ini_path().exists()
             self.app = p.load_settings()
             self.ini, self.ini_lines = p.load_ini()
             p.migrate_ini(self.app, self.ini, self.ini_lines)

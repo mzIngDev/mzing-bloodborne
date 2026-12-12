@@ -171,6 +171,7 @@ GPUS = [
     ('amd', 'Integrated graphics (AMD)', 'Radeon 760M', 0, 42, 'igpu'),
     ('amd', 'Integrated graphics (AMD)', 'Radeon 680M (Ryzen 6000)', 0, 40, 'igpu'),
     ('amd', 'Integrated graphics (AMD)', 'Radeon 660M', 0, 30, 'igpu'),
+    ('amd', 'Integrated graphics (AMD)', 'Radeon Graphics Steam Deck', 0, 30, 'igpu'),  # estimated
     ('amd', 'Integrated graphics (AMD)', 'Radeon Vega 8 / Vega 11 (Ryzen 2000–5000 G and U)', 0, 15, 'igpu'),
     ('amd', 'Integrated graphics (AMD)', 'Radeon Graphics 2 CU (Ryzen 7000/9000 desktop)', 0, 7, 'igpu'),
     ('intel', 'Integrated graphics (Intel)', 'Arc 140V / 130V (Core Ultra 200V)', 0, 85, 'igpu'),

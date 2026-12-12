@@ -4,16 +4,17 @@ quiet), the settings for this PC with Apply and Undo, and their automatic adjust
 
 The deciding stays the Tk launcher's own: its SetupMixin (bbport_setup: recommended, apply_profile, auto_settings,
 goal_entries ...) and its detect_gpu run here on a stand-in for its window, whose `var` reads and writes the shared
-launcher's settings. Only the drawing is new, so both launchers change a player's settings the same way."""
+launcher's settings. Only the drawing (pc_page) is new, so both launchers change a player's settings the same way."""
 import threading
 import types
 from pathlib import Path
 
 from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFileDialog
 
 from .i18n import tr
-from .widgets import Alert, Combo, Row, Switch
+from .pc_page import PcPage
+from .widgets import Alert
 
 import bbport_display as display  # noqa: E402 (the port's folder is on the path once Backend exists)
 import bbport_help
@@ -115,7 +116,7 @@ class PlayButton:
         self.window.play.setEnabled(state != 'disabled')
 
 
-class PcSetup(bbport_setup.SetupMixin, bbport_help.HelpMixin):
+class PcSetup(PcPage, bbport_setup.SetupMixin, bbport_help.HelpMixin):
     def __init__(self, tools):
         self.window, self.backend, self.port = tools.window, tools.backend, tools.port
         self.app = self.backend.app  # the same dict: what the mixin writes into it is saved by save()
@@ -124,7 +125,6 @@ class PcSetup(bbport_setup.SetupMixin, bbport_help.HelpMixin):
         self.ui_calls = types.SimpleNamespace(put=tools.later)
         self.ini_new = self.backend.ini_new
         self.fsr411_support = self.fg401_support = None
-        self.GOAL_TEXTS = self.port.Launcher.GOAL_TEXTS
         self.messagebox, self.filedialog = MessageBox(self.window), FileDialog(self.window)
         self.root = Clipboard()  # the Tk window: its clipboard (and the message boxes' parent)
         self.help_results = []  # the Tk launcher's Help check (a report has them)
@@ -252,110 +252,3 @@ class PcSetup(bbport_setup.SetupMixin, bbport_help.HelpMixin):
     def hardware_ready(self):
         super().hardware_ready()
         self.save()
-
-    # ---- actions -------------------------------------------------------------------------------
-    def set_goal(self, goal):
-        self.port.Launcher.set_goal(self, goal)
-
-    def apply(self, entries):
-        self.apply_profile(entries)
-        self.refresh_status()
-
-    def undo(self):
-        self.undo_profile()
-        self.refresh_status()
-
-    def show_goal(self):
-        pass
-
-    # ---- the group on Graphics -----------------------------------------------------------------
-    def group(self):
-        """Settings for your PC: the rating, the goal, what differs from the settings for this PC, Apply, Undo and
-        the automatic switch. Redrawn when the rating or the settings change."""
-        holder = QWidget()
-        lay = QVBoxLayout(holder)
-        lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(0)
-
-        def clear():
-            while lay.count():
-                item = lay.takeAt(0)
-                if item.widget():
-                    item.widget().deleteLater()
-
-        def draw():
-            holder.objectName()  # raises RuntimeError once the page was rebuilt: the mixin drops this view
-            clear()
-            rows = []
-            r = self.rating
-            gpu, manual, name = self.detected_gpu()
-            if not r:
-                rows.append(Row(bbport_setup.gpu_unknown(name) if self.hw_ready and not gpu else
-                                tr('Checking your PC…'), '', self.card_picker() if self.hw_ready else None))
-            else:
-                part = gpu.label + ('  ' + bbport_setup._('(chosen by hand)') if manual else '')
-                expected = self.expectation()
-                rows.append(Row(f'{r.tier_label}: {part}', r.summary + ('\n' + expected[0] if expected else ''), None))
-                for res, _level, label, settings in r.rows:  # the expected frame rates per resolution
-                    rows.append(Row(f'{res}  ·  {label}', settings or '—', None))
-                parts = {'gpu': gpu.label,  # its label has the memory already
-                         'cpu': self.cpu.name or bbport_setup._('Unknown processor'), 'ram': f'{self.ram} GB'}
-                for state, key, text in sorted(r.checks, key=lambda c: ('gpu', 'cpu', 'ram').index(c[1])):
-                    mark = {'ok': '✓', 'warn': '!', 'bad': '✗'}.get(state, '·')
-                    rows.append(Row(f'{mark}  {bbport_setup._(bbport_setup.PART_TITLES[key])}: {parts[key]}', text,
-                                    None))
-                rows.append(Row(bbport_setup._('Wrong graphics card?'), '', self.card_picker()))
-                goal = Combo([(g, self.port.Launcher.goal_name(self, g)) for g in ('smooth', 'balanced', 'quiet')],
-                             str(self.backend.get('app', 'goal')))
-                goal.changed.connect(self.set_goal)
-                note = self.port.Launcher.GOAL_TEXTS.get(self.backend.get('app', 'goal'),
-                                                         self.port.Launcher.GOAL_TEXTS['smooth'])[1]
-                rows.append(Row(bbport_setup._('Goal'), bbport_setup._(note), goal))
-                chosen = self.recommended()
-                if chosen:
-                    entries = chosen[2]
-                    diff = self.differences()
-                    state = (bbport_setup._('All settings match the recommendation.') if not diff else
-                             bbport_setup._('1 setting differs from the recommendation.') if len(diff) == 1 else
-                             bbport_setup._('{} settings differ from the recommendation.').format(len(diff)))
-                    names = self.setting_names()
-                    for key, now, value, why in diff:
-                        rows.append(Row(names[key][0], f'{self.show_value(key, now)}  ›  {self.show_value(key, value)}'
-                                                       f'\n{bbport_setup._(why)}', None))
-                    buttons = QWidget()
-                    bl = QHBoxLayout(buttons)
-                    bl.setContentsMargins(0, 0, 0, 0)
-                    apply = QPushButton(bbport_setup._('Apply the settings for my PC'))
-                    apply.setObjectName('pill')
-                    apply.setEnabled(bool(diff))
-                    apply.clicked.connect(lambda: self.apply(entries))
-                    bl.addWidget(apply)
-                    if self.app.get('auto_undo'):
-                        undo = QPushButton(bbport_setup._('Undo'))
-                        undo.setObjectName('pill')
-                        undo.clicked.connect(self.undo)
-                        bl.addWidget(undo)
-                    rows.append(Row(state, '', buttons))
-                auto = Switch(bool(self.backend.get('app', 'auto_graphics')))
-                auto.toggled.connect(lambda on: self.window.store_app('auto_graphics', on))
-                rows.append(Row(bbport_setup._('Adjust them automatically when the hardware changes'), '', auto))
-            for index, row in enumerate(rows):
-                if index:
-                    sep = QWidget()
-                    sep.setObjectName('sep')
-                    sep.setFixedHeight(1)
-                    lay.addWidget(sep)
-                lay.addWidget(row)
-        draw()
-        self.rating_views.append(draw)
-        return holder
-
-    def card_picker(self):
-        """The card list, for a card the detection did not find or got wrong (gpu_override)."""
-        picker = Combo(self.gpu_choices(), str(self.backend.get('app', 'gpu_override') or ''))
-
-        def chosen(value):
-            self.backend.set('app', 'gpu_override', value)
-            self.update_rating()
-        picker.changed.connect(chosen)
-        return picker

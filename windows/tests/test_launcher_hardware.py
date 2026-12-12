@@ -22,7 +22,7 @@ class TableTests(unittest.TestCase):
     """The tables of the hardware check on bbport.de/install."""
 
     def test_cards_and_scores(self):
-        self.assertEqual(len(hardware.GPU_LIST), 161)
+        self.assertEqual(len(hardware.GPU_LIST), 162)
         self.assertEqual(hardware.GPU_BY_ID['amd-rx-9070-xt'].score, 275)
         self.assertEqual(hardware.GPU_BY_ID['nvidia-rtx-4060'].vram, 8)
         self.assertTrue(hardware.GPU_BY_ID['nvidia-rtx-4060'].dlss)

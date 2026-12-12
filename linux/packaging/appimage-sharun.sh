@@ -59,6 +59,7 @@ rm -rf "$d/tools/hunters-atlas/__pycache__"
 # The shared launcher (Qt), which the AppImage opens; the GTK one stays for --play and as fallback.
 mkdir -p "$d/launcher_qt"
 cp -r ../comun/launcher_qt/{mzing_launcher.py,mzing_qt,icons,fonts} "$d/launcher_qt/"
+cp ../windows/launcher/bbport_{hardware,profile}.py "$d/launcher_qt/"  # the settings for this PC (linux_pc.py)
 find "$d" -name __pycache__ -type d -prune -exec rm -rf {} +
 ln -s ../../bin "$d/bin"
 
