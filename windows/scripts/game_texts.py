@@ -604,6 +604,31 @@ LATIN_LINES = (
 )
 LATIN_TEXTS.update(((1, entry), text) for entries, text in LATIN_LINES for entry in entries)
 
+# Interface texts (menu.msgbnd.dcx): longer than their box, which cuts them, or saying something else.
+LATIN_MENU = {
+    (200, 112010): 'Ajustar hasta que el hombre se vea y la bestia no.',
+    (200, 114001): 'Nombre de jugadores',
+    (200, 114000): 'Región de búsqueda',
+    (200, 113007): 'Vibración del control',
+    (200, 10401): 'Aguante',  # Endurance: "Energía" is stamina's name
+    (201, 269003): 'Buscar el repique de una Campana siniestra para ser adversario',
+    (201, 302000): 'Seleccionar jugador del que separarse.',
+    (201, 402407): 'Retoño de una familia respetable\ncon fe en su linaje.',
+    (201, 402408): 'Sufriste terribles privaciones, pero\nahora confías en tu propósito.',
+    (202, 150002): 'Cambiar en 10',
+    (204, 110000): '¿Salir del juego y volver al menú de título?',
+    (204, 251001): '¿Almacenar\n<?itemName?>?',
+    (204, 251003): '¿Almacenar todo\n<?itemName?>?',
+    (204, 251011): '¿Tomar\n<?itemName?>?',
+    (204, 251013): '¿Tomar todo\n<?itemName?>?',
+    (204, 401204): 'Error al comprobar el inicio de sesión.',
+    (204, 402020): 'El nombre contiene lenguaje inapropiado\ny no se puede usar.\n\nEscribe otro nombre.',
+    (204, 406020): 'Instalación del juego incompleta. \nNo se pueden cargar los datos guardados creados\n'
+                   'con el juego instalado por completo.',
+    (204, 406021): 'Instalación del juego incompleta. \nNo se pueden cargar los datos guardados.',
+}
+LATIN_TEXTS.update(LATIN_MENU)
+
 
 def latin_text(text):
     for pattern, replacement in LATIN_FIXES:

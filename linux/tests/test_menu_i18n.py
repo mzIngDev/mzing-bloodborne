@@ -96,6 +96,21 @@ class MenuTranslationTests(unittest.TestCase):
         self.assertEqual(sorted(f'{where}: {text}' for text, where in texts.items()
                                 if text not in rows), [])
 
+    def test_help_lines_fit_the_menu(self):
+        """The game does not wrap or cut a help line: about 70 letters are as wide as the page's frame."""
+        rows = translations()
+        src = (SHIM / 'bbport_game_menu.cpp').read_text(encoding='utf-8')
+        helps = set(effect_help_texts())
+        for match in re.finditer(r'\b(page|row)\(', src):
+            pos = src.find(',', match.end()) + 1 if match.group(1) == 'row' else match.end()
+            pairs = []
+            while (found := literals(src, pos))[0] is not None:
+                pairs.append(found[0])
+                pos = re.compile(r'\s*,?').match(src, found[1]).end()
+            helps.update(pairs[2:3])
+        self.assertGreater(len(helps), 15)
+        self.assertEqual([text for english in helps for text in (english, *rows[english]) if len(text) > 70], [])
+
     def test_rows_have_every_language_and_keep_the_placeholders(self):
         for english, row in translations().items():
             with self.subTest(text=english[:40]):

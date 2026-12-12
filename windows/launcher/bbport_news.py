@@ -532,6 +532,16 @@ NOTES['1.9.9'] = (
         'could hide the NVIDIA card ("no graphics card found").',
      ])])
 
+NOTES['0.1.7-windows.3'] = (
+    None,
+    [('In Spanish', [
+        "The game's Latin American Spanish: texts that were cut (the brightness screen, the network settings) now fit, "
+        'and about 20 that said something else are corrected.',
+        'The launcher uses the same words everywhere.',
+     ]),
+     ('In the game', [
+        "Shorter help lines for the port's pages in the System menu.",
+     ])])
 NOTES['0.1.7-windows.2'] = (
     None,
     [('In the game', [

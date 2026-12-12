@@ -390,11 +390,11 @@ void DefineTexts() {
     // forms): the picture, its detail, then the game's effects. Choices are the game's pop-up rows
     // (SelectRow). The other patches (intros, the free camera, the debug menu), the game's own AA
     // and the FPS counter are in the overlay menu and the launcher.
-    page("Display", "Изображение", "Aspect ratio, resolution and upscaler (bbport)",
-         "Соотношение сторон, разрешение и апскейлер (bbport)", ControlsLayout);
+    page("Display", "Изображение", "Aspect ratio, resolution and upscaler",
+         "Соотношение сторон, разрешение и апскейлер", ControlsLayout);
     row(Aspect, "Aspect ratio", "Соотношение сторон",
-        "Of the final frame: wider sees more to the sides, the UI keeps to the screen edges",
-        "Готового кадра: шире - больше видно по бокам, интерфейс у краёв экрана",
+        "Wider sees more to the sides; the UI goes to the edges",
+        "Шире - больше видно по бокам, интерфейс у краёв экрана",
         [] {
             std::vector<u32> aspects = {AutoText};
             for (int a = BbSettings::AspectAuto + 1; a < BbSettings::AspectCount; ++a) {
@@ -425,47 +425,45 @@ void DefineTexts() {
 
     // bbport: the picture's tuning, the overlay menu's Display and FSR 4 model also in the game's
     // own System menu.
-    page("mzing", "mzing", "Display type, camera and FSR 4.1 model (bbport)",
-         "Тип экрана, камера и модель FSR 4.1 (bbport)", ControlsLayout);
-    row(DisplayType, "Display", "Экран",
-        "Graded for a TV; PC monitor: darker shadows; Dark monitor: brighter than TV",
-        "Под телевизор; монитор ПК: темнее тени; тёмный монитор: ярче, чем телевизор",
+    page("mzing", "mzing", "Display type, camera and FSR 4.1 model",
+         "Тип экрана, камера и модель FSR 4.1", ControlsLayout);
+    row(DisplayType, "Display type", "Экран",
+        "PC monitor: darker shadows; dark monitor: brighter than TV",
+        "Монитор ПК: тени темнее; тёмный монитор: ярче телевизора",
         {AddText("TV", "Телевизор"), AddText("PC monitor", "Монитор ПК"),
          AddText("Dark monitor", "Тёмный монитор")});
     row(Fov, "Field of view", "Поле зрения",
         "The camera's: 0 the game's, 10 widest (half again)",
         "Камеры: 0 как в игре, 10 шире всего (в полтора раза)", {}, Kind::Slider);
     row(CameraFade, "Camera fade", "Прозрачность у камеры",
-        "Characters the camera comes close to turn see-through (never quite gone)",
-        "Персонажи рядом с камерой становятся прозрачными (но не исчезают)",
+        "Characters close to the camera turn see-through",
+        "Персонажи рядом с камерой становятся прозрачными",
         toggle);
     row(Fsr4Model, "FSR 4 model", "Модель FSR 4",
-        "With the FSR 4.1.1 upscaler: the model (built in the launcher); RDNA2: RX 6000",
-        "С апскейлером FSR 4.1.1: модель (собирается в лаунчере); RDNA2: RX 6000",
+        "For the FSR 4.1.1 upscaler; INT8 RDNA2 is for the RX 6000",
+        "Для апскейлера FSR 4.1.1; INT8 RDNA2 - для RX 6000",
         {AddText("Auto", "Авто"), AddText("FP8", "FP8"), AddText("INT8", "INT8"),
          AddText("INT8 RDNA2", "INT8 RDNA2"), AddText("INT8 Lite", "INT8 Lite")},
         Kind::Select);
 
     // A seventh row on Display overflowed the layout's six: scrolling then put names next to
     // other rows' values (Sharpness next to Native AA). From Mcm190's pull request to bbport.
-    page("Detail", "Детализация", "Model and texture detail (bbport)",
-         "Детализация моделей и текстур (bbport)", ControlsLayout);
+    page("Detail", "Детализация", "Model and texture detail",
+         "Детализация моделей и текстур", ControlsLayout);
     row(ModelLod, "Model detail", "Детализация", "Level of detail of models (after a restart)",
         "Детализация моделей (после перезапуска)",
         {AddText("Highest", "Максимальная"), AddText("Game default", "Как в игре"),
          AddText("Lower", "Ниже"), AddText("Lowest", "Минимальная")},
         Kind::Select);
     row(TextureQuality, "Texture quality", "Качество текстур",
-        "Large textures in VRAM: half or a quarter of their size (from the next area); auto: half "
-        "with 3 GB of VRAM or less",
-        "Крупные текстуры в видеопамяти: половина или четверть размера (со следующей локации); "
-        "авто: половина при 3 ГБ видеопамяти и меньше",
+        "Saves video memory from the next area; auto: half up to 3 GB",
+        "Экономит видеопамять со следующей локации; авто: половина до 3 ГБ",
         {AddText("Auto", "Авто"), AddText("Full", "Полное"), AddText("Half", "Половина"),
          AddText("Quarter", "Четверть")},
         Kind::Select);
 
-    page("Effects", "Эффекты", "The game's effects (bbport): aberration and DoF at once, the rest at the next load",
-         "Эффекты игры (bbport): аберрация и DoF сразу, остальные — со следующей загрузки", ControlsLayout);
+    page("Effects", "Эффекты", "Some effects change at once, the rest at the next load",
+         "Часть эффектов меняется сразу, остальные при загрузке", ControlsLayout);
 
     // Short names for the game's narrow name column (BbSettings::Effects order); the help line
     // has the details.
@@ -480,8 +478,8 @@ void DefineTexts() {
          "Размытие дальних и близких объектов (DoF)"},
         {"effect_motion_blur", "Motion blur", "Размытие в движении", "Blur when the camera turns (from the next load)",
          "Размытие при повороте камеры (со следующей загрузки)"},
-        {"effect_ssao", "Ambient occlusion", "Затенение SSAO", "Shading in corners and contacts (SSAO; from the next load)",
-         "Затенение в углах и местах касания (SSAO; со следующей загрузки)"},
+        {"effect_ssao", "Ambient occlusion", "Затенение SSAO", "Shading in corners (SSAO; from the next load)",
+         "Затенение в углах (SSAO; со следующей загрузки)"},
         {"effect_game_aa", "Game's own AA", "Сглаживание игры", "The game's own anti-aliasing",
          "Собственное сглаживание игры", false},
         {"effect_dynamic_shadows", "Dynamic shadows", "Динамические тени", "Shadows from dynamic lights (from the next load)",

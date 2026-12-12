@@ -56,6 +56,7 @@ class Window(QWidget):
         self.setWindowTitle('Bloodborne')
         self.setWindowIcon(QIcon(str(art_path(backend).parent.parent / 'bloodborne.png')))
         self.resize(1000, 840)
+        self.setMinimumWidth(950)  # the Graphics page (661) and the side list: narrower cuts the options on the right
         lay = QHBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)

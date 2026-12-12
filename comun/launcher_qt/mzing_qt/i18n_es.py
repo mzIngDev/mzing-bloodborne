@@ -9,7 +9,7 @@ ES = {
     # Graphics
     'Display': 'Pantalla', 'Auto': 'Automático', 'Aspect ratio': 'Relación de aspecto',
     'Wider than 16:9 sees more to the sides, taller more above and below; the UI keeps to the screen edges':
-        'Más ancho que 16:9 ve más a los lados, más alto ve más arriba y abajo; la interfaz se queda en los bordes',
+        'Más ancha que 16:9: se ve más a los lados; más alta: más arriba y abajo; la interfaz se queda en los bordes',
     'Auto (by monitor)': 'Automática (según el monitor)', 'Output resolution': 'Resolución de salida',
     'The upscaler fills the frame; Steam Deck: 1280×800 (16:10)':
         'El escalador llena la imagen; Steam Deck: 1280×800 (16:10)',
@@ -22,7 +22,7 @@ ES = {
     'Screen edges': 'Bordes de la pantalla', 'Halfway': 'A medio camino', 'Centred (16:9)': 'Centrado (16:9)',
     'Field of view': 'Campo de visión',
     "0 the game's, 10 widest (half again); applies at once, also in the game's menu":
-        '0 el del juego, 10 el más amplio (la mitad más); se aplica al instante, también en el menú del juego',
+        '0 el del juego, 10 el más amplio (1,5 veces); se aplica al instante, también en el menú del juego',
     'Fullscreen': 'Pantalla completa', 'Present mode': 'Modo de presentación', 'Mailbox': 'Mailbox',
     'FIFO (VSync)': 'FIFO (VSync)', 'FIFO Relaxed': 'FIFO relajado', 'Immediate': 'Inmediato',
     'Allow HDR': 'Permitir HDR', 'Display type': 'Tipo de pantalla', 'PC monitor': 'Monitor de PC', 'TV': 'TV', 'Dark monitor': 'Monitor oscuro',
@@ -168,7 +168,7 @@ ES = {
     'Skip the start-up logos': 'Saltar los logos del inicio',
     'Mute when the window is in the background': 'Silenciar cuando la ventana está en segundo plano',
     'Free camera (Cross + L3)': 'Cámara libre (Equis + L3)',
-    'Debug menu (touchpad left / Tab; needs the fonts)': 'Menú de depuración (touchpad izquierdo / Tab; necesita las fuentes)',
+    'Debug menu (touchpad left / Tab; needs the fonts)': 'Menú de depuración (panel táctil izquierdo / Tab; necesita las fuentes)',
     'Tweaks': 'Ajustes', 'No Rally': 'Sin recuperación (Rally)', 'Attacks give no health back': 'Los ataques no devuelven vida',
     'Camera further away': 'Cámara más lejos', 'No automatic camera turn': 'Sin giro automático de cámara',
     'The camera does not turn by itself as you move; the stick and lock-on still work':
@@ -238,9 +238,9 @@ ES.update({
     'In a window: the size it opens at; you can still drag its edges':
         'En ventana: el tamaño con que se abre; igual puedes arrastrar sus bordes',
     'Same as the output resolution': 'El de la resolución de salida', 'As I left it': 'Como la dejé',
-    'Custom size': 'Tamaño propio', 'As the game opens it': 'Como la abre el juego',
-    'Custom window size': 'Tamaño propio de la ventana', 'Width × height, for "Custom size"':
-        'Ancho × alto, para "Tamaño propio"',
+    'Custom size': 'Tamaño personalizado', 'As the game opens it': 'Como la abre el juego',
+    'Custom window size': 'Tamaño personalizado de la ventana', 'Width × height, for "Custom size"':
+        'Ancho × alto, para "Tamaño personalizado"',
     'Variable refresh rate (VRR)': 'Frecuencia variable (VRR)',
     'For a G-Sync or FreeSync display: no tearing and no V-Sync lag. Turn G-Sync/FreeSync on in the NVIDIA/AMD '
     'control panel; fullscreen works best': 'Para monitores G-Sync o FreeSync: sin cortes de imagen y sin el retraso '
@@ -442,12 +442,12 @@ ES.update({
     'still count)': 'Las campanas de BBSC suenan en cualquier lugar, también en el Sueño del Cazador, y sin '
                     'Conocimiento (Lucidez) (tu rol y estar en línea siguen contando)',
     'Henryk, Djura and the other hostile hunters also get the enemy scaling (off = vanilla)':
-        'Henryk, Djura y los otros cazadores hostiles también se escalan (apagado = como el original)',
+        'Henryk, Djura y los otros cazadores hostiles también se escalan (desactivado = como el original)',
     'Harder to stagger normal enemies, per guest': 'Cuesta más aturdir a los enemigos normales, por invitado',
     'Harder to stagger bosses, per guest': 'Cuesta más aturdir a los jefes, por invitado',
     "When a guest goes home, bosses, shortcuts, doors and lamps the host has done are added to the guest's own world "
     '(adds only, never removes; NPC quests and your character are not touched; saves backed up first)':
-        'Al volver a su mundo, el invitado suma los jefes, atajos, puertas y faroles que hizo el anfitrión (solo '
+        'Al volver a su mundo, el invitado suma los jefes, atajos, puertas y lámparas que hizo el anfitrión (solo '
         'suma, nunca quita; no toca misiones de NPC ni tu personaje; antes respalda las partidas)',
     'host:20444 - leave empty to use the game server address from host_overrides.json (JOIN-HOST sets it)':
         'host:20444; vacío: la dirección del servidor de juego de host_overrides.json (la pone JOIN-HOST)',
@@ -464,7 +464,7 @@ ES.update({
         'Para mandos estilo Nintendo: confirmar con A, cancelar con B. Se aplica al iniciar el juego',
     'Controller light bar colour': 'Color de la barra de luz del mando',
     "DualShock 4 and DualSense; off: the player's colour. Applies when the game starts":
-        'DualShock 4 y DualSense; apagado: el color del jugador. Se aplica al iniciar el juego',
+        'DualShock 4 y DualSense; desactivado: el color del jugador. Se aplica al iniciar el juego',
 })
 
 ES.update({
@@ -559,13 +559,13 @@ ES.update({
         'Una lámpara, subir de nivel, un jefe, tu asesino o tu mancha de sangre la quitan.',
     'Travel together': 'Viajar juntos',
     'A lamp or headstone asks to take the whole team with you. Off: everyone travels on their own.':
-        'Una lámpara o lápida pregunta si llevar a todo el equipo contigo. Apagado: cada uno viaja por su cuenta.',
+        'Una lámpara o lápida pregunta si llevar a todo el equipo contigo. Desactivado: cada uno viaja por su cuenta.',
     'With a vote': 'Con votación', 'The team has 20 s; one No stops the trip.':
         'El equipo tiene 20 s; un solo No detiene el viaje.',
     'Revival: a fallen hunter goes down and teammates strike them back up':
         'Reanimación: un cazador caído queda en el suelo y sus compañeros lo levantan de un golpe',
     'Off: a fallen hunter dies for real, as in the normal game.':
-        'Apagado: un cazador caído muere de verdad, como en el juego normal.',
+        'Desactivado: un cazador caído muere de verdad, como en el juego normal.',
 })
 
 ES.update({
@@ -590,7 +590,7 @@ ES.update({
 
 ES.update({'FSR 4 assets': 'Archivos de FSR 4', "From FireBurn/Q2RTX on GitHub (built from AMD's MIT-licensed FidelityFX source), about 30 MB, into the fsr4_shaders folder of the port.": 'Desde FireBurn/Q2RTX en GitHub (compilados del código FidelityFX de AMD con licencia MIT), unos 30 MB, en la carpeta fsr4_shaders del port.', 'FSR 4.1.1 (experimental)': 'FSR 4.1.1 (experimental)', 'Download fsr4vk here. AMD DX12 is included.': 'Descarga fsr4vk aquí. AMD DX12 está incluido.', 'Installed: {} files in {}.': 'Instalados: {} archivos en {}.', '{} of {} files missing in {}.': 'Faltan {} de {} archivos en {}.', 'Vulkan (fsr4vk): files missing or need updating.': 'Vulkan (fsr4vk): faltan archivos o necesitan actualizarse.', 'Download failed: {}': 'La descarga falló: {}', 'Installed in {}.': 'Instalado en {}.'})
 
-ES.update({'Party (play with friends)': 'Grupo (jugar con amigos)', "While you are in a party, your bells and summon signs find only your party's hunters, with no level limit. Leave the password in the game's network settings empty: the party brings you together.": 'Mientras estés en un grupo, tus campanas y señales de invocación solo encuentran a los cazadores de tu grupo, sin límite de nivel. Deja vacía la contraseña de los ajustes de red del juego: el grupo os reúne.', 'Not in a party.': 'No estás en un grupo.', 'Your party': 'Tu grupo', 'Copy': 'Copiar', 'New code': 'Código nuevo', 'Party code': 'Código de grupo', 'Send this code to your friends. A new code stops the old one; friends already in stay.': 'Envía este código a tus amigos. Un código nuevo anula el anterior; los amigos que ya están se quedan.', 'Join': 'Unirse', 'Join a party': 'Unirse a un grupo', 'Paste the code a friend sent you (SM-XXXX-XXXX).': 'Pega el código que te envió un amigo (SM-XXXX-XXXX).', 'Make party code': 'Crear código de grupo', 'Leave party': 'Salir del grupo', 'Refresh': 'Actualizar', 'IN THE PARTY  {}/{}': 'EN EL GRUPO  {}/{}', 'Level {}': 'Nivel {}', 'Kick': 'Expulsar', 'Sign in to your SuperMedo account first (above).': 'Primero inicia sesión en tu cuenta de SuperMedo (arriba).', 'Checking…': 'Comprobando…', 'an answer that is not a party': 'una respuesta que no es un grupo', 'SuperMedo Server said: {}': 'SuperMedo Server respondió: {}'})
+ES.update({'Party (play with friends)': 'Grupo (jugar con amigos)', "While you are in a party, your bells and summon signs find only your party's hunters, with no level limit. Leave the password in the game's network settings empty: the party brings you together.": 'Mientras estés en un grupo, tus campanas y señales de invocación solo encuentran a los cazadores de tu grupo, sin límite de nivel. Deja vacía la contraseña de los ajustes de red del juego: el grupo los reúne.', 'Not in a party.': 'No estás en un grupo.', 'Your party': 'Tu grupo', 'Copy': 'Copiar', 'New code': 'Código nuevo', 'Party code': 'Código de grupo', 'Send this code to your friends. A new code stops the old one; friends already in stay.': 'Envía este código a tus amigos. Un código nuevo anula el anterior; los amigos que ya están se quedan.', 'Join': 'Unirse', 'Join a party': 'Unirse a un grupo', 'Paste the code a friend sent you (SM-XXXX-XXXX).': 'Pega el código que te envió un amigo (SM-XXXX-XXXX).', 'Make party code': 'Crear código de grupo', 'Leave party': 'Salir del grupo', 'Refresh': 'Actualizar', 'IN THE PARTY  {}/{}': 'EN EL GRUPO  {}/{}', 'Level {}': 'Nivel {}', 'Kick': 'Expulsar', 'Sign in to your SuperMedo account first (above).': 'Primero inicia sesión en tu cuenta de SuperMedo (arriba).', 'Checking…': 'Comprobando…', 'an answer that is not a party': 'una respuesta que no es un grupo', 'SuperMedo Server said: {}': 'SuperMedo Server respondió: {}'})
 
 ES.update({'Keyboard and mouse turns the mouse camera on and uses the Dark Souls III layout (asked first if you changed keys yourself). Controller turns the mouse camera off, so the game leaves the pointer alone. Keys and controller buttons keep working either way.': 'Teclado y ratón activa la cámara de ratón y usa el esquema de Dark Souls III (se pregunta antes si cambiaste teclas tú mismo). Mando desactiva la cámara de ratón para que el juego no retenga el puntero. Las teclas y los botones del mando siguen funcionando en ambos casos.', 'You play with': 'Juegas con'})
 
@@ -606,7 +606,7 @@ ES.update({  # Windows controls (windows_input.py)
     'the off hand, E interact, R item, F vial, Q lock on, Tab or Esc menu, and the 1:1 mouse camera. Replaces the '
     'keyboard and mouse bindings; the controller keeps its own.':
         'WASD, Espacio para esquivar, clic izquierdo / Shift + clic izquierdo para atacar, clic derecho / Shift + clic '
-        'derecho (o Ctrl) para la mano izquierda, E interactuar, R objeto, F vial, Q fijar objetivo, Tab o Esc menú, y '
+        'derecho (o Ctrl) para la mano izquierda, E interactuar, R objeto, F frasco de sangre, Q fijar objetivo, Tab o Esc menú, y '
         'la cámara del ratón 1:1. Reemplaza las teclas y botones del ratón; el mando conserva los suyos.',
     'Use the Dark Souls III layout': 'Usar la distribución de Dark Souls III',
     'Dark Souls III layout': 'Distribución de Dark Souls III',
@@ -671,8 +671,8 @@ ES.update({  # Windows controls (windows_input.py)
     'Left stick click (L3)': 'Clic del stick izquierdo (L3)', 'Lock on / reset camera (R3)':
         'Fijar objetivo / centrar cámara (R3)', 'Attack (R1)': 'Atacar (R1)', 'Strong attack (R2)': 'Ataque fuerte (R2)',
     'Transform weapon (L1)': 'Transformar arma (L1)', 'Firearm (L2)': 'Arma de fuego (L2)',
-    'Interact; confirm in menus (Cross)': 'Interactuar; confirmar en los menús (Cruz)',
-    'Use quick item (Square)': 'Usar objeto rápido (Cuadrado)', 'Blood vial (Triangle)': 'Vial de sangre (Triángulo)',
+    'Interact; confirm in menus (Cross)': 'Interactuar; confirmar en los menús (Equis)',
+    'Use quick item (Square)': 'Usar objeto rápido (Cuadrado)', 'Blood vial (Triangle)': 'Frasco de sangre (Triángulo)',
     'Switch left hand weapon (d-pad left)': 'Cambiar arma izquierda (cruceta izquierda)',
     'Switch right hand weapon (d-pad right)': 'Cambiar arma derecha (cruceta derecha)',
     'Switch quick item (d-pad down)': 'Cambiar objeto rápido (cruceta abajo)', 'D-pad up': 'Cruceta arriba',
@@ -722,8 +722,8 @@ ES.update({
     'crash': 'Las manchas de sangre y visiones de muerte de este servidor cierran el juego con «Transaction failed»: '
              'sin ellas no se cierra',
     'An online account is filled in, but “Play online” is off':
-        'Hay una cuenta online puesta, pero «Jugar online» está desactivado',
-    "Don't ask again": 'No volver a preguntar', 'Play offline': 'Jugar sin conexión', 'Play online': 'Jugar online',
+        'Hay una cuenta en línea puesta, pero «Jugar en línea» está desactivado',
+    "Don't ask again": 'No volver a preguntar', 'Play offline': 'Jugar sin conexión', 'Play online': 'Jugar en línea',
 })
 
 ES.update({
@@ -770,7 +770,7 @@ ES.update({
     'Render latency': 'Latencia de renderizado',
     'From the game starting a frame to it being shown; Low latency lowers it':
         'Desde que el juego empieza un fotograma hasta que se muestra; Baja latencia la reduce',
-    'Video memory (VRAM)': 'Memoria de vídeo (VRAM)', 'GPU usage': 'Uso de GPU', 'CPU usage': 'Uso de CPU',
+    'Video memory (VRAM)': 'Memoria de video (VRAM)', 'GPU usage': 'Uso de GPU', 'CPU usage': 'Uso de CPU',
     'RAM usage': 'Uso de RAM', 'Frame time graph': 'Gráfica del tiempo de fotograma',
     'Value colours': 'Colores de los valores',
     'Colour-coded shows at a glance how each value stands':
@@ -780,7 +780,7 @@ ES.update({
     'Menus, HUD and text drawn at the output resolution instead of 1080p stretched up: much sharper at 1440p and 4K. '
     'From the next start, with live resolution changes off; not on ultrawide screens yet':
         'Menús, HUD y texto dibujados a la resolución de salida en vez de 1080p estirado: mucho más nítidos en 1440p '
-        'y 4K. Desde el próximo inicio, con el cambio de resolución en vivo apagado; aún no en pantallas ultrapanorámicas',
+        'y 4K. Desde el próximo inicio, con el cambio de resolución en vivo desactivado; aún no en pantallas ultrapanorámicas',
     'Menus, HUD and text drawn at the output resolution instead of 1080p stretched up: sharper at 1440p and 4K. '
     'From the next start':
         'Menús, HUD y texto dibujados a la resolución de salida en vez de 1080p estirado: más nítidos en 1440p y 4K. '
@@ -788,22 +788,22 @@ ES.update({
     'Live resolution changes': 'Cambio de resolución en vivo',
     'Off: outputs other than 1080p are set by a patch at start (fastest). On: change output and preset in the game '
     'without a restart, at a cost':
-        'Apagado: las salidas distintas de 1080p se fijan con un parche al inicio (lo más rápido). Encendido: cambia la '
+        'Desactivado: las salidas distintas de 1080p se fijan con un parche al inicio (lo más rápido). Activado: cambia la '
         'salida y el preset en el juego sin reiniciar, a cambio de rendimiento',
-    'Auto (by graphics card)': 'Automático (según la tarjeta gráfica)', 'Off (faster)': 'Apagado (más rápido)',
-    'On (change without restarting)': 'Encendido (cambiar sin reiniciar)',
+    'Auto (by graphics card)': 'Automático (según la tarjeta gráfica)', 'Off (faster)': 'Desactivado (más rápido)',
+    'On (change without restarting)': 'Activado (cambiar sin reiniciar)',
     'Less input lag: each frame starts just in time. Boost keeps the GPU clocks up':
         'Menos retraso de entrada: cada fotograma empieza justo a tiempo. Boost mantiene altas las frecuencias de la GPU',
-    'Auto (NVIDIA: On + Boost)': 'Automático (NVIDIA: Encendido + Boost)', 'On + Boost': 'Encendido + Boost',
+    'Auto (NVIDIA: On + Boost)': 'Automático (NVIDIA: Activado + Boost)', 'On + Boost': 'Activado + Boost',
     'Frames ahead of the GPU': 'Fotogramas por delante de la GPU',
     '1 keeps frame pacing even; more can raise FPS when the graphics card is the limit':
         '1 mantiene un ritmo de fotogramas parejo; más puede subir los FPS cuando la tarjeta gráfica es el límite',
     '1 (default)': '1 (predeterminado)', 'Unbounded': 'Sin límite',
     'Send frames to the GPU in parts': 'Enviar los fotogramas a la GPU por partes',
     'About 2 ms less lag; a little more CPU. Turn it off if you see flickering or missing objects. Not on Radeon cards':
-        'Unos 2 ms menos de retraso; algo más de CPU. Apágalo si ves parpadeos u objetos que faltan. No en tarjetas '
+        'Unos 2 ms menos de retraso; algo más de CPU. Desactívalo si ves parpadeos u objetos que faltan. No en tarjetas '
         'Radeon',
-    'On (about 2 ms less lag)': 'Encendido (unos 2 ms menos de retraso)',
+    'On (about 2 ms less lag)': 'Activado (unos 2 ms menos de retraso)',
     'New shaders while playing': 'Shaders nuevos durante el juego',
     'In the background: a new place does not stutter while its shaders are compiled; things drawn with them appear '
     'a moment later':
@@ -820,7 +820,7 @@ ES.update({
     'Cloth as on PS4': 'Ropa como en PS4',
     'At higher frame rates capes and coats hang and move as at 30 FPS':
         'Con más FPS, capas y abrigos cuelgan y se mueven como a 30 FPS',
-    "The game's own anti-aliasing": 'El antialiasing propio del juego',
+    "The game's own anti-aliasing": 'El suavizado de bordes del juego',
 })
 
 ES.update({'Benchmark for bug reports': 'Benchmark para reportar errores',
@@ -850,7 +850,7 @@ ES.update({
     '30–60 FPS': '30–60 FPS',
     '4K-ready': 'Lista para 4K',
     '60 FPS and a little less detail: the graphics card works less, stays cooler and quieter (laptops).':
-        '60 FPS y algo menos de detalle: la tarjeta gráfica trabaja menos y se mantiene más fresca y silenciosa (portátiles).',
+        '60 FPS y algo menos de detalle: la tarjeta gráfica trabaja menos y se mantiene más fresca y silenciosa (laptops).',
     '60–120 FPS': '60–120 FPS',
     'A steady 60 FPS with the best picture your graphics card has room for.':
         '60 FPS estables con la mejor imagen que permita tu tarjeta gráfica.',
@@ -890,7 +890,7 @@ ES.update({
     'FSR 4 sharpens by itself: sharpening on top of it brings flaws along edges.':
         'FSR 4 aplica nitidez por sí mismo: más nitidez encima deja defectos en los bordes.',
     'Frame generation needs about 60 base FPS and 12–16 GB of video memory.':
-        'La generación de fotogramas necesita unos 60 FPS base y 12–16 GB de memoria de vídeo.',
+        'La generación de fotogramas necesita unos 60 FPS base y 12–16 GB de memoria de video.',
     'Goal': 'Objetivo',
     'Goal "Balanced": a steady 60 FPS.': 'Objetivo «Equilibrado»: 60 FPS estables.',
     'Goal "Balanced": at 60 FPS your card has room for a sharper picture, one quality step up.':
@@ -904,13 +904,13 @@ ES.update({
         'Objetivo «Silencioso»: un paso menos de calidad, menos trabajo para la tarjeta gráfica.',
     'Good for 1440p at 60 FPS or more.': 'Bien para 1440p a 60 FPS o más.',
     'Integrated graphics use your RAM as video memory.':
-        'Los gráficos integrados usan tu RAM como memoria de vídeo.',
+        'Los gráficos integrados usan tu RAM como memoria de video.',
     'Intel graphics: stretched polygons can still appear with an upscaler on.':
         'Gráficos Intel: con un escalador activado aún pueden aparecer polígonos estirados.',
     'It may start, but expect low frame rates and problems.':
         'Puede que se inicie, pero espera FPS bajos y problemas.',
     'Laptop processor: counted lower than the desktop chip of its generation (it holds lower clocks under long load).':
-        'Procesador de portátil: cuenta menos que el chip de escritorio de su generación (mantiene frecuencias más bajas con carga prolongada).',
+        'Procesador de laptop: cuenta menos que el chip de escritorio de su generación (mantiene frecuencias más bajas con carga prolongada).',
     'Lower model detail: below "Above minimum" every millisecond counts.':
         'Menos detalle de modelos: por debajo de «Por encima del mínimo» cada milisegundo cuenta.',
     'Meets the minimum (Core i3-10100 / Ryzen 3 3100).': 'Cumple el mínimo (Core i3-10100 / Ryzen 3 3100).',
@@ -954,7 +954,7 @@ ES.update({
     "The display's refresh rate, at most 120 (the game's timing breaks above).":
         'La frecuencia de la pantalla, como máximo 120 (por encima se descompone la sincronización del juego).',
     "The game's own anti-aliasing only without an upscaler: the upscaler smooths edges itself.":
-        'El antialiasing propio del juego solo sin escalador: el escalador ya suaviza los bordes por sí mismo.',
+        'El suavizado de bordes del juego solo sin escalador: el escalador ya suaviza los bordes por sí mismo.',
     'The highest resolution up to your display at which your PC is expected to reach 60 FPS or more (else 30–60, else 1080p).':
         'La resolución más alta, hasta la de tu pantalla, a la que se espera que tu PC alcance 60 FPS o más (si no, 30–60; si no, 1080p).',
     "The website's settings for 4 GB cards: FSR 3.1.": 'Ajustes para tarjetas de 4 GB: FSR 3.1.',
@@ -1029,7 +1029,7 @@ ES.update({
         'No se encontraron partidas de shadPS4 ni el port de Awaken en este PC. Si las tuyas están en otro sitio (una copia de seguridad, una exportación de PS4), elige su carpeta.',
     'Search again': 'Volver a buscar',
     'Choose a folder…': 'Elegir una carpeta…',
-    'Add a backup file…': 'Añadir un archivo de copia…',
+    'Add a backup file…': 'Agregar un archivo de copia…',
     'In the game, {} loads the character you played last; {} on the title screen lists all of them.':
         'En el juego, «{}» carga el último personaje con el que jugaste; «{}» en la pantalla de título los muestra todos.',
     'Earlier states in your backups ({})': 'Estados anteriores en tus copias de seguridad ({})',
@@ -1045,11 +1045,11 @@ ES.update({
     'Play starts with these characters.': 'El juego empieza con estos personajes.',
     '1 character': '1 personaje',
     'Play starts with these characters: Seamless co-op is chosen on Online play. Your normal characters stay apart and untouched.':
-        'El juego empieza con estos personajes: el cooperativo continuo está elegido en Juego online. Tus personajes normales quedan aparte e intactos.',
+        'El juego empieza con estos personajes: el cooperativo continuo está elegido en Juego en línea. Tus personajes normales quedan aparte e intactos.',
     "These are Seamless co-op's own characters. Play starts with your normal ones: Seamless co-op is not chosen on Online play.":
-        'Estos son los personajes propios del cooperativo continuo. El juego empieza con los normales: el cooperativo continuo no está elegido en Juego online.',
+        'Estos son los personajes propios del cooperativo continuo. El juego empieza con los normales: el cooperativo continuo no está elegido en Juego en línea.',
     "These are your normal characters, untouched by Seamless co-op. Play starts with Seamless co-op's characters: it is chosen on Online play.":
-        'Estos son tus personajes normales, intactos por el cooperativo continuo. El juego empieza con los suyos: está elegido en Juego online.',
+        'Estos son tus personajes normales, intactos por el cooperativo continuo. El juego empieza con los suyos: está elegido en Juego en línea.',
     "Backup put back. Your characters are in the game's Load Game menu.":
         'Copia restaurada. Tus personajes están en el menú Cargar partida del juego.',
     'Choose the folder with the saves': 'Elige la carpeta con las partidas',
@@ -1071,7 +1071,7 @@ ES.update({
     'No complete Bloodborne save in {} or its subfolders: it needs userdata0010 and at least one character (userdata0000 to userdata0009).':
         'No hay una partida completa de Bloodborne en {} ni en sus subcarpetas: necesita userdata0010 y al menos un personaje (userdata0000 a userdata0009).',
     "They replace this port's saves ({}). Those are packed into {} first, so nothing is lost.":
-        'Sustituyen las partidas de este port ({}). Antes se empaquetan en {}, así que no se pierde nada.',
+        'Reemplazan las partidas de este port ({}). Antes se empaquetan en {}, así que no se pierde nada.',
     'Your achievements from there came along: {} new here.':
         'Tus logros de allí también se han traído: {} nuevos aquí.',
     'Your previous saves: {}': 'Tus partidas anteriores: {}',
@@ -1099,7 +1099,7 @@ ES.update({
     'Earlier backup': 'Copia anterior',
     'Level': 'Nivel',
     'Blood Echoes': 'Ecos de sangre',
-    'Insight': 'Lucidez',
+    'Insight': 'Conocimiento',
     'Play Time': 'Tiempo',
     'Continue': 'Continuar',
     'Load Game': 'Cargar partida',
@@ -1107,7 +1107,7 @@ ES.update({
     'Endurance': 'Aguante',
     'Strength': 'Fuerza',
     'Skill': 'Habilidad',
-    'Bloodtinge': 'Viveza de sangre',
+    'Bloodtinge': 'Matiz de sangre',
     'Arcane': 'Arcano',
     'The Saves page has them': 'Están en la página Partidas',
 })
