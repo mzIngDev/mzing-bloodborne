@@ -532,7 +532,7 @@ NOTES['1.9.9'] = (
         'could hide the NVIDIA card ("no graphics card found").',
      ])])
 
-NOTES['0.1.5'] = (
+NOTES['0.1.5-windows.1'] = (
     None,
     [('In the game', [
         "Much shorter loading after a death: about 4.5 s instead of 14 s in our test.",

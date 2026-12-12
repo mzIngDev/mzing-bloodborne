@@ -14,9 +14,9 @@ import re
 import tempfile
 import urllib.request
 
-# mzing's version, shared with the Windows port (0.1.0); a change for Linux alone adds -linux.<N>
-# (0.1.0-linux.1). GitHub release tags are linux-v<VERSION>.
-VERSION = "0.1.5"
+# mzing's version: the number both ports share, then always -linux.<N>, also the release's tag on GitHub
+# (up to 0.1.4 the tags were linux-v<VERSION>).
+VERSION = "0.1.5-linux.1"
 
 
 def _build():
@@ -31,7 +31,7 @@ def _build():
 BUILD = _build()
 # The version as the About page shows it: a test build (a branch other than main) says which.
 VERSION_TEXT = f"{VERSION} (build {BUILD})" if BUILD else VERSION
-# mzing's repository: both ports' releases, the Linux ones tagged linux-v<VERSION>.
+# mzing's repository: both ports' releases, the Linux ones tagged <VERSION>.
 REPOSITORY = "mzIngDev/mzing-bloodborne"
 REPOSITORY_URL = f"https://github.com/{REPOSITORY}"
 UPSTREAM_URL = "https://github.com/deadinside28/bloodborne_pc"

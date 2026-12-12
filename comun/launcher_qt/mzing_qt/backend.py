@@ -224,9 +224,10 @@ class Backend:
 
     # ---- about ----------------------------------------------------------------------------------
     def release_notes(self, version=None):
-        """The changes of a version (the one installed by default), from its release on GitHub (Markdown): its list of changes,
-        without the download notes below it. Raises OSError (or ValueError) when it cannot be read."""
+        """(changes, page) of a version (the one installed by default), from its release on GitHub: its list of
+        changes (Markdown), without the download notes below it. Raises OSError (or ValueError) when it cannot be read."""
         import json
+        import urllib.error
         import urllib.request
         if self.platform == 'linux':
             import bbport_update
@@ -234,13 +235,18 @@ class Backend:
         else:
             installed, opener = self.port.VERSION, self.port.bbport_tls.urlopen
         version = str(version or installed)
-        tag = version if version.startswith(f'{self.platform}-v') else f'{self.platform}-v{version}'
-        request = urllib.request.Request(
-            f'https://api.github.com/repos/mzIngDev/mzing-bloodborne/releases/tags/{tag}',
-            headers={'Accept': 'application/vnd.github+json', 'User-Agent': 'mzing-launcher'})
-        with opener(request, timeout=15) as reply:
-            body = str(json.load(reply).get('body') or '')
-        return changes_only(body)
+        for tag in (version, f'{self.platform}-v{version}'):  # the second: the tags up to 0.1.5
+            request = urllib.request.Request(
+                f'https://api.github.com/repos/mzIngDev/mzing-bloodborne/releases/tags/{tag}',
+                headers={'Accept': 'application/vnd.github+json', 'User-Agent': 'mzing-launcher'})
+            try:
+                with opener(request, timeout=15) as reply:
+                    release = json.load(reply)
+                break
+            except urllib.error.HTTPError as error:
+                if error.code != 404 or tag != version:
+                    raise
+        return changes_only(str(release.get('body') or '')), release.get('html_url')
 
     def version(self):
         if self.platform == 'linux':

@@ -12,10 +12,10 @@ The two ports keep their own code and history (each folder came in with `git sub
 gains is carried to the other by hand. Their READMEs say what each does and who made it:
 [linux/README.md](linux/README.md), [windows/README.md](windows/README.md).
 
-**[Download](../../releases)**: releases are tagged `linux-v…` and `windows-v…`.
+**[Download](../../releases)**: each release's name ends with its system: `0.1.5-linux.1`, `0.1.5-windows.1`.
 
-**Versions.** Both ports share one version number (`0.1.0`). A release that changes one port alone
-adds a suffix: `0.1.0-linux.1`, `0.1.0-windows.1`; the next shared release (`0.2.0`) drops it.
+**Versions.** Both ports share one version number, followed by the system and its own count:
+`0.1.5-linux.1`, `0.1.5-windows.1`. A release that changes one port alone raises its count (`0.1.5-linux.2`).
 
 > **No game files are included.** You need your own decrypted dump of Bloodborne. This project is
 > not affiliated with Sony Interactive Entertainment or FromSoftware.

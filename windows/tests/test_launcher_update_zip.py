@@ -47,6 +47,18 @@ class GameZipTests(unittest.TestCase):
         with mock.patch.object(L.bbport_tls, 'urlopen', return_value=answer([linux, older, release])):
             self.assertEqual(L.latest_release(), ('1.9.5', GAME['browser_download_url'], 'https://example.invalid/r'))
 
+    def test_tags_with_and_without_the_old_prefix(self):
+        def version(tag, **flags):
+            return L.release_version({'tag_name': tag, **flags})
+        self.assertEqual(version('0.1.6-windows.1'), '0.1.6-windows.1')
+        self.assertEqual(version('windows-v0.1.5-windows.1'), '0.1.5-windows.1')
+        self.assertEqual(version('windows-v0.1.4'), '0.1.4')
+        for tag in ('0.1.6-linux.1', 'linux-v0.1.4', '0.1.6', '0.1.6-windows.1-beta.1', ''):
+            self.assertIsNone(version(tag), tag)
+        self.assertIsNone(version('0.1.6-windows.1', draft=True))
+        self.assertIsNone(version('0.1.6-windows.1', prerelease=True))
+        self.assertGreater(L.version_tuple('0.1.6-windows.1'), L.version_tuple('0.1.5-windows.2'))
+
     def test_other_versions_list_the_game_zips(self):
         releases = [{'tag_name': 'windows-v1.9.5', 'html_url': 'a', 'assets': [SOURCE, GAME]},
                     {'tag_name': 'windows-v1.9.4', 'html_url': 'b', 'assets': [GAME, SOURCE]}]

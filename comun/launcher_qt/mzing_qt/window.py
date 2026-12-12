@@ -131,7 +131,7 @@ class Window(QWidget):
         """A version's changes in the window itself, read from its release on GitHub while it is open. `buttons`:
         [(key, text)] beside OK; returns the key pressed (None: OK or closed)."""
         from PySide6.QtWidgets import QDialog, QTextBrowser
-        page = page or f'{self.REPOSITORY}/releases/tag/{self.backend.platform}-v{version}'
+        page = [page or f'{self.REPOSITORY}/releases']  # its own page once it is read
         chosen = [None]
         dialog = QDialog(self)
         dialog.setObjectName('alert')
@@ -156,7 +156,7 @@ class Window(QWidget):
         row = QHBoxLayout()
         github = QPushButton(tr('On GitHub'))
         github.setObjectName('pill')
-        github.clicked.connect(lambda: webbrowser.open(page))
+        github.clicked.connect(lambda: webbrowser.open(page[0]))
         row.addWidget(github)
         row.addStretch(1)
         for key, text in buttons:
@@ -173,7 +173,8 @@ class Window(QWidget):
 
         def work():
             try:
-                text, failed = self.backend.release_notes(version), False
+                text, url = self.backend.release_notes(version)
+                page[0], failed = url or page[0], False
             except Exception as error:  # offline, GitHub's limit, a release not published yet
                 text, failed = str(error), True
             self.relay.call.emit(lambda: shown(text, failed))

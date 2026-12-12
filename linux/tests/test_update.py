@@ -21,6 +21,9 @@ class VersionTests(unittest.TestCase):
         self.assertEqual(bbport_update.version_key('0.1.0'), (0, 1, 0, 0))
         self.assertEqual(bbport_update.version_key('linux-v0.1.0-linux.2'), (0, 1, 0, 2))
         self.assertIsNone(bbport_update.version_key('windows-v0.1.0'))
+        self.assertIsNone(bbport_update.version_key('0.1.5-windows.1'))
+        self.assertTrue(bbport_update.is_newer('0.1.5-linux.1', '0.1.4-linux.1'))
+        self.assertTrue(bbport_update.is_newer('0.1.6-linux.1', '0.1.5-linux.2'))
 
     def test_newer(self):
         self.assertTrue(bbport_update.is_newer('0.5-linux.2', '0.5-linux.1'))

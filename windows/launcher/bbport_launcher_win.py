@@ -41,9 +41,9 @@ CONFIG_FILE = CONFIG_DIR / 'settings.json'
 PATCH_VERSION = '01.09'
 MAX_LOG_LINES = 6000
 NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
-# mzing's version, shared with the Linux port (0.1.0); a change for Windows alone adds -windows.<N>
-# (0.1.0-windows.1). GitHub release tags are windows-v<VERSION>.
-VERSION = '0.1.5'
+# mzing's version: the number both ports share, then always -windows.<N>, also the release's tag on GitHub.
+# Up to 0.1.5-windows.1 the tags were windows-v<VERSION>: launchers up to 0.1.4 only find those.
+VERSION = '0.1.5-windows.1'
 # A beta of VERSION (its number), or 0: shown as 'v1.9.5 beta 1', and the release of VERSION itself is
 # offered as its update.
 BETA = 0
@@ -91,13 +91,13 @@ def saves_user_dir(s):
     its own characters (run.py COOP_SAVES), apart from the normal ones it would change."""
     user = Path(s.get('user_dir') or DATA_DIR / 'user')
     return user / saves.COOP_SAVES if plays_seamless(s) else user
-# mzing's repository: both ports' releases, this one's tagged windows-v<VERSION> (the Linux port's linux-v...),
+# mzing's repository: both ports' releases, this one's tagged <VERSION> (RELEASE_TAG),
 # so the newest Windows release comes from the list, not GitHub's "latest". Linked from the side bar.
 REPOSITORY_PAGE = 'https://github.com/mzIngDev/mzing-bloodborne'
 RELEASES_PAGE = REPOSITORY_PAGE + '/releases'
 RELEASES_LIST_API = 'https://api.github.com/repos/mzIngDev/mzing-bloodborne/releases?per_page=100'
 RELEASES_API = RELEASES_LIST_API  # what a failed check names (connection_error)
-# The betas: pre-releases windows-v<VERSION>-beta.<N> in the same list (update_to_offer).
+# The betas: pre-releases <VERSION>-beta.<N> in the same list (update_to_offer).
 BETAS_API = RELEASES_LIST_API
 BETA_PAGE = RELEASES_PAGE
 # The oldest version Advanced > Other versions offers: older ones cannot read today's settings. (A copy of
@@ -7218,12 +7218,19 @@ def version_tuple(text):
     return tuple(int(number) for number in re.findall(r'\d+', text or ''))
 
 
-# A Windows release's tag: windows-v0.1.0, windows-v0.1.0-windows.1 (the Linux port's are linux-v...).
-RELEASE_TAG = re.compile(r'windows-v\d+(?:\.\d+)*(?:-windows\.\d+)?')
+# A Windows release's tag: 0.1.6-windows.1, up to 0.1.5 windows-v0.1.0 or windows-v0.1.5-windows.1.
+RELEASE_TAG = re.compile(r'(?:windows-v)?(\d+(?:\.\d+)*-windows\.\d+)|windows-v(\d+(?:\.\d+)*)')
+
+
+def release_version(release):
+    """The version of a published Windows release (GitHub's reply), None for a draft, a pre-release or another
+    port's."""
+    found = RELEASE_TAG.fullmatch(release.get('tag_name', ''))
+    return found and not (release.get('draft') or release.get('prerelease')) and (found[1] or found[2]) or None
 
 
 def latest_release():
-    """(version, zip URL, page URL) of the newest published windows-v release ('0', None, the releases page
+    """(version, zip URL, page URL) of the newest published Windows release ('0', None, the releases page
     without one): the repository's newest release may be the Linux port's."""
     request = urllib.request.Request(RELEASES_LIST_API, headers={'Accept': 'application/vnd.github+json',
                                                                  'User-Agent': 'bbport-launcher'})
@@ -7231,11 +7238,8 @@ def latest_release():
         releases = json.load(response)
     best = ('0', None, RELEASES_PAGE)
     for release in releases:
-        tag = release.get('tag_name', '')
-        if release.get('draft') or release.get('prerelease') or not RELEASE_TAG.fullmatch(tag):
-            continue
-        version = tag[len('windows-v'):]
-        if version_tuple(version) > version_tuple(best[0]):
+        version = release_version(release)
+        if version and version_tuple(version) > version_tuple(best[0]):
             best = (version, game_zip(release), release.get('html_url') or RELEASES_PAGE)
     return best
 
@@ -7251,7 +7255,7 @@ def newer_beta():
         releases = json.load(response)
     best = None
     for release in releases:
-        found = re.fullmatch(r'windows-v(\d+(?:\.\d+)*(?:-windows\.\d+)?)-beta\.(\d+)', release.get('tag_name', ''))
+        found = re.fullmatch(r'(?:windows-v)?(\d+(?:\.\d+)*(?:-windows\.\d+)?)-beta\.(\d+)', release.get('tag_name', ''))
         if release.get('draft') or not found:
             continue
         key = (version_tuple(found[1]), int(found[2]))
@@ -7309,10 +7313,7 @@ def installable_releases():
         releases = json.load(response)
     found = {}
     for release in releases:
-        tag = release.get('tag_name', '')
-        if release.get('draft') or release.get('prerelease') or not RELEASE_TAG.fullmatch(tag):
-            continue
-        version = tag[len('windows-v'):]
+        version = release_version(release)
         if not version or version_tuple(version) < version_tuple(OLDEST_INSTALLABLE):
             continue
         url = game_zip(release)
