@@ -43,9 +43,10 @@ QToolButton#combo {{ background: transparent; border: none; border-radius: 7px; 
 QToolButton#combo:hover {{ background: {C['button_hover']}; }}
 QPushButton#pill {{ background: {C['button_bg']}; border: none; border-radius: 7px; padding: 6px 12px; }}
 QPushButton#pill:hover {{ background: {C['button_hover']}; }}
-QPushButton#round {{ background: {C['button_bg']}; border: none; border-radius: 14px; min-width: 28px;
+QPushButton#round, QToolButton#round {{ background: {C['button_bg']}; border: none; border-radius: 14px; min-width: 28px;
                     max-width: 28px; min-height: 28px; max-height: 28px; font-weight: bold; }}
-QPushButton#round:hover {{ background: {C['button_hover']}; }}
+QToolButton#round::menu-indicator {{ image: none; }}
+QPushButton#round:hover, QToolButton#round:hover {{ background: {C['button_hover']}; }}
 QPushButton#round:disabled {{ background: #18191c; color: #4a4b50; }}
 QMenu {{ background: {C['card_bg']}; border: 1px solid {C['border']}; border-radius: 12px; padding: 6px; }}
 QMenu::item {{ padding: 7px 26px 7px 12px; border-radius: 7px; }}
@@ -212,6 +213,7 @@ class Row(QFrame):
         self.title = QLabel(tr(title), self)
         self.title.setWordWrap(True)
         self.title.setMinimumWidth(220)  # a long choice on the right never squeezes the title to a column
+        self.title.setVisible(bool(title))
         text.addWidget(self.title)
         self.subtitle = QLabel(tr(subtitle), self)
         self.subtitle.setObjectName('rowSub')

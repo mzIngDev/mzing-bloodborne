@@ -288,7 +288,7 @@ ES.update({
     'Home': 'Inicio', 'End': 'Fin', 'Delete': 'Supr', 'Page Up': 'Re Pág', 'Page Down': 'Av Pág',
     'No key': 'Ninguna',
     'Saves': 'Partidas', 'Back up the saves before each start': 'Copia de las partidas antes de cada inicio',
-    'In savedata-backups': 'En savedata-backups', 'Backups kept': 'Copias que se guardan',
+    'Backups kept': 'Copias que se guardan',
     'The oldest go': 'Las más viejas se borran',
     'Back up the saves when the game closes': 'Copia de las partidas al cerrar el juego',
     'Playing': 'Al jugar', 'Player name': 'Nombre del jugador', 'The name the game shows for you':
@@ -977,4 +977,127 @@ ES.update({
     '{} GB meets the minimum (32 GB recommended).': '{} GB cumplen el mínimo (se recomiendan 32 GB).',
     '{} GB meets the recommendation.': '{} GB cumplen la recomendación.',
     '{} settings differ from the recommendation.': '{} ajustes difieren de la recomendación.',
+})
+
+# The Saves page (bbport_save_manager, bbport_saves).
+ES.update({
+    'Your characters': 'Tus personajes',
+    'From other versions': 'De otras versiones',
+    'Backups': 'Copias de seguridad',
+    'Your normal characters': 'Tus personajes normales',
+    'A character without a readable name': 'Un personaje sin nombre legible',
+    'Rename': 'Renombrar',
+    'A name for this backup.': 'Un nombre para esta copia.',
+    'Open the folder': 'Abrir la carpeta',
+    'Bring characters into Seamless co-op': 'Traer personajes al cooperativo continuo',
+    'Safety copy by Seamless co-op': 'Copia de seguridad del cooperativo continuo',
+    'Characters': 'Personajes',
+    'No characters yet. The game makes them, or bring yours from another version (below).':
+        'Aún no hay personajes. El juego los crea, o trae los tuyos de otra versión (abajo).',
+    'Back up now': 'Hacer copia ahora',
+    'Slot {}': 'Ranura {}',
+    'saved {}': 'guardado {}',
+    'Deaths': 'Muertes',
+    'Hide the earlier states': 'Ocultar los estados anteriores',
+    'Weapons': 'Armas',
+    'Bosses': 'Jefes',
+    'None beaten yet': 'Ninguno derrotado aún',
+    "Copies a save into Seamless co-op's characters: your normal characters, a copy Seamless co-op made, or another version. Seamless co-op's characters are backed up first; the copied save stays as it is.":
+        'Copia una partida a los personajes del cooperativo continuo: tus personajes normales, una copia que hizo el cooperativo continuo u otra versión. Antes se hace una copia de seguridad de sus personajes; la partida copiada queda igual.',
+    "Characters from shadPS4, Awaken's port or a PS4 export: found on this PC and copied into this port's saves folder. Your current saves are backed up first.":
+        'Personajes de shadPS4, el port de Awaken o una exportación de PS4: se buscan en este PC y se copian en la carpeta de partidas de este port. Antes se hace una copia de seguridad de tus partidas actuales.',
+    "Searching this PC for saves of shadPS4 and Awaken's port…":
+        'Buscando en este PC partidas de shadPS4 y el port de Awaken…',
+    'No backups yet.': 'Aún no hay copias de seguridad.',
+    'Copy to…': 'Copiar a…',
+    'Show in folder': 'Mostrar en la carpeta',
+    "Seamless co-op's characters": 'Personajes del cooperativo continuo',
+    'Its level, weapons and bosses cannot be read from this save.':
+        'No se pueden leer su nivel, sus armas ni sus jefes de esta partida.',
+    'same as now': 'igual que ahora',
+    "No saves from shadPS4 or Awaken's port found on this PC. If yours are somewhere else (a backup, a PS4 export), choose their folder.":
+        'No se encontraron partidas de shadPS4 ni el port de Awaken en este PC. Si las tuyas están en otro sitio (una copia de seguridad, una exportación de PS4), elige su carpeta.',
+    'Search again': 'Volver a buscar',
+    'Choose a folder…': 'Elegir una carpeta…',
+    'Add a backup file…': 'Añadir un archivo de copia…',
+    'In the game, {} loads the character you played last; {} on the title screen lists all of them.':
+        'En el juego, «{}» carga el último personaje con el que jugaste; «{}» en la pantalla de título los muestra todos.',
+    'Earlier states in your backups ({})': 'Estados anteriores en tus copias de seguridad ({})',
+    'Restore': 'Restaurar',
+    'Copy into Seamless co-op': 'Copiar al cooperativo continuo',
+    'Show fewer': 'Mostrar menos',
+    'no characters': 'sin personajes',
+    'Could not rename the backup: {}': 'No se pudo renombrar la copia: {}',
+    'Show all ({})': 'Mostrar todas ({})',
+    'last played {}': 'jugado por última vez {}',
+    "Saves imported. Your characters are in the game's Load Game menu.":
+        'Partidas importadas. Tus personajes están en el menú «Cargar partida» del juego.',
+    'Play starts with these characters.': 'El juego empieza con estos personajes.',
+    '1 character': '1 personaje',
+    'Play starts with these characters: Seamless co-op is chosen on Online play. Your normal characters stay apart and untouched.':
+        'El juego empieza con estos personajes: el cooperativo continuo está elegido en Juego online. Tus personajes normales quedan aparte e intactos.',
+    "These are Seamless co-op's own characters. Play starts with your normal ones: Seamless co-op is not chosen on Online play.":
+        'Estos son los personajes propios del cooperativo continuo. El juego empieza con los normales: el cooperativo continuo no está elegido en Juego online.',
+    "These are your normal characters, untouched by Seamless co-op. Play starts with Seamless co-op's characters: it is chosen on Online play.":
+        'Estos son tus personajes normales, intactos por el cooperativo continuo. El juego empieza con los suyos: está elegido en Juego online.',
+    "Backup put back. Your characters are in the game's Load Game menu.":
+        'Copia restaurada. Tus personajes están en el menú Cargar partida del juego.',
+    'Choose the folder with the saves': 'Elige la carpeta con las partidas',
+    "These are a PS4's own encrypted backups (sdimg_…); they cannot be used. Export the save with Apollo Save Tool on the PS4 instead.":
+        'Son copias de seguridad cifradas propias de una PS4 (sdimg_…); no se pueden usar. En su lugar, exporta la partida con Apollo Save Tool en la PS4.',
+    'Close the game first; it writes its saves while it runs.':
+        'Primero cierra el juego; escribe sus partidas mientras está en marcha.',
+    "These are Seamless co-op's characters, with its own items in them: they can only go into Seamless co-op's characters (Saves page, Seamless co-op characters).":
+        'Estos son personajes del cooperativo continuo, con sus propios objetos: solo pueden ir a los personajes del cooperativo continuo (página Partidas guardadas, personajes del cooperativo continuo).',
+    'Import the saves from {} ({}, last played {})?': '¿Importar las partidas de {} ({}, jugado por última vez {})?',
+    'There is no save to back up yet.': 'Aún no hay ninguna partida que copiar.',
+    'Every character in this backup goes back to this state.':
+        'Todos los personajes de esta copia vuelven a este estado.',
+    'Choose a backup (zip)': 'Elige una copia de seguridad (zip)',
+    'Copy the backup to…': 'Copiar la copia de seguridad a…',
+    'Could not move the backup to the Recycle Bin.': 'No se pudo mover la copia a la Papelera.',
+    '{} characters': '{} personajes',
+    '{} is back at this state.': '{} ha vuelto a este estado.',
+    'No complete Bloodborne save in {} or its subfolders: it needs userdata0010 and at least one character (userdata0000 to userdata0009).':
+        'No hay una partida completa de Bloodborne en {} ni en sus subcarpetas: necesita userdata0010 y al menos un personaje (userdata0000 a userdata0009).',
+    "They replace this port's saves ({}). Those are packed into {} first, so nothing is lost.":
+        'Sustituyen las partidas de este port ({}). Antes se empaquetan en {}, así que no se pierde nada.',
+    'Your achievements from there came along: {} new here.':
+        'Tus logros de allí también se han traído: {} nuevos aquí.',
+    'Your previous saves: {}': 'Tus partidas anteriores: {}',
+    'Put this backup back?': '¿Restaurar esta copia?',
+    'Your current saves ({}) are backed up first ("{}"), so nothing is lost.':
+        'Tus partidas actuales ({}) se copian antes («{}»), así que no se pierde nada.',
+    'Put {} back to this state?': '¿Devolver a {} a este estado?',
+    'Only this character changes; your other characters stay as they are. Its current state is backed up first ("{}"), so nothing is lost.':
+        'Solo cambia este personaje; tus otros personajes se quedan como están. Antes se hace una copia de su estado actual («{}»), así que no se pierde nada.',
+    'Could not import the saves: {}': 'No se pudieron importar las partidas: {}',
+    'Could not back up the saves: {}': 'No se pudieron copiar las partidas: {}',
+    'Could not put the backup back: {}': 'No se pudo restaurar la copia: {}',
+    'This character cannot be put back on its own ({}). Restore the whole backup under Backups instead.':
+        'Este personaje no se puede restaurar por separado ({}). Restaura la copia completa en Copias de seguridad.',
+    'This file is no Bloodborne save backup: {}': 'Este archivo no es una copia de partidas de Bloodborne: {}',
+    'Could not copy the backup: {}': 'No se pudo copiar la copia: {}',
+    'Delete this backup? It goes to the Recycle Bin.': '¿Eliminar esta copia? Irá a la Papelera de reciclaje.',
+    'Saved by hand': 'Guardada a mano',
+    'Before playing': 'Antes de jugar',
+    'After playing': 'Después de jugar',
+    'Before an import': 'Antes de una importación',
+    'Before a restore': 'Antes de restaurar',
+    'Before a respec': 'Antes de una redistribución',
+    'From a file': 'Desde un archivo',
+    'Earlier backup': 'Copia anterior',
+    'Level': 'Nivel',
+    'Blood Echoes': 'Ecos de sangre',
+    'Insight': 'Lucidez',
+    'Play Time': 'Tiempo',
+    'Continue': 'Continuar',
+    'Load Game': 'Cargar partida',
+    'Vitality': 'Vitalidad',
+    'Endurance': 'Aguante',
+    'Strength': 'Fuerza',
+    'Skill': 'Habilidad',
+    'Bloodtinge': 'Viveza de sangre',
+    'Arcane': 'Arcano',
+    'The Saves page has them': 'Están en la página Partidas',
 })

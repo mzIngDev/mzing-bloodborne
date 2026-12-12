@@ -43,8 +43,8 @@ readonly INSTALADO="${MZING_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mzing-bloo
 # AppImage lleva el launcher compartido y dos módulos del de Windows: los ajustes para este PC).
 version_fuente() (
 	cd -- "$FUENTE"
-	git rev-parse HEAD:linux HEAD:comun HEAD:windows/launcher/bbport_{hardware,profile}.py
-	{ git diff --binary HEAD -- . ../comun ../windows/launcher/bbport_{hardware,profile}.py; git ls-files -z -o --exclude-standard -- . ../comun | xargs -0r sha256sum; } | sha256sum
+	git rev-parse HEAD:linux HEAD:comun HEAD:windows/launcher/bbport_{hardware,profile,save_manager,saves,character,trophies,pad,pad_art,theme}.py
+	{ git diff --binary HEAD -- . ../comun ../windows/launcher/bbport_{hardware,profile,save_manager,saves,character,trophies,pad,pad_art,theme}.py; git ls-files -z -o --exclude-standard -- . ../comun | xargs -0r sha256sum; } | sha256sum
 )
 
 instalar() {

@@ -72,6 +72,7 @@ class SettingsTest(unittest.TestCase):
         window = types.SimpleNamespace(settings_changed=lambda: None, toast=types.SimpleNamespace(
             show_text=lambda text, _seconds: self.said.append(text)))
         pc = linux_pc.LinuxPc(types.SimpleNamespace(window=window, backend=backend, port=backend.port, later=None,
+                                                    game_running=lambda: False,
                                                     user_dir=lambda: folder))
         pc.display_size = lambda: display
         pc.gpu_line, pc.cpu, pc.ram = line, linux_pc.cpu_from_info(RYZEN), ram
@@ -143,6 +144,30 @@ class SettingsTest(unittest.TestCase):
                 for key, now, value, _why in pc.differences():
                     self.assertIn(key, pc.setting_names())
                     pc.show_value(key, now), pc.show_value(key, value)
+
+
+    def test_saves_page(self):
+        """Back up, put one back, and what the page shows, on made-up saves."""
+        from PySide6.QtWidgets import QApplication, QLabel
+        from mzing_qt.saves_page import SavesPage
+        app = QApplication.instance() or QApplication([])
+        pc = self.pc(RX7800, settings={})
+        pc.messagebox = types.SimpleNamespace(showinfo=lambda *_a: None, askyesno=lambda *_a: True)
+        pc.ui_calls.put = lambda function: None
+        here = pc.shown_target()
+        here.mkdir(parents=True)
+        (here / 'userdata0000').write_bytes(b'first')
+        (here / 'userdata0010').write_bytes(b'profile')
+        page = SavesPage(pc)
+        pc.backup_now()
+        item, = linux_pc.saves.backups(self.folder)
+        (here / 'userdata0000').write_bytes(b'second')
+        pc.restore_backup(item)
+        self.assertEqual((here / 'userdata0000').read_bytes(), b'first')
+        self.assertEqual({b.reason for b in linux_pc.saves.backups(self.folder)}, {'manual', 'restore'})
+        texts = [label.text() for label in page.body.findChildren(QLabel)]
+        self.assertTrue([t for t in texts if t.startswith('Before a restore')], texts)
+        app.processEvents()
 
 
 if __name__ == '__main__':

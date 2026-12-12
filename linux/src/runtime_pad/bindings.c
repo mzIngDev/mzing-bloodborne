@@ -130,12 +130,13 @@ static int key_from_name(const char *name) {
     return s==SDL_SCANCODE_UNKNOWN ? -1 : (int)s;
 }
 /* Mouse look (bbport.ini): mouse_look=0 leaves the mouse alone; mouse_sensitivity (default 1:
- * ~1000 pixels/s turn the camera at full speed), mouse_invert_y=1, mouse_invert_x=1. */
+ * ~1000 pixels/s turn the camera at full speed), mouse_sensitivity_y (up and down,
+ * times the first), mouse_invert_y=1, mouse_invert_x=1. */
 /* Issue #299: bbport.ini button_prompts=auto (the device used last), playstation, xbox, switch
  * (the Linux fork's launcher: a Nintendo pad's art and labels) or keyboard. */
 static int prompt_forced=-1;
 static int mouse_look=1, mouse_invert_y, mouse_invert_x;
-static float mouse_sensitivity=1.0f;
+static float mouse_sensitivity=1.0f, mouse_sensitivity_y=1.0f;
 /* pad_round_gate=0 (bbport.ini) passes a controller's sticks on as they come (default: within a
  * round gate, see round_gate). */
 static int pad_round_gate=1;
@@ -167,7 +168,7 @@ static void load_bindings(void) {
         fclose(lf);
     }
     bind_defaults();
-    mouse_look=1; mouse_invert_y=0; mouse_invert_x=0; mouse_sensitivity=1.0f; prompt_forced=-1;
+    mouse_look=1; mouse_invert_y=0; mouse_invert_x=0; mouse_sensitivity=mouse_sensitivity_y=1.0f; prompt_forced=-1;
     pad_round_gate=1; pad_swap_sticks=pad_invert_look_x=pad_invert_look_y=0; pad_camera_diagonal=0;
     key_movement_07=0; stick_socd_last=1; stick_circular=0;
     const char *path=bb_env("BB_CONFIG");
@@ -198,6 +199,10 @@ static void load_bindings(void) {
             else if (!strncmp(line,"mouse_sensitivity=",18)) {
                 const float v=strtof(value,NULL);
                 if (v>=0.05f && v<=20.0f) mouse_sensitivity=v;
+            }
+            else if (!strncmp(line,"mouse_sensitivity_y=",20)) {
+                const float v=strtof(value,NULL);
+                if (v>=0.05f && v<=20.0f) mouse_sensitivity_y=v;
             }
             continue;
         }
@@ -591,6 +596,7 @@ static void mouse_auto_rotation_hold(int hold) {
     held=hold;
 }
 static void apply_mouse_look(PadData *d, double dx, double dy, uint64_t now, int captured) {
+    dy*=mouse_sensitivity_y;
     mouse_auto_rotation_hold(mouse_look && captured && !gamepad_playing && !bbgpu_free_camera());
     /* The free camera (patch) takes the mouse through the right stick below. */
     if (captured && (dx!=0 || dy!=0) && !bbgpu_free_camera()) {

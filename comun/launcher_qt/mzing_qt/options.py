@@ -239,8 +239,7 @@ CONTROLS = [
         Option('button_prompts', 'Button prompts', '', 'combo',
                choices=[('auto', 'Automatic (by controller)'), ('playstation', 'PlayStation'), ('xbox', 'Xbox'),
                         ('switch', 'Nintendo Switch'), ('keyboard', 'Keyboard and mouse')]),
-        Option('pad_test', 'Controller test', 'Press the buttons: what lights up here reaches the game.', 'tool',
-               platforms=WINDOWS),
+        Option('pad_test', 'Controller test', 'Press the buttons: what lights up here reaches the game.', 'tool'),
         Option('pad_bindings', 'Gamepad buttons', 'Which button does what; applies when the game starts', 'tool'),
         Option('ab_swap', 'Swap A and B', 'For Nintendo-style controllers: confirm on A, cancel on B. Applies when '
                'the game starts', 'tool'),
@@ -294,6 +293,8 @@ CONTROLS = [
                platforms=('linux',)),
         Option('mouse_sensitivity', 'Mouse sensitivity', '', 'spin', platforms=('linux',),
                low=0.1, high=5, step=0.05, digits=2),
+        Option('mouse_sensitivity_y', 'Vertical sensitivity', 'Up and down as a multiple of left and right (1.00 = the '
+               'same).', 'spin', platforms=('linux',), low=0.1, high=3, step=0.05, digits=2),
         Option('mouse_invert_y', 'Invert mouse Y axis', platforms=('linux',)),
         Option('mouse_invert_x', 'Invert mouse X axis', platforms=('linux',)),
     ]),
@@ -346,10 +347,10 @@ SETUP = [
     ]),
     GroupSpec('Saves', options=[
         app_switch({'linux': 'saves_auto_backup', 'windows': 'auto_backup'}, 'Back up the saves before each start',
-                   'In savedata-backups'),
+                   'The Saves page has them'),
         Option('saves_auto_backup_keep', 'Backups kept', 'The oldest go', 'spin', store='app', platforms=LINUX,
                low=1, high=50),
-        app_switch('exit_backup', 'Back up the saves when the game closes', platforms=WINDOWS),
+        app_switch('exit_backup', 'Back up the saves when the game closes', platforms=BOTH),
         Action('Export saves', 'Into a .zip: a backup, or the saves for another computer',
                [('saves_export', 'Export…')], LINUX),
         Action('Import saves', 'From shadPS4, another port, a decrypted PS4 copy or a .zip exported here',

@@ -155,6 +155,17 @@ int main(void) {
         for (int i=0;i<20;++i) apply_mouse_look(&m,0,0,1+(rate+61+i)*step,1);
         assert(m.right_x==128);
     }
+    {   /* mouse_sensitivity_y scales up and down alone */
+        float x[2], y[2];
+        for (int i=0;i<2;++i) {
+            PadData m={0}; m.right_x=m.right_y=128;
+            mouse_sensitivity_y=i ? 2.0f : 1.0f; look_x=look_y=0; look_last_us=1;
+            apply_mouse_look(&m,3,3,1001,1);
+            x[i]=look_x; y[i]=look_y;
+        }
+        assert(x[0]==x[1] && y[0]==x[0] && y[1]==2*y[0]);
+        mouse_sensitivity_y=1.0f; look_x=look_y=0; look_last_us=0;
+    }
     mouse_wheel_step(1000000,0,2);
     assert(wheel_phase[1]==1 && mouse_key_down(MOUSE_WHEEL_DOWN));
     mouse_wheel_step(1070000,0,0);

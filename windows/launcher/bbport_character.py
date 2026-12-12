@@ -128,7 +128,7 @@ def read_file(path):
 # ---- the game's own names (msg/<language>/item.msgbnd.dcx and menu.msgbnd.dcx) ----------------
 # The game's text language (BB_LANGUAGE, the PS4 system language) and its folder.
 MSG_FOLDERS = {'0': 'jpnjp', '1': 'engus', '2': 'frafr', '3': 'spaes', '4': 'deude', '5': 'itait', '8': 'rusru',
-               '9': 'korkr', '17': 'porbr'}
+               '9': 'korkr', '17': 'porbr', '20': 'spaar'}
 WEAPON_NAMES, NPC_NAMES, MENU_TEXTS, COMMON_TEXTS = 11, 18, 200, 76  # the FMGs in the archives
 # Menu texts: the level, the echoes, the insight, the play time, the six attributes and the title
 # menu's Continue and Load Game as the game writes them

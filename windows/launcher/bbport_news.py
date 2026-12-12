@@ -532,6 +532,12 @@ NOTES['1.9.9'] = (
         'could hide the NVIDIA card ("no graphics card found").',
      ])])
 
+NOTES['0.1.7-windows.1'] = (
+    None,
+    [('Launcher', [
+        'Saves: the button with more actions for a backup (rename, copy, show in folder, delete) was drawn as a blank '
+        'white square.',
+     ])])
 NOTES['0.1.6-windows.1'] = (
     None,
     [('Controller', [

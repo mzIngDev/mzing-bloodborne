@@ -614,7 +614,7 @@ class Window(QWidget):
             body.layout().insertWidget(body.layout().count() - 1, self.mod_group_holder)
             return self.scrolled(body)
         if name == 'saves':
-            from .windows_saves import SavesPage
+            from .saves_page import SavesPage
             self.saves_page = SavesPage(self.tools.pc)
             return self.scrolled(self.saves_page.body)
         if name == 'trophies':
@@ -658,8 +658,6 @@ class Window(QWidget):
         self.nav.setIconSize(QSize(16, 16))
         self.names = []
         for entry in SECTIONS:
-            if entry and entry[0] == 'saves' and self.backend.platform != 'windows':
-                continue  # Linux: Export and Import saves on Setup
             if entry is None:  # the line between the game's sections and the launcher's
                 sep = QListWidgetItem()
                 sep.setFlags(Qt.ItemFlag.NoItemFlags)

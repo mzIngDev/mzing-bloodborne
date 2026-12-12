@@ -244,6 +244,10 @@ def sources(port_dir, game_dir=''):
     port_dir = Path(port_dir)
     appdata = os.environ.get('APPDATA', '')
     globs = []
+    if os.name != 'nt':  # shadPS4's data folder on Linux, and its Flatpak's
+        data = os.environ.get('XDG_DATA_HOME') or Path.home() / '.local' / 'share'
+        for shad in (Path(data) / 'shadPS4', Path.home() / '.var/app/net.shadps4.shadPS4/data/shadPS4'):
+            globs += [shad / 'home' / '*' / 'savedata' / '*' / SAVE_DIR, shad / 'savedata' / '*' / '*' / SAVE_DIR]
     if appdata:
         shad = Path(appdata) / 'shadPS4'
         globs += [shad / 'home' / '*' / 'savedata' / '*' / SAVE_DIR, shad / 'savedata' / '*' / '*' / SAVE_DIR]
@@ -295,10 +299,11 @@ def from_seamless(folder):
     return COOP_SAVES in parts or any(a == 'bbsc' and b == 'save-backups' for a, b in zip(parts, parts[1:]))
 
 
-def scan(port_dir, game_dir='', exclude=(), extra=(), seamless=False):
+def scan(port_dir, game_dir='', exclude=(), extra=(), seamless=False, roots=None):
     """[SaveSet] of every complete save on this PC that is not this port's own, newest first, and the
     (label, folder) pairs in `extra` (Seamless co-op's: the normal characters). `seamless`: for Seamless co-op's
-    characters; else Seamless co-op's own saves and copies are left out (from_seamless)."""
+    characters; else Seamless co-op's own saves and copies are left out (from_seamless). `roots`: the folders
+    searched beside the known ones, else the port's and the game's neighbours."""
     seen = set()
     for path in exclude:
         try:
@@ -306,7 +311,8 @@ def scan(port_dir, game_dir='', exclude=(), extra=(), seamless=False):
         except OSError:
             pass
     folders = [Path(name) for pattern in sources(port_dir, game_dir) for name in glob.glob(pattern)]
-    folders += walk([Path(port_dir).parent] + ([Path(game_dir).parent] if game_dir else []))
+    folders += walk(([Path(port_dir).parent] if roots is None else roots) +
+                    ([Path(game_dir).parent] if game_dir else []))
     labels = {}
     for label, folder in extra:
         folders.insert(0, Path(folder))
@@ -706,9 +712,9 @@ def latest_change(user_dir, game_dir=''):
         return 0
 
 
-def auto_backup(user_dir, game_dir='', keep=AUTO_KEEP, notes=None):
-    """Before a start: a backup when the save changed since the newest backup; the oldest automatic
-    ones beyond `keep` go. Returns the new backup or None. A backup dated more than a day ahead was made
+def auto_backup(user_dir, game_dir='', keep=AUTO_KEEP, notes=None, reason='auto'):
+    """Before a start (or, with reason 'exit', after the game): a backup when the save changed since the
+    newest backup; the oldest automatic ones of that reason beyond `keep` go. Returns the new backup or None. A backup dated more than a day ahead was made
     while the PC's clock was wrong: it is not taken for the newest (it stopped every automatic backup
     until its date), and `notes` gets a line for the log."""
     copy_outside(user_dir)
@@ -728,10 +734,10 @@ def auto_backup(user_dir, game_dir='', keep=AUTO_KEEP, notes=None):
     copies = [b for b in existing if b.ok and b.reason not in ('file', 'old')]
     if copies and copies[0].created.timestamp() >= int(changed):
         return None  # nothing played since
-    made = backup(user_dir, game_dir, reason='auto')
+    made = backup(user_dir, game_dir, reason=reason)
     # Only unnamed automatic ones go, the oldest first: one the player named is theirs (it went after ten starts).
     # Those dated in the future count as the oldest.
-    automatic = [b for b in backups(user_dir) if b.reason == 'auto' and not b.label]
+    automatic = [b for b in backups(user_dir) if b.reason == reason and not b.label]
     dated = [b for b in automatic if b.created.timestamp() <= ahead] + \
             [b for b in automatic if b.created.timestamp() > ahead]
     for old in dated[keep:]:

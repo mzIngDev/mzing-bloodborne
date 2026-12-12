@@ -5,6 +5,8 @@ light up, the triggers fill and the sticks move. Our own drawing: no maker's art
 
 The controller at rest is drawn once per layout (base); a frame only adds what is pressed, the
 triggers' fill and the sticks, so the picture can follow the controller live."""
+from pathlib import Path
+
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 import bbport_theme as theme
@@ -34,7 +36,8 @@ _BASES = {}
 
 def _font(size):
     from PIL import ImageFont
-    for path in (theme.ASSETS / 'fonts' / 'Inter-Bold.ttf', 'segoeuib.ttf', 'arialbd.ttf'):
+    for path in (theme.ASSETS / 'fonts' / 'Inter-Bold.ttf',
+                 Path(__file__).parent / 'fonts' / 'AdwaitaSans-Regular.ttf', 'segoeuib.ttf', 'arialbd.ttf'):
         try:
             return ImageFont.truetype(str(path), size)
         except OSError:

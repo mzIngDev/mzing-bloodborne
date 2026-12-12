@@ -43,7 +43,7 @@ MAX_LOG_LINES = 6000
 NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 # mzing's version: the number both ports share, then always -windows.<N>, also the release's tag on GitHub.
 # Up to 0.1.5-windows.1 the tags were windows-v<VERSION>: launchers up to 0.1.4 only find those.
-VERSION = '0.1.6-windows.1'
+VERSION = '0.1.7-windows.1'
 # A beta of VERSION (its number), or 0: shown as 'v1.9.5 beta 1', and the release of VERSION itself is
 # offered as its update.
 BETA = 0

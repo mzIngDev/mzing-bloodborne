@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""The Windows port's Saves page in the shared launcher: the characters (and what they were in each backup), the
-saves found from other versions with Import, and the backups with Restore, Rename, Copy to, Show in folder and
-Delete. What each does is the Tk launcher's own (bbport_setup's SetupMixin on windows_setup's stand-in, bbport_saves):
-the same questions, backups first, nothing lost."""
+"""The Saves page of both ports: the characters (and what they were in each backup), the saves found from other
+versions with Import, and the backups with Restore, Rename, Copy to, Show in folder and Delete. What each does is
+bbport_save_manager's (on windows_setup's or linux_pc's stand-in) and bbport_saves': the same questions, backups
+first, nothing lost."""
 import types
 
 from PySide6.QtCore import Qt
@@ -11,15 +11,14 @@ from PySide6.QtWidgets import QHBoxLayout, QInputDialog, QMenu, QPushButton, QTo
 from .i18n import tr
 from .widgets import Combo, Group, Row
 
-import bbport_character as character  # noqa: E402 (the port's folder is on the path once Backend exists)
+import bbport_character as character  # noqa: E402 (Windows: the port's folder; Linux: linux_pc finds it)
+import bbport_save_manager as manager
 import bbport_saves as saves
-import bbport_setup
-
 
 
 def _(*texts):
     """The port's texts in the launcher's language; the shared launcher's own (i18n_es) where the port has none."""
-    text = bbport_setup._(*texts)
+    text = manager._(*texts)
     return tr(texts[0]) if text == texts[0] else text
 
 
@@ -51,6 +50,7 @@ class Section:
         while lay.count():
             item = lay.takeAt(0)
             if item.widget():
+                item.widget().hide()  # a new row is drawn before the old one is gone
                 item.widget().deleteLater()
         self.group.card.hide()
         for row in rows:
@@ -95,16 +95,18 @@ class SavesPage:
 
     def draw_characters(self):
         pc = self.pc
-        view = Combo([('normal', _('Your normal characters')), ('seamless', _("Seamless co-op's characters"))],
-                     self.view)
-        view.changed.connect(self.switch_view)
-        rows = [Row(_('Characters'), pc.saves_mode_text(), view)]
+        rows = []
+        if pc.SEAMLESS_SAVES:
+            view = Combo([('normal', _('Your normal characters')), ('seamless', _("Seamless co-op's characters"))],
+                         self.view)
+            view.changed.connect(self.switch_view)
+            rows.append(Row(_('Characters'), pc.saves_mode_text(), view))
         here = pc.shown_target()
         mine = saves.SaveSet('', here) if saves.is_save_folder(here) else None
         if not mine or not mine.slots:
             rows.append(Row(_('No characters yet. The game makes them, or bring yours from another version (below).')))
         else:
-            words = pc.port.game_names(pc)
+            words = pc.game_names()
             items = [b for b in saves.backups(pc.shown_user_dir()) if b.ok]
             for slot in mine.slots:
                 rows += self.character_rows(here / slot, words, items)
@@ -184,10 +186,10 @@ class SavesPage:
                                   'else (a backup, a PS4 export), choose their folder.')))
         normal = _('Your normal characters')
         for save in self.found or []:
-            if not seamless and bbport_setup.saves_by_bbsc(save):
+            if not seamless and manager.saves_by_bbsc(save):
                 continue  # Seamless co-op's copies (its items) never go into the normal saves
             copy_in = seamless and save.source == normal
-            source = _('Safety copy by Seamless co-op') if bbport_setup.saves_by_bbsc(save) else save.source
+            source = _('Safety copy by Seamless co-op') if manager.saves_by_bbsc(save) else save.source
             rows.append(Row(source, pc.describe_save(save) + '  ·  ' + _('last played {}').format(save.when()) +
                             '\n' + str(save.folder),
                             pill(_('Copy into Seamless co-op') if copy_in else _('Import'),
@@ -200,7 +202,7 @@ class SavesPage:
         pc = self.pc
         items = [b for b in saves.backups(pc.shown_user_dir()) if b.ok]
         rows = [] if items else [Row(_('No backups yet.'))]
-        level = pc.port.game_names(pc).word(character.LEVEL_TEXT)
+        level = pc.game_names().word(character.LEVEL_TEXT)
         for item in items if self.show_all_backups else items[:pc.BACKUPS_SHOWN]:
             size = item.size / 1024
             size = f'{size / 1024:.1f} MB' if size >= 1024 else f'{max(1, round(size))} KB'

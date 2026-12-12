@@ -35,6 +35,8 @@ Deck](docs/steam-deck.md) and [when something goes wrong](docs/TROUBLESHOOTING.m
   `bbport.ini` for bbport 0.7's ramped stick) and the mouse as a pointer in the game's menus.
 - **Exit to desktop** from the game's title and System menus.
 - **Cheats and gameplay tweaks:** never die, stealth, camera distance, ragdoll physics and more.
+- **Your saves in the launcher:** each character with its level, weapons and bosses, backups to go back to
+  (all, or one character alone), and saves brought from shadPS4.
 - **Trophies and the platinum**, with a notice in the game like on the PS4.
 - **Add to Steam** in one click, and **Discord Rich Presence** with your area, your co-op
   partners and a button to this repository.
@@ -56,10 +58,10 @@ Deck](docs/steam-deck.md) and [when something goes wrong](docs/TROUBLESHOOTING.m
 2. Make it executable and run it.
 3. Choose your game folder (the one with `eboot.bin`) and press **Play**.
 
-Saves and settings go to `~/.local/share/bbport`; **Setup → Saves** exports your saves into a
-.zip and imports them back, or from shadPS4, and can keep a copy of them from before each game
-(off by default). The Game of the Year edition already has The Old
-Hunters; with the base game, its DLC goes in **Setup → DLC folder** ([how](docs/COMPATIBILITY.md)).
+Saves and settings go to `~/.local/share/bbport`; the **Saves** page shows your
+characters, finds saves of shadPS4 and other versions, and makes and restores backups; **Setup → Saves** can
+make one by itself before each game and after it (off by default). The Game of the Year edition
+already has The Old Hunters; with the base game, its DLC goes in **Setup → DLC folder** ([how](docs/COMPATIBILITY.md)).
 
 ## Online play
 

@@ -1,14 +1,60 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Settings for your PC, drawn on the Graphics page of both ports: the rating, the goal, what differs from the
 recommendation, Apply, Undo and the automatic switch. What is decided is bbport_profile's."""
-from PySide6.QtWidgets import QHBoxLayout, QPushButton, QVBoxLayout, QWidget
+from pathlib import Path
+
+from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QPushButton, QVBoxLayout, QWidget
 
 from .i18n import tr
-from .widgets import Combo, Row, Switch
+from .widgets import Alert, Combo, Row, Switch
 
 import bbport_profile  # noqa: E402 (Windows: the port's folder; Linux: linux_pc finds it)
 
 PART_TITLES = {'gpu': 'Graphics card', 'cpu': 'Processor', 'ram': 'Memory'}
+
+
+class MessageBox:
+    """tkinter.messagebox's calls the mixin makes, as the shared launcher's alerts."""
+
+    def __init__(self, window):
+        self.window = window
+
+    def ask(self, text, buttons):
+        alert = Alert(self.window, 'Bloodborne', text, buttons)
+        alert.exec()
+        return alert.choice
+
+    def showinfo(self, _title, text, **_options):
+        self.ask(text, [('ok', 'OK', True)])
+
+    showerror = showwarning = showinfo
+
+    def askyesno(self, _title, text, **_options):
+        return self.ask(text, [('no', 'No', False), ('yes', 'Yes', True)]) == 'yes'
+
+    def askokcancel(self, _title, text, **_options):
+        return self.ask(text, [('cancel', 'Cancel', False), ('ok', 'OK', True)]) == 'ok'
+
+
+class FileDialog:
+    """tkinter.filedialog's calls the mixin makes, as Qt's file dialogs."""
+
+    def __init__(self, window):
+        self.window = window
+
+    @staticmethod
+    def filters(filetypes):
+        return ';;'.join(f'{name} ({pattern})' for name, pattern in filetypes or [])
+
+    def askdirectory(self, title='', initialdir=''):
+        return QFileDialog.getExistingDirectory(self.window, title, str(initialdir or ''))
+
+    def askopenfilename(self, title='', initialdir='', filetypes=None):
+        return QFileDialog.getOpenFileName(self.window, title, str(initialdir or ''), self.filters(filetypes))[0]
+
+    def asksaveasfilename(self, title='', initialfile='', defaultextension='', filetypes=None):
+        chosen = QFileDialog.getSaveFileName(self.window, title, str(initialfile or ''), self.filters(filetypes))[0]
+        return chosen + defaultextension if chosen and defaultextension and '.' not in Path(chosen).name else chosen
 
 
 class PcPage:
@@ -24,6 +70,13 @@ class PcPage:
 
     def show_goal(self):
         pass
+
+    def refresh_saves(self, only_if_changed=False):
+        for view in list(self.saves_views):
+            try:
+                view()
+            except RuntimeError:  # its widgets are gone
+                self.saves_views.remove(view)
 
     def group(self):
         """Settings for your PC: the rating, the goal, what differs from the settings for this PC, Apply, Undo and

@@ -10,10 +10,9 @@ import types
 from pathlib import Path
 
 from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import QFileDialog
 
 from .i18n import tr
-from .pc_page import PcPage
+from .pc_page import FileDialog, MessageBox, PcPage
 from .widgets import Alert
 
 import bbport_display as display  # noqa: E402 (the port's folder is on the path once Backend exists)
@@ -50,50 +49,6 @@ class Status:
     def configure(self, text='', **_colours):
         if text:
             self.window.toast.show_text(text, 10)
-
-
-class MessageBox:
-    """tkinter.messagebox's calls the mixin makes, as the shared launcher's alerts."""
-
-    def __init__(self, window):
-        self.window = window
-
-    def ask(self, text, buttons):
-        alert = Alert(self.window, 'Bloodborne', text, buttons)
-        alert.exec()
-        return alert.choice
-
-    def showinfo(self, _title, text, **_options):
-        self.ask(text, [('ok', 'OK', True)])
-
-    showerror = showwarning = showinfo
-
-    def askyesno(self, _title, text, **_options):
-        return self.ask(text, [('no', 'No', False), ('yes', 'Yes', True)]) == 'yes'
-
-    def askokcancel(self, _title, text, **_options):
-        return self.ask(text, [('cancel', 'Cancel', False), ('ok', 'OK', True)]) == 'ok'
-
-
-class FileDialog:
-    """tkinter.filedialog's calls the mixin makes, as Qt's file dialogs."""
-
-    def __init__(self, window):
-        self.window = window
-
-    @staticmethod
-    def filters(filetypes):
-        return ';;'.join(f'{name} ({pattern})' for name, pattern in filetypes or [])
-
-    def askdirectory(self, title='', initialdir=''):
-        return QFileDialog.getExistingDirectory(self.window, title, str(initialdir or ''))
-
-    def askopenfilename(self, title='', initialdir='', filetypes=None):
-        return QFileDialog.getOpenFileName(self.window, title, str(initialdir or ''), self.filters(filetypes))[0]
-
-    def asksaveasfilename(self, title='', initialfile='', defaultextension='', filetypes=None):
-        chosen = QFileDialog.getSaveFileName(self.window, title, str(initialfile or ''), self.filters(filetypes))[0]
-        return chosen + defaultextension if chosen and defaultextension and '.' not in Path(chosen).name else chosen
 
 
 class Clipboard:
@@ -222,12 +177,8 @@ class PcSetup(PcPage, bbport_setup.SetupMixin, bbport_help.HelpMixin):
     def open_path(self, path, key=None):
         self.port.Launcher.open_path(self, path, key)
 
-    def refresh_saves(self, only_if_changed=False):
-        for view in list(self.saves_views):
-            try:
-                view()
-            except RuntimeError:  # its widgets are gone
-                self.saves_views.remove(view)
+    def game_names(self):
+        return self.port.game_names(self)
 
     refresh_motion = refresh_fg401 = refresh_fsr411
 

@@ -11,7 +11,11 @@ import ctypes
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter, ImageTk
+from PIL import Image, ImageDraw, ImageFilter
+try:
+    from PIL import ImageTk
+except ImportError:  # no tkinter (the Linux package): only the colours are used there
+    ImageTk = None
 
 if getattr(sys, 'frozen', False):
     ASSETS = Path(getattr(sys, '_MEIPASS', Path(sys.executable).parent)) / 'assets'

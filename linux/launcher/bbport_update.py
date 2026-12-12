@@ -16,7 +16,7 @@ import urllib.request
 
 # mzing's version: the number both ports share, then always -linux.<N>, also the release's tag on GitHub
 # (up to 0.1.4 the tags were linux-v<VERSION>).
-VERSION = "0.1.6-linux.1"
+VERSION = "0.1.7-linux.1"
 
 
 def _build():

@@ -92,6 +92,11 @@ def parse_self(data):
     return elf, header, ph, segments, missing
 
 
+def system_folder(game):
+    """The dump's sce_sys folder (param.sfo); bbport_saves asks for it."""
+    return Path(game).expanduser() / 'sce_sys'
+
+
 def sfo(data):
     magic, version, keys, values, count = unpack('<4sIIII', data, 0)
     if magic != b'\0PSF':

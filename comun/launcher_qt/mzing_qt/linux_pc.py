@@ -9,16 +9,20 @@ import threading
 import types
 from pathlib import Path
 
+from PySide6.QtCore import QFile
 from PySide6.QtGui import QGuiApplication
 
 from . import options as O
 from .backend import REPO
 from .i18n import tr
 
-sys.path.append(str(REPO / 'windows' / 'launcher'))  # last: only for the two files this port does not have
+sys.path.append(str(REPO / 'windows' / 'launcher'))  # last: only for the files this port does not have
 import bbport_hardware as hardware  # noqa: E402
+import bbport_character as character  # noqa: E402
 import bbport_profile  # noqa: E402
-from .pc_page import PcPage  # noqa: E402
+import bbport_save_manager  # noqa: E402
+import bbport_saves as saves  # noqa: E402
+from .pc_page import FileDialog, MessageBox, PcPage  # noqa: E402
 
 # bbport_hardware's texts that are about Windows or its port, as they are here.
 TEXTS = {
@@ -32,6 +36,8 @@ TEXTS = {
         'New hardware detected. Your own graphics settings were kept; the ones for it are on Graphics.',
 }
 bbport_profile.bind(lambda *texts: tr(TEXTS.get(texts[0], texts[0])))
+bbport_save_manager.bind(lambda *texts: tr(texts[0]))
+character.TRANSLATE = tr
 
 # What the game's start requires (src/probe.c check_cpu), as /proc/cpuinfo names it.
 CPU_FLAGS = {'avx', 'bmi1', 'abm', 'popcnt', 'sse4_2'}
@@ -92,14 +98,18 @@ class Var:
         self.backend.set(self.store, self.key, value)
 
 
-class LinuxPc(PcPage, bbport_profile.ProfileMixin):
+class LinuxPc(PcPage, bbport_profile.ProfileMixin, bbport_save_manager.SaveManager):
+    SEAMLESS_SAVES = False  # here Seamless co-op plays the same characters
     APP_KEYS = ('fps_mode', 'fps_limit')
     KEYS = ('output_res', 'upscaler', 'preset', 'sharpen', 'fps_mode', 'fps_limit', 'effect_ssao',
             'effect_dynamic_shadows', 'effect_ssr', 'model_lod', 'object_motion', 'frame_generation')
 
     def __init__(self, tools):
         self.window, self.backend, self.port, self.later = tools.window, tools.backend, tools.port, tools.later
-        self.user_dir = tools.user_dir
+        self.user_dir = self.normal_user_dir = tools.user_dir
+        self.game_running, self.ui_calls = tools.game_running, types.SimpleNamespace(put=tools.later)
+        self.messagebox, self.filedialog = MessageBox(self.window), FileDialog(self.window)
+        self.saves_views = []  # redraws of the Saves page (refresh_saves)
         self.app = self.backend.app
         self.ini_new = self.backend.new_install
         self.tk = types.SimpleNamespace(TclError=RuntimeError)  # a view whose Qt widgets are gone
@@ -158,6 +168,28 @@ class LinuxPc(PcPage, bbport_profile.ProfileMixin):
             self.port.save_settings(self.app)
         except OSError as error:
             self.tell(tr('Not saved: {}').format(error))
+
+    # ---- the Saves page (bbport_save_manager, saves_page) ----------------------------------------
+    def plays_seamless(self):
+        return False
+
+    def scan_saves(self, game, **options):
+        # savedata-backups: the folders the earlier versions copied the saves into
+        return saves.scan('', game, roots=[self.user_dir() / 'savedata-backups'], **options)
+
+    def game_names(self):
+        app = self.backend.app
+        return character.names(Path(app.get('game_dir') or '').expanduser(),
+                               app.get('language') or str(self.port.system_game_language()))
+
+    def to_recycle_bin(self, path):
+        return QFile(str(path)).moveToTrash()
+
+    def open_path(self, path):
+        self.window.open_folder(Path(path))
+
+    def show_backup(self, item):
+        self.open_path(item.path.parent)
 
     # ---- the recommendation in this port's settings ----------------------------------------------
     def port_entries(self, entries):

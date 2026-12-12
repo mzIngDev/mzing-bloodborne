@@ -342,6 +342,7 @@ DEFAULTS = {
     "pad_lightbar_colour": "#b00000",
     "saves_auto_backup": False,
     "saves_auto_backup_keep": 5,
+    "exit_backup": False,  # and one after the game closes (play)
 }
 
 # bbport.ini keys the launcher edits; the rest of the file is kept.
@@ -371,6 +372,7 @@ INI_DEFAULTS = {
     "button_prompts": "auto",
     "mouse_look": "1",
     "mouse_sensitivity": "1.00",
+    "mouse_sensitivity_y": "1.00",
     "mouse_invert_y": "0",
     "mouse_invert_x": "0",
     "menu_pad_hold_ms": "800",
@@ -5046,6 +5048,25 @@ class LauncherApp(Adw.Application):
         window.present()
 
 
+def backup_saves(settings, reason):
+    """The shared launcher's copy of the saves, before the game ("auto") or after it ("exit"), where its Saves page
+    lists them (bbport_saves: the Windows port's, beside the shared launcher in the package). Told in the log; a
+    failed copy never keeps the game from starting."""
+    for folder in (PORT_DIR / "launcher_qt", PORT_DIR.parent / "windows" / "launcher"):
+        if str(folder) not in sys.path:
+            sys.path.append(str(folder))
+    try:
+        import bbport_saves
+        made = bbport_saves.auto_backup(Path(settings["user_dir"] or DATA_DIR / "user").expanduser(),
+                                        settings["game_dir"], max(1, int(settings["saves_auto_backup_keep"])),
+                                        reason=reason)
+    except Exception as error:
+        print(f"Launcher: could not back up the saves: {error}", flush=True)
+        return
+    if made:
+        print(f"Launcher: saves backed up in {made}", flush=True)
+
+
 def play():
     """--play: the game with the saved settings, no window (Steam Deck game mode)."""
     settings = load_settings()
@@ -5064,7 +5085,17 @@ def play():
     # against the system's. Steam keeps the original in SYSTEM_LD_LIBRARY_PATH.
     if "SYSTEM_LD_LIBRARY_PATH" in env:
         env["LD_LIBRARY_PATH"] = env["SYSTEM_LD_LIBRARY_PATH"]
-    os.execvpe("bash", ["bash", str(PORT_DIR / "run.sh")], env)
+    if settings["saves_auto_backup"]:
+        backup_saves(settings, "auto")
+    command = ["bash", str(PORT_DIR / "run.sh")]
+    if not settings["exit_backup"]:
+        os.execvpe("bash", command, env)
+    game = subprocess.Popen(command, env=env)
+    for number in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):  # stopping this stops the game, as without it
+        signal.signal(number, lambda received, _frame: game.send_signal(received))
+    code = game.wait()
+    backup_saves(settings, "exit")
+    return code if code >= 0 else 128 - code
 
 
 def play_coop():
@@ -5085,6 +5116,8 @@ def play_coop():
     os.chdir(PORT_DIR)
     layout, sound = settings["coop_layout"], settings["coop_sound_first_only"]
     display = settings.get("coop_display", "")
+    if settings["saves_auto_backup"]:
+        backup_saves(settings, "auto")
     first = subprocess.Popen(["bash", str(PORT_DIR / "run.sh")], env=bbport_coop.player_environment(
         game_environment(settings), 1, players, controllers[0], layout, sound, display=display))
     others, readers = {}, []
@@ -5112,6 +5145,8 @@ def play_coop():
         readers.append(threading.Thread(target=relay, args=(player, others[player]), daemon=True))
         readers[-1].start()
     code = first.wait()
+    if settings["exit_backup"]:
+        backup_saves(settings, "exit")
     for reader in readers:
         reader.join()
     return code
