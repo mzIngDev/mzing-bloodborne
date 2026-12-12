@@ -209,7 +209,7 @@ class SavesPage:
             found = saves.backup_characters(item).values()
             who = ', '.join(f'{c.name} ({level} {c.level})' for c in found) if found else ', '.join(item.names)
             more = QToolButton()
-            more.setText('⋯')
+            more.setText('…')
             more.setObjectName('round')
             more.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
             menu = QMenu(more)
