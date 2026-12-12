@@ -26,3 +26,6 @@
 [submodule "windows/gpu/third_party/xbyak"]
 	path = windows/gpu/third_party/xbyak
 	url = https://github.com/herumi/xbyak.git
+[submodule "linux/gpu/third_party/librecompachievements"]
+	path = linux/gpu/third_party/librecompachievements
+	url = https://github.com/RecompAchievements-org/librecompachievements

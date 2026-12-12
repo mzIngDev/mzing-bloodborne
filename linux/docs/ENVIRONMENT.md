@@ -145,6 +145,7 @@ What players and the launchers set. The menu, bbport.ini and the launcher write 
 | `BB_PAD_MOTION` | =0 / 1: motion sensor emulation (over bbport.ini pad_motion) |
 | `BB_PATCHES` | =name,...: extra patches by name (patches.py) |
 | `BB_PROCESS_PRIORITY` | =normal / above / high: process priority on Windows (default above) |
+| `BB_RCA_ACHIEVEMENTS` | =1: RecompAchievements, the game's trophies earn the account's achievements (the launcher's switch; needs an account linked in the launcher) |
 | `BB_REACTIVE` | =1: FSR reactive mask (the menu's) |
 | `BB_REACTIVE_MAX` | reactive mask maximum (the menu's) |
 | `BB_REACTIVE_SCALE` | reactive mask scale (the menu's) |
@@ -415,7 +416,7 @@ Defaults to change on a machine where they misbehave, workarounds, and switches 
 | `BB_VULKANINFO` | path of vulkaninfo for the launcher |
 | `BB_WORK_RETIRED` | =0: the recording thread and fences do not wait for retired work |
 
-## Diagnostics (283)
+## Diagnostics (287)
 
 Logs, dumps, traces, probes and experiments, for finding bugs. Most cost frame time; none is meant for playing.
 
@@ -614,6 +615,10 @@ Logs, dumps, traces, probes and experiments, for finding bugs. Most cost frame t
 | `BB_PRESET_FILE` | =file: 'preset [output [upscaler [aspect]]]' read about once a second (scripted tests) |
 | `BB_PRODUCER_CHECK` | =1: command producer checks (the launcher's crash diagnostics) |
 | `BB_PROMPT_TRACE` | =1: key guide icon textures found for button prompts |
+| `BB_RCA_API_URL` | =URL: RecompAchievements against a test platform (the SDK's mock server, a local copy); only then BB_RCA_GAME_ID and BB_RCA_GAME_KEY apply |
+| `BB_RCA_GAME_ID` | =ID: the game ID on the BB_RCA_API_URL platform |
+| `BB_RCA_GAME_KEY` | =key: the game key on the BB_RCA_API_URL platform (a test key, never the release one) |
+| `BB_RCA_TEST` | =id,id...: those trophies handed to RecompAchievements once at start, as if the game unlocked them (with BB_RCA_API_URL) |
 | `BB_READBACK_LOG` | =path: the newest GPU-written bindings behind readbacks |
 | `BB_READ_SAMPLE` | =spec: sampling of which guest memory the CPU reads |
 | `BB_RECORDER_TRACE` | =1: most frequent command buffer callers every 2000 calls |
@@ -758,7 +763,7 @@ Passed between the launchers, run.py / run.sh and the game. Not meant to be set 
 | `BB_USER_DIR` | the user folder (saves, settings; set by run.py) |
 | `BB_VBLANK_HZ` | =N (default 60, 0: 480): the guest vblank rate (1000 for uncapped; set by run.py) |
 
-## Build (15)
+## Build (16)
 
 Read by the build and packaging scripts only.
 
@@ -779,4 +784,5 @@ Read by the build and packaging scripts only.
 | `BB_PGO` | =generate / use: profile-guided optimization (CMake option) |
 | `BB_PGO_DIR` | the PGO profile folder (CMake option) |
 | `BB_PUBLISH_BRANCH` | =1: tools/publish_guide.sh publishes the players' guide from a branch other than main |
+| `BB_RCA_GAME_KEY_FILE` | =path: the file with RecompAchievements' game key, for a release build (build.sh, packaging/appimage-in-arch.sh) |
 
