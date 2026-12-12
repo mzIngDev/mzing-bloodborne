@@ -201,13 +201,6 @@ class ReadOnlyIniTests(Folder):
         self.assertIn('cannot be written', textfile.REPAIRS[0])
         self.assertIn('sharpness=0.50', textfile.REPAIRS[0])
 
-    def test_the_output_reaches_the_launcher_line_by_line(self):
-        out, err = (io.TextIOWrapper(io.BytesIO()) for _ in range(2))
-        with mock.patch.dict(sys.modules, msvcrt=mock.Mock()), mock.patch.object(sys, 'stdout', out), \
-                mock.patch.object(sys, 'stderr', err):
-            L.attach_stdio()
-        self.assertTrue(out.line_buffering and err.line_buffering)
-
     def test_play_bloodborne_exe_starts_the_game_anyway(self):
         self.read_only('upscaler=fsr3\n')  # no fsr411_backend: --play adds it
         user = self.folder / 'user'
@@ -227,6 +220,15 @@ class ReadOnlyIniTests(Folder):
         self.assertIn('fsr411_backend=vk', log)
         self.assertIn('Game: started', log)
         self.assertEqual(self.ini.read_text(encoding='utf-8'), 'upscaler=fsr3\n')
+
+
+class OutputTests(unittest.TestCase):
+    def test_the_output_reaches_the_launcher_line_by_line(self):
+        out, err = (io.TextIOWrapper(io.BytesIO()) for _ in range(2))
+        with mock.patch.dict(sys.modules, msvcrt=mock.Mock()), mock.patch.object(sys, 'stdout', out), \
+                mock.patch.object(sys, 'stderr', err):
+            L.attach_stdio()
+        self.assertTrue(out.line_buffering and err.line_buffering)
 
 
 class BenchmarkBackupTests(Folder):
