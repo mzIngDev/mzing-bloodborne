@@ -292,6 +292,20 @@ class WindowsInput:
         outer.addWidget(close, 0, Qt.AlignmentFlag.AlignRight)
         return dialog
 
+    def ab_swap_row(self, o):
+        """Cross on the gamepad's circle button and circle on cross: two bindings at once."""
+        switch = Switch(self.ab_swapped())
+        self.ab_switch = switch  # the buttons' editor turns it as the two change
+
+        def toggled(on):
+            self.saved(lambda: (self.ini.set_controller('cross', 'circle' if on else 'cross'),
+                                self.ini.set_controller('circle', 'cross' if on else 'circle')))
+        switch.toggled.connect(toggled)
+        return Row(o.label, o.help, switch)
+
+    def ab_swapped(self):
+        return (self.ini.controller.get('cross'), self.ini.controller.get('circle')) == ('circle', 'cross')
+
     def keys_editor(self):
         slots = {}  # output -> ([buttons], warning)
 
@@ -373,6 +387,10 @@ class WindowsInput:
 
         def set_button(output, name):
             self.saved(lambda: self.ini.set_controller(output, name))
+            if getattr(self, 'ab_switch', None) is not None:
+                self.ab_switch.blockSignals(True)
+                self.ab_switch.setChecked(self.ab_swapped())
+                self.ab_switch.blockSignals(False)
             refresh()
 
         def capture(output):

@@ -1,5 +1,5 @@
-Bloodborne (bbport) for Windows
-===============================
+mzing - Bloodborne for Windows
+==============================
 
 No game files are included. You need your own decrypted dump of Bloodborne, any retail edition
 (US CUSA00900, EU CUSA00207, the Game of the Year editions such as CUSA03173, ...): the folder
@@ -19,24 +19,20 @@ Requirements
 
 Starting
 - Bloodborne.exe opens the launcher. The first time it opens on Setup: choose your game folder
-  there, then press PLAY. The "Play" page checks the game version, saves,
-  graphics card and FSR 4 assets. The pages marked EXPERT in the side bar (All graphics, Game
-  files, Cheats, Your PC, Advanced) appear with the "Expert view" switch at its bottom; the game
-  folder can be changed later on "Game files".
+  there, then press Play.
 - Play Bloodborne.exe starts the game straight away with the settings saved in the launcher,
   without opening it. Set things up once in Bloodborne.exe, then use Play Bloodborne.exe (or a
-  shortcut to it, or "Add to Steam" on "Launcher customization"). If no game folder is chosen
+  shortcut to it, or Setup -> "Add to Steam"). If no game folder is chosen
   yet it opens the launcher. Bloodborne.exe --play does the same. The log goes to
   user\last_run.log.
-- Launcher customization -> "Desktop shortcut" puts Bloodborne on the desktop.
-- Updates: when a new version is out, the launcher shows it at the bottom left; "Update"
+- Setup -> "Shortcut" puts Bloodborne on the desktop or in the Start menu.
+- Updates: when a new version is out, the launcher says so when it opens; "Update"
   downloads and installs it and opens the launcher again (saves, settings and mods are kept).
-  Advanced -> "Check for updates" checks by hand.
-- Launcher customization -> "Launcher language": English, Russian, Arabic, Spanish, Portuguese,
+- Setup -> "Launcher language": English, Russian, Arabic, Spanish, Portuguese,
   French, German, Italian, Polish, Turkish, Chinese, Japanese, Korean (default: the Windows
   language).
-- Gameplay -> "Text language" and "Voice language" are separate. Brazilian Portuguese
-  text uses the game's porbr files; voice tracks can use a different language. "As in the game"
+- Setup -> "Game language" and "Voices" are separate. Brazilian Portuguese
+  text uses the game's porbr files; voice tracks can use a different language. "As the game picks"
   keeps the original voice selection. A missing translated file falls back to the original.
 - In the game, Insert (or L3+R3 on a gamepad) opens the port's menu (upscaler, resolution,
   effects). Keyboard: WASD move, arrows camera, Space Cross, Left Shift Circle, E Square,
@@ -50,54 +46,47 @@ Data
 - Generated files (prepared game image, patches): out\.
 
 Online play (beta)
-- In the launcher open "Online play" and tick "Play online". You play on SuperMedo Server:
-  sign in with Discord, or with your Online ID and password, or make a free account there.
-  Press "Test connection", then PLAY and choose online at the title screen.
-- Messages, bloodstains and ghosts come from SuperMedo Server's game server.
-  Everyone in a session needs game version 1.09 and the same server.
-- For help with online play ask in Help & Support on our forum
-  (https://forum.bbport.de/t/help-support) or on our Discord server
-  (https://discord.gg/WtYT4fXhEN).
+- In the launcher open "Multiplayer" and turn on "Play online". You play on the Mz Server
+  (bb.mzing.dev): make an account from that page and sign in, then press Play and choose online
+  at the title screen. Other servers can be chosen on the same page.
+- Everyone in a session needs game version 1.09 and the same server.
 
 Cheats
-- The "Cheats" page (expert view) has cheats (never die, enemies do not see or hear you,
+- The "Advanced" page has cheats (never die, enemies do not see or hear you,
   Rally never fades, control the targeted enemy) and gameplay tweaks (no Rally, camera further
   away, no camera auto-rotation, run with less stick tilt, ragdoll physics, the Japanese/Asian
   button layout: Circle confirms and interacts, Cross cancels and dodges, and the button icons
   follow). They are game patches for 1.09, applied when the game starts.
 
 Problems
-- Help checks the game folder and this PC and has the known problems with their fixes; after a
-  game that ended with an error it names the cause its log shows.
-- Black screen at start: Help -> "Only a black screen" -> "Clear the shader cache", then start
+- Black screen at start: Advanced -> "Shader cache" -> "Clear", then start
   again (the first minutes stutter while the cache is rebuilt).
-- Help -> "Save a report" makes the zip the helpers ask for (the log, the settings without
-  passwords, this PC): attach it to any bug report. Ask for help in a new topic in Help &
-  Support on https://forum.bbport.de/t/help-support (Help -> "Open the forum").
+- Advanced -> "Save a report" makes a zip for asking for help (the log, the settings without
+  passwords, this PC): attach it to a bug report on https://github.com/mzIngDev/mzing-bloodborne/issues.
 
 Upscaling
 - FSR 4.1.1 (experimental): choose FSR 4.1.1 in Upscaler, then AMD DX12 or
-  Vulkan (fsr4vk) on "All graphics", and press PLAY. A method
+  Vulkan (fsr4vk) on "Graphics", and press Play. A method
   change applies at the next game start. AMD DX12 uses the included original AMD
   runtime through a shared GPU-fence bridge. Vulkan uses the included fsr4vk INT8
-  provider with the AMD Windows fix. All graphics -> Download fsr4vk repairs missing
+  provider with the AMD Windows fix. Graphics has the download that repairs missing
   or changed files (about 14 MB). Files in fsr4vk\ survive launcher updates.
   Existing profiles keep their saved method; new AMD profiles default to DX12.
   Standard outputs up to 3840 x 2160 were tested. See docs\FSR411_WINDOWS.md
   for hardware requirements and validation; these providers need no Linux setup.
-- DLSS: NVIDIA GeForce RTX 20 series or newer with a current driver (All graphics ->
+- DLSS: NVIDIA GeForce RTX 20 series or newer with a current driver (Graphics ->
   Upscaler -> DLSS, or the in-game menu). On other GPUs the option is greyed out.
-- All graphics -> "Motion-vector cache (experimental)" is off by default. With FSR and
+- Graphics -> "Motion-vector cache (experimental)" is off by default. With FSR and
   object motion vectors enabled, it can reuse render targets to reduce GPU waits,
   at the cost of additional VRAM. Applies at the next game start, including shortcuts.
   See docs\OBJECT_MOTION_CACHE.md for comparison steps. The published test.2 build
   retains its earlier automatic-cache behavior.
 - FSR 3.1 works on every GPU. FSR 4 needs its assets in fsr4_shaders\ (included in this
-  package, or All graphics -> "Download FSR 4 assets"); GPUs without the required shader
+  package, or downloaded from Graphics); GPUs without the required shader
   features fall back to FSR 3.1 by themselves.
 
 Frame generation
-- All graphics -> Frame generation offers AMD ML-FG 4.0.1 on a supported RX 9000,
+- Graphics -> Frame generation offers AMD ML-FG 4.0.1 on a supported RX 9000,
   alongside the existing FSR 3.1 and DLSS methods. ML-FG generates one intermediate
   image per game frame (2x, SDR). The launcher checks the selected GPU, Windows 11,
   driver/runtime and GPU sharing; an unsupported saved selection falls back to FSR 3.1.
@@ -106,7 +95,7 @@ Frame generation
 
 Mods and patches
 - Put each mod in its own folder under mods\ (dvdroot_ps4\..., or chr\, parts\, ... directly);
-  enable and order them on "Mods & patches". The game files are never changed. Without Windows
+  enable and order them on "Mods". The game files are never changed. Without Windows
   Developer Mode the port links folders with junctions and files with hard links; when the game
   is on another drive, the temporary mod view is made next to the game folder.
 - Third-party patches: shadPS4/GoldHEN XML files for 1.09 in patches\.

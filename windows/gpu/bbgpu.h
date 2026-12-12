@@ -36,6 +36,9 @@ typedef int (*BbGpuEventFilter)(const void *sdl_event, void *sdl_window);
 void bbgpu_add_event_filter(BbGpuEventFilter filter);
 /* bbport-pc: the live field of view's hooks in the game's camera (bbport_live_fov.cpp), image mapped. */
 int bbgpu_live_fov_install(unsigned char *image);
+/* The controller's stick options of bbport.ini as they are now (bbport_live_fov.cpp): swap the sticks,
+ * invert the camera stick's X, its Y, even camera speed on diagonals. */
+void bbgpu_pad_options(int out[4]);
 void bbgpu_overlay_banner(const char *utf8);
 /* Called first by the loader's SIGSEGV handler: 1 when a GPU page-tracking fault was handled. */
 int bbgpu_handle_fault(void *ucontext, void *address);

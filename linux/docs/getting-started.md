@@ -13,10 +13,10 @@
 
 ## First launch
 
-1. Download `Bloodborne-bbport-x86_64.AppImage` from the
-   [latest release](https://github.com/ayozetr/bloodborne_linux/releases/latest).
+1. Download `mzing-bloodborne-x86_64.AppImage` from the newest `-linux`
+   [release](https://github.com/mzIngDev/mzing-bloodborne/releases).
 2. Make it executable (in a file manager: *Properties → Permissions → Allow executing*, or
-   `chmod +x Bloodborne-bbport-x86_64.AppImage`) and run it.
+   `chmod +x mzing-bloodborne-x86_64.AppImage`) and run it.
 3. In the launcher, choose your **game folder**: the one with `eboot.bin` in it.
 4. Press **Play**.
 

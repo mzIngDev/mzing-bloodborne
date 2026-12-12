@@ -532,6 +532,14 @@ NOTES['1.9.9'] = (
         'could hide the NVIDIA card ("no graphics card found").',
      ])])
 
+NOTES['0.1.6-windows.1'] = (
+    None,
+    [('Controller', [
+        'New on Controls: swap the sticks, invert the camera sideways or up and down, the speed of the stick camera '
+        '(0.25 to 2), the dead zone, even camera speed on diagonals, A and B swapped, and the light bar colour '
+        '(DualShock 4 and DualSense).',
+        'The stick and camera options are also in the in-game menu (Insert or L3 + R3) and apply at once.',
+     ])])
 NOTES['0.1.5-windows.1'] = (
     None,
     [('In the game', [

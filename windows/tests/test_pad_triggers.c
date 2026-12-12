@@ -14,6 +14,7 @@ void bbgpu_prompts_configure_pad(const char *const *buttons,int count) { (void)b
 void bbgpu_prompts_configure(const char *const *inputs,int count) { (void)inputs;(void)count; }
 int bbgpu_input_reload_requested(void) { return 0; }
 void bbgpu_input_note_read(void) {}
+void bbgpu_pad_options(int out[4]) { memset(out,0,4*sizeof(*out)); }
 uintptr_t runtime_lookup(const RuntimeExport *table,size_t count,const char *name) {
     (void)table;(void)count;(void)name;return 0;
 }

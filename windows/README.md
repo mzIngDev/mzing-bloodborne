@@ -9,7 +9,7 @@ The original PlayStation 4 game runs directly on your PC: its own x86-64 code ru
 and the graphics are translated to Vulkan. No emulator window, no setup scripts: unpack the zip,
 start `Bloodborne.exe`, pick your game folder and press **PLAY**.
 
-**[Download the latest version](../../releases/latest)**
+**[Download the latest version](https://github.com/mzIngDev/mzing-bloodborne/releases/latest)**
 
 > **No game files are included.** You need your own decrypted dump of Bloodborne, any retail
 > edition (US CUSA00900, EU CUSA00207, the Game of the Year editions such as CUSA03173, ...),
@@ -19,27 +19,19 @@ start `Bloodborne.exe`, pick your game folder and press **PLAY**.
 
 ## Features
 
-- **Online play (beta):** messages, bloodstains and wandering ghosts from other hunters through
-  [SuperMedo Server](https://bbport.de/server/), and bells and summons through a shadNet
-  server (SupermMedos's public one by default).
+- **Online play (beta):** messages, bloodstains and wandering ghosts from other hunters on the
+  Mz Server (bb.mzing.dev) by default, with bells, summons and BBSC seamless co-op; Seamless Hunt
+  and other servers can be chosen.
 - **Launcher with every setting in one window**, in 13 languages: English, Arabic, Russian,
   Spanish, Portuguese, French, German, Italian, Polish, Turkish, Chinese, Japanese, Korean.
-- **Simple or expert view:** the simple view shows the pages a player needs and sets everything
-  technical by itself; the expert view adds every option. A switch at the bottom of the side bar.
 - **Your goal instead of graphics jargon:** Smooth (up to 120 FPS), Balanced (60 FPS, the best
   picture) or Quiet (60 FPS, less work for the card); the settings for it come from your
   hardware, rated like the hardware check on [bbport.de](https://bbport.de/install/), each with
-  its reason, and "Measure on this PC" checks them in the game.
-- **Search** (Ctrl+F): settings and help by your own words ("stutters", "black screen",
-  "controller").
+  its reason.
 - **Saves from other versions:** characters from shadPS4, Awaken's port or a PS4 export
   are found and imported (your own saves are backed up first).
-- **Problems named before and after you play:** the launcher checks your installation (a clean 1.09
-  `eboot.bin`, a complete game folder, the page file, the port's location) and shows the fix step by
-  step; after a crash it names the cause from the log. "Save a report" (Advanced) makes a zip.
-- **Game tests:** the launcher plays a fixed scene by itself and measures it, to find the best
-  settings for 60, 90 or 120 FPS, to compare one setting with screenshots side by side, or to
-  test a beta for crashes over hours; the report has every chart and the logs.
+- **When something fails:** "Check the game files" (Advanced) compares your dump with the clean 1.09,
+  and "Save a report" makes a zip with the log and your PC's details, without passwords.
 - **Updates from the launcher:** when a new version is out it tells you, and **Update**
   installs it. Your saves, settings and mods are kept.
 - **NVIDIA DLSS** on GeForce RTX cards (RTX 20 series and newer).
@@ -48,12 +40,12 @@ start `Bloodborne.exe`, pick your game folder and press **PLAY**.
   generation. [Requirements, implementation and measurements](docs/ML_FRAME_GENERATION_WINDOWS.md).
 - **Unlocked frame rate** with a frame cap (up to 120 by default), or 30/60/90 FPS.
 - **Output resolutions** from 720p to 4K, presets from Native AA to Ultra Performance.
-- **Cheats page:** never die, stealth, silent footsteps, Rally that never fades, enemy control,
+- **Cheats and tweaks:** never die, stealth, silent footsteps, Rally that never fades, enemy control,
   and gameplay tweaks (camera distance, no camera auto-rotation, easier running, ragdoll
   physics, the Japanese/Asian button layout with Circle to confirm and Cross to dodge).
 - **Game effects** on and off: chromatic aberration, depth of field, motion blur, SSAO, the
   game's own AA, dynamic light shadows, screen-space reflections, model detail.
-- **Field of view** from 30 to 90 degrees (the game has 43), for every camera of the game.
+- **Field of view** wider than the game's, for every camera, changed while you play.
 - **Mute in the background:** optionally silent while the game window is not in focus; the
   mouse is released then too.
 - **Mods and third-party patches**, loaded without changing your game files.
@@ -61,6 +53,8 @@ start `Bloodborne.exe`, pick your game folder and press **PLAY**.
 - **Add to Steam** puts the game in your Steam library in one click.
 - **`Play Bloodborne.exe`** starts the game straight away with your saved settings (good for a
   desktop shortcut).
+- **Controller options:** swap or invert the sticks, the stick camera's speed, dead zone, A and B
+  swapped, light bar colour, and a controller test.
 - **Controller and keyboard**, an in-game settings menu (Insert or L3+R3), name entry on
   screen, a desktop shortcut, and a button to clear the shader cache.
 - **Keyboard and mouse:** remap keys and buttons on the Controls page (up to three per action), key combinations such as
@@ -84,7 +78,7 @@ Nothing else to install: everything the game needs is in the zip.
 
 ## How to play
 
-1. Download the zip from [Releases](https://github.com/Supermedo/bloodborne_pc/releases/latest)
+1. Download `mzing-bloodborne-windows-x64.zip` from [Releases](https://github.com/mzIngDev/mzing-bloodborne/releases/latest)
    and unpack it anywhere.
 2. Start `Bloodborne.exe`. The first time it opens on **Setup**: choose your game folder (the
    one with `eboot.bin`).
@@ -94,7 +88,7 @@ Nothing else to install: everything the game needs is in the zip.
 Asia) already have The Old Hunters. With a base-game dump (US CUSA00900, EU CUSA00207, ...),
 also dump your add-ons: each is a folder named like `SPEXPANSIONDLC03` with only
 `sce_sys` inside, since their data ships with the 1.09 update. Put them in one folder and choose
-it as **DLC folder** on **Game files** (expert view), or copy them to `user\addcont\<title id>\` (the
+it as **Add-ons folder** on **Setup**, or copy them to `user\addcont\<title id>\` (the
 layout shadPS4 and bbport use).
 
 In the game, **Insert** (or **L3+R3** on a controller) opens the settings menu. The game's own
@@ -113,7 +107,7 @@ made for shadPS4 can be copied over it), including mouse look: see [docs/INPUT.m
 - Some AMD graphics cards may still crash when the game world loads; please send
   `user\last_run.log` if yours does.
 - Online play is new. Messages, bloodstains, ghosts and summons with the bells work on the
-  default server; please report how it goes on Discord.
+  default server; please report how it goes.
 - Keep the frame cap at 120 or lower. The sprint that stayed at half speed above 90 FPS is
   fixed, but the game's own timing above 120 FPS has not been checked everywhere.
 - Intel 2nd and 3rd generation processors run with translated instructions (best effort):
@@ -121,10 +115,9 @@ made for shadPS4 can be copied over it), including mouse look: see [docs/INPUT.m
 
 ## Problems and feedback
 
-Ask in [Help & Support](https://forum.bbport.de/t/help-support) on the community forum or on the
-[Discord server](https://discord.gg/WtYT4fXhEN), or open an [issue](https://github.com/Supermedo/bloodborne_pc/issues) and attach
+Open an [issue](https://github.com/mzIngDev/mzing-bloodborne/issues) and attach
 `user\last_run.log` from the game folder, with your graphics card and what happened.
-If the game shows only a black screen, try **Advanced → Clear shader cache** first.
+If the game shows only a black screen, try **Advanced → Shader cache → Clear** first.
 Crashes on AMD RDNA2 cards, slow FSR 4 and online errors are collected in
 [docs/WINDOWS_TROUBLESHOOTING.md](docs/WINDOWS_TROUBLESHOOTING.md).
 

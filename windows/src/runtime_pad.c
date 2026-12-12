@@ -112,6 +112,16 @@ static uint64_t pad_state(SDL_Gamepad *p, uint32_t was_pushed, uint32_t *pushed)
     return held;
 }
 
+/* BB_PAD_LIGHTBAR=RRGGBB (the launcher's "Controller light bar colour"): every pad with a light bar shows
+ * that colour; unset, SDL's own. From the Linux port (runtime_pad/gamepad.c). */
+static void set_lightbar(SDL_Gamepad *pad) {
+    const char *v=getenv("BB_PAD_LIGHTBAR");
+    if (!v || strlen(v)!=6 || strspn(v,"0123456789abcdefABCDEF")!=6) return;
+    const unsigned long c=strtoul(v,NULL,16);
+    printf("Runtime: light bar #%s on %s%s\n",v,SDL_GetGamepadName(pad),
+           SDL_SetGamepadLED(pad,(Uint8)(c>>16),(Uint8)(c>>8),(Uint8)c) ? "" : " (it has none, or SDL cannot set it)");
+}
+
 /* Closes the gamepads that are gone and opens the new ones (only the first with BB_PAD_FOLLOW=0). */
 static void pad_scan(void) {
     for (int i=0; i<pad_slot_count;) {
@@ -131,6 +141,7 @@ static void pad_scan(void) {
         if (!p) continue;
         PadSlot *s=&pad_slots[pad_slot_count++];
         s->pad=p; s->id=ids[k];
+        set_lightbar(p);
         s->held=pad_state(p,0,&s->pushed);  /* held at connection: not a press */
         if (!pad_follow) break;
     }
@@ -447,6 +458,44 @@ static int apply_deadzone(int value, int inner, int outer) {
     return value<0 ? -(int)scaled : (int)scaled;
 }
 
+/* BB_PAD_DEADZONE=<0..126> (the launcher's "Stick dead zone"; unset: input.ini's analog_deadzone, per
+ * axis as before): the stick's length, not each axis, is held to it, so a push close to one axis keeps
+ * the other one's part. From the Linux port (runtime_pad/calibration.c). */
+static int round_deadzone(void) {
+    static int inner=-2;
+    if (inner==-2) {
+        const char *v=getenv("BB_PAD_DEADZONE");
+        inner=v && *v ? atoi(v) : -1;
+        if (inner>126) inner=126;
+    }
+    return inner;
+}
+static void stick_deadzone_round(int *x, int *y, int inner, int outer) {
+    const double length=hypot(*x,*y);
+    if (length<=inner) { *x=*y=0; return; }
+    if (outer<=inner) outer=127;
+    const double edge=127.0/fmax(abs(*x),abs(*y)); /* the scale that reaches the square's edge */
+    const double scale=fmin(127.0*(length-inner)/(outer-inner)/length,edge);
+    *x=(int)lround(*x*scale);
+    *y=(int)lround(*y*scale);
+}
+static void stick_deadzone(int *x, int *y, const AxisDeadzone *dz) {
+    const int inner=round_deadzone();
+    if (inner>=0) { stick_deadzone_round(x,y,inner,dz->outer); return; }
+    *x=apply_deadzone(*x,dz->inner,dz->outer);
+    *y=apply_deadzone(*y,dz->inner,dz->outer);
+}
+/* pad_camera_diagonal=1: the game turns in proportion to the camera stick up to ~96% of its reach, and
+ * then switches to a fast turn sideways, on diagonals too. Between 20 and 80 degrees from horizontal the
+ * stick is pulled in to 93%, so the fast turn stays straight sideways. Measured for the Linux port
+ * (runtime_pad/sample.c camera_diagonal, its issue #7). */
+static void camera_diagonal(int *x, int *y) {
+    const double reach=hypot(*x,*y)/127.0, ax=abs(*x), ay=abs(*y);
+    if (reach<0.94 || ay<=ax*0.364 || ay>=ax*5.67) return; /* tan 20 and tan 80 degrees */
+    *x=(int)lround(*x*0.93/reach);
+    *y=(int)lround(*y*0.93/reach);
+}
+
 /* MIX-004 / DZN-001: combine the destination trigger's bindings before deadzone.
  * A key/button contributes a full press; a later idle axis must not overwrite it.
  * Config limits use 1..127, scaled to the trigger's 0..255 range. Keep the default
@@ -742,16 +791,21 @@ static void sample_host(PadData *d) {
                              axis_output_value(&host,cfg,OUT_AXIS_RIGHT_Y_PLUS,1),last_wins,now_sample);
     hold_stick_on_release(&left_release,&lx,&ly,cfg->stick_release_delay_ms,now_sample);
     shape_digital_stick(&left_shape,&lx,&ly,cfg->stick_circular,cfg->stick_turn_rate,now_sample);
-    lx+=axis_output_value(&host,cfg,OUT_AXIS_LEFT_X,1);
-    ly+=axis_output_value(&host,cfg,OUT_AXIS_LEFT_Y,1);
-    rx+=axis_output_value(&host,cfg,OUT_AXIS_RIGHT_X,1);
-    ry+=axis_output_value(&host,cfg,OUT_AXIS_RIGHT_Y,1);
+    /* The controller's sticks, swapped and inverted as bbport.ini asks; the keys keep their own directions. */
+    int options[4]; bbgpu_pad_options(options);
+    const int swap=options[0] ? 2 : 0;
+    const int stick[4]={axis_output_value(&host,cfg,OUT_AXIS_LEFT_X,1),axis_output_value(&host,cfg,OUT_AXIS_LEFT_Y,1),
+                        axis_output_value(&host,cfg,OUT_AXIS_RIGHT_X,1),axis_output_value(&host,cfg,OUT_AXIS_RIGHT_Y,1)};
+    const int look_x=stick[2-swap], look_y=stick[3-swap];
+    lx+=stick[swap];
+    ly+=stick[swap+1];
+    rx+=options[1] ? -look_x : look_x;
+    ry+=options[2] ? -look_y : look_y;
     lx=lx<-127?-127:lx>127?127:lx; ly=ly<-127?-127:ly>127?127:ly;
     rx=rx<-127?-127:rx>127?127:rx; ry=ry<-127?-127:ry>127?127:ry;
-    lx=apply_deadzone(lx,cfg->deadzone[DEADZONE_LEFT_STICK].inner,cfg->deadzone[DEADZONE_LEFT_STICK].outer);
-    ly=apply_deadzone(ly,cfg->deadzone[DEADZONE_LEFT_STICK].inner,cfg->deadzone[DEADZONE_LEFT_STICK].outer);
-    rx=apply_deadzone(rx,cfg->deadzone[DEADZONE_RIGHT_STICK].inner,cfg->deadzone[DEADZONE_RIGHT_STICK].outer);
-    ry=apply_deadzone(ry,cfg->deadzone[DEADZONE_RIGHT_STICK].inner,cfg->deadzone[DEADZONE_RIGHT_STICK].outer);
+    stick_deadzone(&lx,&ly,&cfg->deadzone[DEADZONE_LEFT_STICK]);
+    stick_deadzone(&rx,&ry,&cfg->deadzone[DEADZONE_RIGHT_STICK]);
+    if (options[3] && (look_x || look_y)) camera_diagonal(&rx,&ry);
 
     /* CNV-001/MOU-009: the mouse contribution is added after the stick's own deadzone, not
      * before it -- mouse_to_axis's own output-value lerp already keeps small/slow motion from

@@ -180,6 +180,11 @@ struct Values {
     std::atomic<int> display_type{DisplayMonitor};  // mzing: made for PC; TV stays a choice
     /// bbport-pc: camera_fade, characters the camera comes close to turn see-through (bbport_live_fov.cpp).
     std::atomic<bool> camera_fade{true};
+    /// The stick camera's turn speed (bbport_live_fov.cpp OnCameraTurn) and the controller's sticks
+    /// (src/runtime_pad.c, through bbgpu_pad_options). From the Linux port; all at once.
+    std::atomic<float> camera_speed_x{1.0f}, camera_speed_y{1.0f};
+    std::atomic<bool> pad_swap_sticks{false}, pad_invert_look_x{false}, pad_invert_look_y{false},
+        pad_camera_diagonal{false};
     /// FpsMode and frame cap (run.py at start; the launcher passes the same).
     std::atomic<int> fps_mode{FpsUncap};
     std::atomic<int> frame_cap{FrameCapAuto};

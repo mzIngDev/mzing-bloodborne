@@ -43,7 +43,7 @@ MAX_LOG_LINES = 6000
 NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 # mzing's version: the number both ports share, then always -windows.<N>, also the release's tag on GitHub.
 # Up to 0.1.5-windows.1 the tags were windows-v<VERSION>: launchers up to 0.1.4 only find those.
-VERSION = '0.1.5-windows.1'
+VERSION = '0.1.6-windows.1'
 # A beta of VERSION (its number), or 0: shown as 'v1.9.5 beta 1', and the release of VERSION itself is
 # offered as its update.
 BETA = 0
@@ -425,14 +425,17 @@ READOUTS = [('show_fps', ('FPS',)), ('show_frame_times', ('Frame time',)), ('sho
 COUNTER_COLORS = [('1', ('Colour-coded (green, orange, red)',)), ('0', ('Plain (grey)',))]
 # Effects that are taste, not performance: on Picture & performance (the others on All graphics).
 TASTE_EFFECTS = ('effect_chromatic_aberration', 'effect_dof', 'effect_motion_blur')
-INI_FLAGS = {'sharpen', 'camera_fade', 'object_motion', 'object_motion_cache', 'fsr_compatibility_options', 'show_fps', 'mute_unfocused', 'frame_gen_fit_display',
+INI_FLAGS = {'sharpen', 'camera_fade', 'pad_swap_sticks', 'pad_invert_look_x', 'pad_invert_look_y', 'pad_camera_diagonal',
+             'object_motion', 'object_motion_cache', 'fsr_compatibility_options', 'show_fps', 'mute_unfocused', 'frame_gen_fit_display',
              'sharp_ui', *(key for key, _t in READOUTS),
              *(k for k, _t, _o in EFFECTS + EXTRAS + CHEATS + TWEAKS)}
 INI_DEFAULTS = {'upscaler': 'fsr3', 'preset': '1', 'sharpen': '1', 'sharpness': '0.50',
                 'object_motion': '1', **{key: '0' for key, _t in READOUTS}, 'show_fps': '1', 'counter_colors': '1',
                 'output_res': '1920x1080', 'model_lod': '0',
                 'fsr411_backend': 'vk', 'fsr41_version': 'fsr412', 'object_motion_cache': '0', 'fsr_compatibility_options': '0',
-                'live_resolution': '0', 'hud_position': '100', 'sharp_ui': '0', 'fov_scale': '100', 'display': 'monitor', 'camera_fade': '1', 'ui_2k': '0', 'mute_unfocused': '0',
+                'live_resolution': '0', 'hud_position': '100', 'sharp_ui': '0', 'fov_scale': '100', 'display': 'monitor', 'camera_fade': '1',
+                'camera_speed_x': '1.00', 'camera_speed_y': '1.00', 'pad_swap_sticks': '0', 'pad_invert_look_x': '0',
+                'pad_invert_look_y': '0', 'pad_camera_diagonal': '0', 'ui_2k': '0', 'mute_unfocused': '0',
                 'button_prompts': 'auto',
                 'frame_gen': 'off', 'frame_gen_multiplier': '2', 'frame_gen_fit_display': '0',
                 **{key: '1' if on else '0' for key, _t, on in EFFECTS + EXTRAS + CHEATS + TWEAKS}}
@@ -449,6 +452,8 @@ APP_DEFAULTS = {'ui_language': '', 'game_dir': str(PORT_DIR.parent / 'CUSA03173'
                 'on_play': 'stay', 'reopen_after_game': False, 'minimize_to_tray': False, 'discord_status': True,
                 'discord_stats': True,
                 'menu_key': 'Insert', 'menu_pad': 'l3+r3',
+                'pad_deadzone': 1,  # percent; 1 leaves input.ini's analog_deadzone as it is
+                'pad_lightbar': False, 'pad_lightbar_colour': '#b00000',
                 'check_updates': True, 'save_backups': False, 'online': False, 'online_server': 'srv.shadps4.net:31313',
                 'online_webapi': '', 'online_npid': '', 'online_password': '', 'online_upnp': True, 'online_bbsc': True, 'bbsc_options': {}, 'online_relay': False,
                 'online_custom_servers': False, 'supermedo_npid': '', 'supermedo_pass': '', 'party_key': '',
@@ -777,10 +782,11 @@ def ini_repairs(values):
     fixed = {}
     for key, value in values.items():
         good = value
-        if key == 'sharpness':
+        if key in ('sharpness', 'camera_speed_x', 'camera_speed_y'):
+            low = 0.0 if key == 'sharpness' else 0.25
             try:
                 number = float(value.replace(',', '.'))
-                good = value if ',' not in value and 0 <= number <= 2 else f'{min(2.0, max(0.0, number)):.2f}'
+                good = value if ',' not in value and low <= number <= 2 else f'{min(2.0, max(low, number)):.2f}'
             except ValueError:
                 good = INI_DEFAULTS[key]
         elif key in ('preset', 'model_lod', 'hud_position', 'fov_scale', 'frame_gen_multiplier'):
@@ -1482,6 +1488,14 @@ def game_environment(s, graphics=None):
         env['BB_DISCORD_APP_ID'] = DISCORD_APPLICATION_ID
     env['BB_MENU_KEY'] = str(s.get('menu_key') or 'Insert')  # the in-game menu's key and combination
     env['BB_MENU_PAD'] = str(s.get('menu_pad') or 'l3+r3')
+    try:
+        deadzone = min(50, max(0, int(s.get('pad_deadzone', 1))))
+    except (TypeError, ValueError):
+        deadzone = 1
+    if deadzone != 1:  # src/runtime_pad.c: round, over input.ini's analog_deadzone
+        env['BB_PAD_DEADZONE'] = str(round(deadzone * 127 / 100))
+    if s.get('pad_lightbar') and re.fullmatch('#[0-9a-fA-F]{6}', str(s.get('pad_lightbar_colour', ''))):
+        env['BB_PAD_LIGHTBAR'] = s['pad_lightbar_colour'][1:]
     env['BB_EXIT_BACKUP'] = '1' if s.get('exit_backup', False) else '0'
     env['BB_VOICE_LANGUAGE'] = s['voice_language']
     env['BB_JUMP_ON_L3'] = '1' if s.get('jump_on_l3') else '0'  # Nexus Mods 156 (extras/jump_on_l3)

@@ -6,24 +6,26 @@ directly on the CPU and its graphics are translated to Vulkan: it is not an emul
 mzing is a fork of [ayozetr/bloodborne_linux](https://github.com/ayozetr/bloodborne_linux), built on
 [bbport](https://github.com/deadinside28/bloodborne_pc) by deadinside28, with improvements of its own
 (the Mz Server, bb.mzing.dev, by default) and others from the community, taken from pull requests and
-other projects ([credits](docs/CREDITS.md)). **[Download the latest version](../../releases/latest)**
+other projects ([credits](docs/CREDITS.md)). **[Download](https://github.com/mzIngDev/mzing-bloodborne/releases)**: the newest release that ends in `-linux`.
 
 > **No game files are included.** You need your own decrypted dump of Bloodborne with update
 > 1.09, from a retail release ([which ones](docs/COMPATIBILITY.md)). Use a clean dump: one that
 > another emulator has changed can break the HUD and the button prompts. This project is not
 > affiliated with Sony Interactive Entertainment or FromSoftware.
 
-**[The players' guide](https://ayozetr.github.io/bloodborne_linux/)**: installing, playing online and
-seamless co-op, the Steam Deck, and what to do when something goes wrong.
+**Guides**: [getting started](docs/getting-started.md), [playing online](docs/ONLINE.md), [Steam and the Steam
+Deck](docs/steam-deck.md) and [when something goes wrong](docs/TROUBLESHOOTING.md).
 
 ## Features
 
-- **Multiplayer**: online messages, bloodstains, ghosts, bells and summons, on
-  [The Hunter's Dream](https://thehuntersdream.com) or a server of your own; and **Seamless
+- **Multiplayer**: online messages, bloodstains, ghosts, bells and summons, on the
+  Mz Server (bb.mzing.dev), [The Hunter's Dream](https://thehuntersdream.com) or a server of your own; and **Seamless
   Co-op** (experimental), co-op that lasts through deaths, lamps and areas, for up to 5 hunters.
 - **Frame rate unlocked** (up to 120 FPS recommended; the game's movement can break above it)
   or capped at **30, 60 or 90**, and changed while you play from the in-game menu. Resolutions from
   **720p to 4K**, and any **aspect ratio** (4:3 to 32:9 ultrawide, [how](docs/TROUBLESHOOTING.md#the-picture-is-stretched-on-an-ultrawide-screen)).
+- **Settings for your PC:** the launcher rates your hardware and sets the graphics for the goal you
+  choose (smooth, balanced or quiet), with the reason for each setting.
 - **Upscaling:** AMD **FSR 3.1** and **FSR 4**, NVIDIA **DLSS** (GeForce RTX) and TAA, and
   **frame generation** (FSR 3.1, or DLSS on GeForce RTX 40 and newer).
 - **Any controller:** PlayStation, Xbox and Switch pads with their own **button prompts in the
@@ -49,8 +51,8 @@ seamless co-op, the Steam Deck, and what to do when something goes wrong.
 
 ## Getting started
 
-1. Download `Bloodborne-bbport-x86_64.AppImage` from the
-   [latest release](https://github.com/ayozetr/bloodborne_linux/releases/latest).
+1. Download `mzing-bloodborne-x86_64.AppImage` from the newest `-linux`
+   [release](https://github.com/mzIngDev/mzing-bloodborne/releases).
 2. Make it executable and run it.
 3. Choose your game folder (the one with `eboot.bin`) and press **Play**.
 
@@ -61,15 +63,15 @@ Hunters; with the base game, its DLC goes in **Setup → DLC folder** ([how](doc
 
 ## Online play
 
-In the launcher's **Multiplayer → Online** tab, turn on **Play online**, choose a server and press **Test**
-in the **Status** row (every line should get a check mark):
+On the launcher's **Multiplayer** page, turn on **Play online**, choose a server and sign in:
 
-- **Seamless Hunt** (the default): the community server of Seamless Co-op (BBSC), with players on
+- **Mz Server** (the default): bb.mzing.dev, with BBSC seamless co-op. The page opens its registration.
+- **Seamless Hunt**: the community server of Seamless Co-op (BBSC), with players on
   the Windows port. Make an account from the launcher with **Create** ([docs/ONLINE.md](docs/ONLINE.md#seamless-hunt)).
 - **The Hunter's Dream**: sign in with Discord. You play with bbhost's players
   ([docs/ONLINE.md](docs/ONLINE.md#the-hunters-dream-with-bbhosts-players)).
 - **Your own server**: for your group, with Docker and Tailscale ([docs/SERVER.md](docs/SERVER.md)).
-- **Seamless Co-op (BBSC)**, in the same tab: every player needs it, and summons across areas need
+- **Seamless Co-op (BBSC)**, on the same page: every player needs it, and summons across areas need
   its game server, which your own server can run ([docs/ONLINE.md](docs/ONLINE.md#seamless-co-op-bbsc)).
 
 The game always asks at the start whether to play online or offline. If you pick offline, choose **Log In** on
@@ -88,10 +90,10 @@ sudo pacman -S --needed base-devel cmake ninja python python-gobject gtk4 libadw
     robin-map xxhash zydis miniz protobuf nlohmann-json openssl miniupnpc python-pillow ttf-dejavu
 paru -S magic_enum vulkan-memory-allocator xbyak   # from the AUR
 
-git clone --recursive https://github.com/ayozetr/bloodborne_linux
-cd bloodborne_linux
+git clone --recursive https://github.com/mzIngDev/mzing-bloodborne
+cd mzing-bloodborne/linux
 bash build.sh
-python3 launcher/bbport_launcher.py
+python3 ../comun/launcher_qt/mzing_launcher.py   # needs PySide6
 ```
 
 With [Nix](https://nixos.org), `bash build.sh` gets every dependency by itself. DLSS needs
@@ -111,21 +113,12 @@ every pull request, in the same Arch Linux image the releases are built in
 
 ## On Windows
 
-If you need a Windows version, I recommend
-[Supermedo's Windows port](https://github.com/Supermedo/bloodborne_pc) and
-[Awakenchan's LanternEngine](https://github.com/Awakenchan/LanternEngine).
-
-## Support
-
-This fork is built on the port deadinside28 created, but it has a lot of hours of work behind it,
-and above all hours and hours of testing things and hunting down fixes so it runs as well as it
-can. I always try to fix every report as soon as possible, because I know how much this game means
-to some people. If it's useful to you and you'd like to support it, you can on
-[Ko-fi](https://ko-fi.com/ayozetr).
+mzing for Windows is in this same repository: [windows/](../windows/).
 
 ## Credits
 
-Built on [bbport](https://github.com/deadinside28/bloodborne_pc) by deadinside28, with
+mzing is a fork of [ayozetr/bloodborne_linux](https://github.com/ayozetr/bloodborne_linux) (support its
+author on [Ko-fi](https://ko-fi.com/ayozetr)). Built on [bbport](https://github.com/deadinside28/bloodborne_pc) by deadinside28, with
 [shadPS4](https://github.com/shadps4-emu/shadPS4)'s renderer, and with work from many people and
 projects: everyone is in [docs/CREDITS.md](docs/CREDITS.md). It includes code from
 Lantern Engine by Awaken (https://github.com/Awakenchan/LanternEngine). Components and their licenses:

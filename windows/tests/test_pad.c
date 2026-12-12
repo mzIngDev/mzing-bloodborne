@@ -43,6 +43,26 @@ int bbgpu_input_reload_requested(void) {
     return r;
 }
 void bbgpu_input_note_read(void) {}
+static int stub_options[4]; /* swap the sticks, invert the camera's X, its Y, even diagonals */
+void bbgpu_pad_options(int out[4]) { memcpy(out,stub_options,sizeof(stub_options)); }
+
+/* BB_PAD_DEADZONE: round, continuous from its edge, never past the stick's square. Unset: per axis. */
+static void test_round_deadzone(void) {
+    const AxisDeadzone dz={1,127};
+    int x=100, y=3;
+    stick_deadzone(&x,&y,&dz);
+    assert(x==apply_deadzone(100,1,127) && y==apply_deadzone(3,1,127));
+    for (int in=0;in<=126;in+=9) for (int a=-127;a<=127;a+=2) for (int b=-127;b<=127;b+=2) {
+        x=a; y=b;
+        const double length=hypot(a,b);
+        stick_deadzone_round(&x,&y,in,127);
+        assert(abs(x)<=127 && abs(y)<=127 && x*a>=0 && y*b>=0);
+        if (length<=in) assert(!x && !y);
+        if (length>=127.0) assert(abs(x)==127 || abs(y)==127 || hypot(x,y)>=125.5);
+    }
+    x=40; y=4; stick_deadzone_round(&x,&y,20,127); /* close to one axis: the other one's part stays */
+    assert(x>0 && y>0);
+}
 
 static void inject(const char *path, const char *tokens) {
     FILE *f=fopen(path,"w");
@@ -547,6 +567,7 @@ static void test_reload_on_f8(void) {
 
 int main(void) {
     test_binding_evaluation();
+    test_round_deadzone();
     test_combos();
     test_prompt_texts();
     test_socd_and_release_delay();
@@ -613,6 +634,33 @@ int main(void) {
     SDL_UpdateJoysticks();
     SDL_UpdateGamepads();
     assert(pad_read_state(1,&data)==0 && data.touch_count==1 && data.touches[0].x==480);
+
+    /* The launcher's stick options: swapped, inverted, even diagonals. */
+#define STICKS(LX,LY,RX,RY) do { \
+        assert(SDL_SetJoystickVirtualAxis(joystick,SDL_GAMEPAD_AXIS_LEFTX,(LX))); \
+        assert(SDL_SetJoystickVirtualAxis(joystick,SDL_GAMEPAD_AXIS_LEFTY,(LY))); \
+        assert(SDL_SetJoystickVirtualAxis(joystick,SDL_GAMEPAD_AXIS_RIGHTX,(RX))); \
+        assert(SDL_SetJoystickVirtualAxis(joystick,SDL_GAMEPAD_AXIS_RIGHTY,(RY))); \
+        SDL_UpdateJoysticks(); SDL_UpdateGamepads(); \
+        assert(pad_read_state(1,&data)==0); } while (0)
+    STICKS(32767,0,0,-32768);
+    assert(data.left_x==255 && data.left_y==128 && data.right_x==128 && data.right_y==1);
+    stub_options[0]=1;
+    STICKS(32767,0,0,-32768);
+    assert(data.left_x==128 && data.left_y==1 && data.right_x==255 && data.right_y==128);
+    stub_options[1]=1; /* the camera's stick, the left one while swapped */
+    STICKS(32767,0,0,-32768);
+    assert(data.left_x==128 && data.left_y==1 && data.right_x==1 && data.right_y==128);
+    stub_options[0]=0; stub_options[2]=1;
+    STICKS(32767,0,32767,-32768);
+    assert(data.left_x==255 && data.right_x==1 && data.right_y==255);
+    memset(stub_options,0,sizeof(stub_options)); stub_options[3]=1;
+    STICKS(0,0,32767,0); /* straight sideways keeps the fast turn */
+    assert(data.right_x==255 && data.right_y==128);
+    STICKS(0,0,32767,32767); /* a diagonal comes in to 93% of the reach */
+    assert(data.right_x==data.right_y && abs(data.right_x-128-84)<=1);
+    memset(stub_options,0,sizeof(stub_options));
+    STICKS(0,0,0,0);
 
     /* Two gamepads (forum #908): the game reads the first until the other one gets input. */
     assert(SDL_SetJoystickVirtualButton(joystick,SDL_GAMEPAD_BUTTON_TOUCHPAD,false));  /* all released: */

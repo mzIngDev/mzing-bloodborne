@@ -74,6 +74,29 @@ void __attribute__((sysv_abi)) OnCameraStore(std::uint64_t index, const Core::Gu
     *fov = Widened(*fov, scale);
 }
 
+/// The stick camera's turn speed (bbport.ini camera_speed_x / camera_speed_y), from the Linux port's look
+/// hook (hooks_camera.cpp): the follow camera's update multiplies (pitch, yaw) by the turn speed at
+/// 0x143cde0, vmulps xmm1, xmm10, xmm1; the hook runs before it and scales xmm1. The direct mouse camera
+/// writes the angles itself (bloodborne_cam.cpp) and is not scaled.
+constexpr std::uint64_t CameraTurnSite = 0x143cde0;
+constexpr std::array<std::uint8_t, 12> CameraTurnCode = {0xc5, 0xa8, 0x59, 0xc9,                          // vmulps xmm1, xmm10, xmm1
+                                                         0xc5, 0xf8, 0x28, 0x95, 0x10, 0xfc, 0xff, 0xff}; // vmovaps xmm2, [rbp-0x3f0]
+
+void __attribute__((sysv_abi)) OnCameraTurn(std::uint64_t, const Core::GuestRegisterSnapshot* registers) {
+    const auto& settings = BbSettings::Get();
+    const float speed[2] = {settings.camera_speed_y.load(std::memory_order_relaxed),
+                            settings.camera_speed_x.load(std::memory_order_relaxed)};
+    if (speed[0] == 1.0f && speed[1] == 1.0f) {
+        return;
+    }
+    auto* xmm1 = const_cast<Core::GuestRegisterSnapshot*>(registers)->ymm[1].data();
+    float turn[2];
+    std::memcpy(turn, xmm1, sizeof(turn));
+    turn[0] *= speed[0];
+    turn[1] *= speed[1];
+    std::memcpy(xmm1, turn, sizeof(turn));
+}
+
 /// Camera fade, as Sekiro does it (a linear dither between two camera distances): a character the camera
 /// comes close to turns see-through with the game's own dither, never quite gone. The distances are to
 /// the character's capsule (NpcParam hitHeight/hitRadius). Its draw alpha is +0x208 * +0x20c * +0x214;
@@ -157,6 +180,15 @@ void __attribute__((sysv_abi)) OnChrAlpha(std::uint64_t index, const Core::Guest
 
 } // namespace
 
+/// runtime_pad.c, each read of the pad: swap the sticks, invert the camera sideways, up and down, even diagonals.
+extern "C" void bbgpu_pad_options(int out[4]) {
+    const auto& v = BbSettings::Get();
+    out[0] = v.pad_swap_sticks;
+    out[1] = v.pad_invert_look_x;
+    out[2] = v.pad_invert_look_y;
+    out[3] = v.pad_camera_diagonal;
+}
+
 /// probe.c, with the image mapped and before its protection: how many of the five camera copies are hooked.
 extern "C" int bbgpu_live_fov_install(unsigned char* image) {
     int installed = 0;
@@ -166,6 +198,9 @@ extern "C" int bbgpu_live_fov_install(unsigned char* image) {
     }
     std::printf("Field of view: live at %d of %zu camera copies (fov_scale %d%%)\n", installed,
                 CameraStores.size(), BbSettings::Get().fov.load());
+    const bool turn = Core::InstallGuestCodeHook(image + CameraTurnSite, CameraTurnCode, 0, &OnCameraTurn);
+    std::printf("Camera speed: %s (camera_speed_x %.2f, camera_speed_y %.2f)\n", turn ? "live" : "not available",
+                BbSettings::Get().camera_speed_x.load(), BbSettings::Get().camera_speed_y.load());
     image_base = reinterpret_cast<std::uint64_t>(image);
     int fades = 0;
     if (installed) { // the fade needs the camera the copies give

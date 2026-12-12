@@ -5,7 +5,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QRectF, QSize, Qt, QTimer, Property, Signal
 from PySide6.QtGui import QColor, QIcon, QLinearGradient, QPainter, QPixmap
-from PySide6.QtWidgets import (QAbstractButton, QDialog, QFrame, QHBoxLayout, QLabel, QMenu, QPushButton, QToolButton,
+from PySide6.QtWidgets import (QAbstractButton, QColorDialog, QDialog, QFrame, QHBoxLayout, QLabel, QMenu, QPushButton, QToolButton,
                                QVBoxLayout, QWidget)
 
 from .i18n import tr
@@ -362,3 +362,34 @@ class Alert(QDialog):
     def pick(self, key):
         self.choice = key
         self.accept()
+
+
+def lightbar_row(tools, o):
+    """The controller light bar's colour and its switch (settings.json), for both ports' tools."""
+    app = tools.backend.app
+    holder = QWidget()
+    lay = QHBoxLayout(holder)
+    lay.setContentsMargins(0, 0, 0, 0)
+    lay.setSpacing(12)
+    colour = QPushButton()
+    colour.setFixedSize(44, 28)
+    colour.setCursor(Qt.CursorShape.PointingHandCursor)
+    switch = Switch(bool(app.get('pad_lightbar')))
+
+    def paint(value):
+        colour.setStyleSheet(f'background: {value}; border-radius: 6px; border: 1px solid rgba(255,255,255,0.25);')
+    current = app.get('pad_lightbar_colour') or ''
+    paint(current if QColor.isValidColorName(current) else '#b00000')
+
+    def pick():
+        chosen = QColorDialog.getColor(QColor(app.get('pad_lightbar_colour') or '#b00000'), tools.window,
+                                       tr(o.label))
+        if chosen.isValid():
+            paint(chosen.name())
+            tools.window.store_app('pad_lightbar_colour', chosen.name())
+    colour.clicked.connect(pick)
+    switch.toggled.connect(lambda on: (colour.setEnabled(on), tools.window.store_app('pad_lightbar', on)))
+    colour.setEnabled(switch.isChecked())
+    lay.addWidget(colour)
+    lay.addWidget(switch)
+    return Row(o.label, o.help, holder)

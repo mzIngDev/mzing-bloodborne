@@ -14,12 +14,10 @@ import time
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QTimer, Qt, Signal
-from PySide6.QtGui import QColor
-from PySide6.QtWidgets import (QColorDialog, QDialog, QFileDialog, QHBoxLayout, QPushButton, QScrollArea, QVBoxLayout,
-                               QWidget)
+from PySide6.QtWidgets import QDialog, QFileDialog, QHBoxLayout, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
 from .i18n import tr
-from .widgets import Alert, Combo, Row, Switch
+from .widgets import Alert, Combo, Row, Switch, lightbar_row
 
 
 class Signals(QObject):
@@ -372,35 +370,6 @@ class LinuxTools:
                 self.say(tr('Not saved: {}').format(error))
         switch.toggled.connect(toggled)
         return Row(o.label, o.help, switch)
-
-    def lightbar_row(self, o):
-        app = self.backend.app
-        holder = QWidget()
-        lay = QHBoxLayout(holder)
-        lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(12)
-        colour = QPushButton()
-        colour.setFixedSize(44, 28)
-        colour.setCursor(Qt.CursorShape.PointingHandCursor)
-        switch = Switch(bool(app.get('pad_lightbar')))
-
-        def paint(value):
-            colour.setStyleSheet(f'background: {value}; border-radius: 6px; border: 1px solid rgba(255,255,255,0.25);')
-        current = app.get('pad_lightbar_colour') or ''
-        paint(current if QColor.isValidColorName(current) else '#b00000')
-
-        def pick():
-            chosen = QColorDialog.getColor(QColor(app.get('pad_lightbar_colour') or '#b00000'), self.window,
-                                           tr(o.label))
-            if chosen.isValid():
-                paint(chosen.name())
-                self.window.store_app('pad_lightbar_colour', chosen.name())
-        colour.clicked.connect(pick)
-        switch.toggled.connect(lambda on: (colour.setEnabled(on), self.window.store_app('pad_lightbar', on)))
-        colour.setEnabled(switch.isChecked())
-        lay.addWidget(colour)
-        lay.addWidget(switch)
-        return Row(o.label, o.help, holder)
 
     FRAME_GENS = [('off', 'Off'), ('fsr3', 'FSR 3.1 (experimental)'), ('dlss2', 'DLSS 2x (NVIDIA RTX 40/50)'),
                   ('dlss3', 'DLSS 3x (NVIDIA RTX 50)'), ('dlss4', 'DLSS 4x (NVIDIA RTX 50)')]

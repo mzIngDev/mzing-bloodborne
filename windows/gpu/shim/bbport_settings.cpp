@@ -117,6 +117,18 @@ void Set(Values& v, const std::string& key, const std::string& value) {
         }
     } else if (key == "camera_fade") {
         v.camera_fade = i != 0;
+    } else if (key == "camera_speed_x") {
+        v.camera_speed_x = Clamp(f, 0.25f, 2.0f);
+    } else if (key == "camera_speed_y") {
+        v.camera_speed_y = Clamp(f, 0.25f, 2.0f);
+    } else if (key == "pad_swap_sticks") {
+        v.pad_swap_sticks = i != 0;
+    } else if (key == "pad_invert_look_x") {
+        v.pad_invert_look_x = i != 0;
+    } else if (key == "pad_invert_look_y") {
+        v.pad_invert_look_y = i != 0;
+    } else if (key == "pad_camera_diagonal") {
+        v.pad_camera_diagonal = i != 0;
     } else if (key == "fov_scale") { // bbport-pc: the old "fov" (degrees, fov.py) is not read any more
         v.fov = FovMin + (std::clamp(i, FovMin, FovMax) - FovMin) / FovStep * FovStep;
     } else if (key == "fps_mode") {
@@ -421,6 +433,10 @@ void Save() {
     std::fprintf(file, "fov_scale=%d\n", v.fov.load());
     std::fprintf(file, "display=%s\n", DisplayNames[std::clamp(v.display_type.load(), 0, DisplayCount - 1)]);
     std::fprintf(file, "camera_fade=%d\n", int(v.camera_fade.load()));
+    std::fprintf(file, "camera_speed_x=%.2f\ncamera_speed_y=%.2f\n", v.camera_speed_x.load(), v.camera_speed_y.load());
+    std::fprintf(file, "pad_swap_sticks=%d\npad_invert_look_x=%d\npad_invert_look_y=%d\npad_camera_diagonal=%d\n",
+                 int(v.pad_swap_sticks.load()), int(v.pad_invert_look_x.load()), int(v.pad_invert_look_y.load()),
+                 int(v.pad_camera_diagonal.load()));
     // Read by run.py at start (patches.py FPS preset, BB_FPS_LIMIT); the launcher shares them.
     std::fprintf(file, "fps_mode=%s\n", FpsModeNames[std::clamp(v.fps_mode.load(), 0, FpsModeCount - 1)]);
     if (v.frame_cap < 0) {

@@ -8,7 +8,7 @@ from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtWidgets import QFileDialog, QPushButton
 
 from .i18n import tr
-from .widgets import Alert, Row
+from .widgets import Alert, Row, lightbar_row
 
 import bbport_help  # noqa: E402 (the port's folder is on the path once Backend exists)
 import bbport_setup
@@ -297,6 +297,8 @@ class WindowsTools:
             'ds3_layout': lambda self, o: self.input().layout_row(o),
             'pc_settings': lambda self, o: self.pc.group(),
             'pad_test': lambda self, o: self.input().pad_test_row(o),
+            'ab_swap': lambda self, o: self.input().ab_swap_row(o),
+            'lightbar': lightbar_row,
             'key_bindings': lambda self, o: self.input().editor_row(o),
             'pad_bindings': lambda self, o: self.input().editor_row(o),
             **{f'mouse_{key}': lambda self, o: self.input().mouse_row(o)
