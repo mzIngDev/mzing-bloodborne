@@ -504,10 +504,8 @@ class Window(QWidget):
         on_play = self.backend.get('app', 'on_play')
         if on_play == 'minimize':
             self.showMinimized()
-        elif on_play == 'close' and self.backend.platform == 'linux':
-            self.hide()  # an AppImage's files are there while its launcher runs: it quits with the game (game_ended)
-        elif on_play == 'close':  # the game goes on (its output: last_run.log)
-            QTimer.singleShot(1000, QApplication.instance().quit)
+        elif on_play == 'close':
+            self.hide()  # it quits with the game, or comes back (game_ended); an AppImage's files need it running
 
         def read():
             for line in process.stdout:
@@ -527,7 +525,7 @@ class Window(QWidget):
         self.play.setEnabled(self.backend.game_found())
         if self.backend.get('app', 'reopen_after_game') or (code and self.isHidden()):
             self.to_front()
-        elif self.isHidden():  # "Close it" on Linux
+        elif self.isHidden():  # "Close it"
             QApplication.instance().quit()
             return
         if code:

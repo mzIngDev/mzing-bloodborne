@@ -365,7 +365,7 @@ SETUP = [
                [('steam', 'Add')]),
         app_combo('on_play', 'When the game starts', '', [('stay', 'Keep the launcher open'),
                   ('minimize', 'Minimize it'), ('close', 'Close it')]),
-        app_switch('reopen_after_game', 'Open the launcher again when the game closes', 'With "Minimize it"'),
+        app_switch('reopen_after_game', 'Open the launcher again when the game closes', 'With "Minimize it" or "Close it"'),
     ]),
     GroupSpec('Launcher', options=[
         app_switch('check_updates', 'Check for updates', 'When the launcher opens; a newer version shows a pop-up'),
