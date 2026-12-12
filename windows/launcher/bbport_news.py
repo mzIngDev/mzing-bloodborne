@@ -538,6 +538,7 @@ NOTES['0.1.7-windows.2'] = (
         'DLSS is back on GeForce RTX cards: the package did not include its files, so it was missing from the list '
         'of upscalers.',
         'The opening movie follows the voice language chosen in the launcher.',
+        'The FPS counter shows the right frame generation multiplier (it said 3x whatever was chosen).',
      ]),
      ('Launcher', [
         "Log shows the game's messages as they come, while you play.",

@@ -1253,7 +1253,9 @@ void FpsCounter() {
         const int generated = s.frame_gen != BbSettings::FrameGenOff ? s.frame_gen_now.load() : 0;
         if (generated > 0 && s.game_fps > 0.0f) {
             ImGui::SameLine(0.0f, 6.0f * base_scale);
-            ImGui::TextDisabled("(game %.0f, %dx)", double(s.game_fps.load()), generated);
+            // The multiplier measured, as in FpsText: frame_gen_now is a limit, not what runs.
+            ImGui::TextDisabled("(game %.0f, %dx)", double(s.game_fps.load()),
+                                int(rate / s.game_fps + 0.5f));
         }
     }
     if (s.show_frame_times) {
