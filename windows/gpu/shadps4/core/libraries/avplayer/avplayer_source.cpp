@@ -10,6 +10,11 @@
 #include "core/libraries/videodec/video_utils.h"
 #include "core/memory.h"
 
+#include <algorithm>
+#include <array>
+#include <cstdlib>
+#include <string_view>
+#include <vector>
 #include <magic_enum/magic_enum.hpp>
 
 extern "C" {
@@ -26,6 +31,17 @@ extern "C" {
 extern "C" int runtime_file_translate(const char* guest, char* out, size_t size);
 
 namespace Libraries::AvPlayer {
+
+/// The audio track of a BB_VOICE_LANGUAGE code in a movie with one track per voice language, in the
+/// game's order; -1: the one the game asked for.
+static constexpr s32 VoiceTrack(std::string_view voice, size_t tracks) {
+    constexpr std::array<std::string_view, 8> order{"jaj", "eng", "frf", "iti",
+                                                    "ded", "ese", "esa", "ptb"};
+    const auto it = std::find(order.begin(), order.end(), voice);
+    return tracks == order.size() && it != order.end() ? s32(it - order.begin()) : -1;
+}
+static_assert(VoiceTrack("eng", 8) == 1 && VoiceTrack("esa", 8) == 6);
+static_assert(VoiceTrack("auto", 8) == -1 && VoiceTrack("", 8) == -1 && VoiceTrack("eng", 1) == -1);
 
 static AvPlayerStreamType CodecTypeToStreamType(AVMediaType codec_type) {
     switch (codec_type) {
@@ -201,6 +217,20 @@ bool AvPlayerSource::GetStreamInfo(u32 stream_index, AvPlayerStreamInfo& info) {
 bool AvPlayerSource::EnableStream(u32 stream_index) {
     if (m_avformat_context == nullptr || stream_index >= m_streams.size()) {
         return false;
+    }
+    if (m_streams[stream_index].info.type == AvPlayerStreamType::Audio) {
+        // The game asks for the track of its own language (sprj_opening.mp4 has one per voice).
+        std::vector<u32> audio;
+        for (u32 i = 0; i < m_streams.size(); ++i) {
+            if (m_streams[i].info.type == AvPlayerStreamType::Audio) {
+                audio.push_back(i);
+            }
+        }
+        const char* voice = std::getenv("BB_VOICE_LANGUAGE");
+        const s32 track = VoiceTrack(voice ? voice : "", audio.size());
+        if (track >= 0) {
+            stream_index = audio[track];
+        }
     }
     stream_index = m_streams[stream_index].ffmpeg_index;
     const auto stream = m_avformat_context->streams[stream_index];

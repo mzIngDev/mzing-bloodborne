@@ -43,7 +43,7 @@ MAX_LOG_LINES = 6000
 NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 # mzing's version: the number both ports share, then always -windows.<N>, also the release's tag on GitHub.
 # Up to 0.1.5-windows.1 the tags were windows-v<VERSION>: launchers up to 0.1.4 only find those.
-VERSION = '0.1.7-windows.1'
+VERSION = '0.1.7-windows.2'
 # A beta of VERSION (its number), or 0: shown as 'v1.9.5 beta 1', and the release of VERSION itself is
 # offered as its update.
 BETA = 0
@@ -119,6 +119,10 @@ def attach_stdio():
     import msvcrt
     for name, std in (('stdout', -11), ('stderr', -12)):
         if getattr(sys, name) is not None:
+            try:  # a pipe is block-buffered: the launcher's Log showed the game's lines late
+                getattr(sys, name).reconfigure(line_buffering=True)
+            except (AttributeError, ValueError):
+                pass
             continue
         stream = None
         handle = ctypes.windll.kernel32.GetStdHandle(std)
@@ -157,11 +161,6 @@ class LossyStream:
 def run_role(argv):
     """--run [args]: run.py; --script <file> [args]: a preparation script. Returns an exit code."""
     attach_stdio()
-    for stream in (sys.stdout, sys.stderr):  # keep messages in order with the game's output
-        try:
-            stream.reconfigure(line_buffering=True)
-        except (AttributeError, ValueError):
-            pass
     sys.stdout, sys.stderr = LossyStream(sys.stdout), LossyStream(sys.stderr)
     if argv[0] == '--script':
         path, sys.argv = argv[1], argv[1:]

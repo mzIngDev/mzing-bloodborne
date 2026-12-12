@@ -123,16 +123,11 @@ mkdir -p "$dest/docs"
 cp docs/RX6000_OBJECT_MOTION.md "$dest/docs/"
 cp packaging/windows/BB-Report-Tool.bat "$dest/"
 if [[ -d fsr4_shaders ]]; then cp -r fsr4_shaders "$dest/"; fi
-# DLSS (NVIDIA RTX): Supermedo's bridge is built with MSVC (packaging/windows/build_dlss.sh); without it
-# the option stays unavailable.
-if [[ -f out/bbport_dlss.dll && -f out/nvngx_dlss.dll ]]; then
-    cp out/bbport_dlss.dll out/nvngx_dlss.dll "$dest/bin/"
-    if [[ -f out/nvngx_dlssg.dll ]]; then cp out/nvngx_dlssg.dll "$dest/bin/"; fi
-    mkdir -p "$dest/licenses" && cp out/NVIDIA-DLSS-LICENSE.txt "$dest/licenses/"
-    cp gpu/dlss_bridge/LICENSE.txt "$dest/licenses/bbport_dlss-LICENSE.txt"
-else
-    echo "DLSS bridge not built: no DLSS in this package" >&2
-fi
+# DLSS (NVIDIA RTX): without these files the game does not offer it.
+bash packaging/cross/build_dlss.sh
+cp out/bbport_dlss.dll out/nvngx_dlss.dll out/nvngx_dlssg.dll "$dest/bin/"
+mkdir -p "$dest/licenses" && cp out/NVIDIA-DLSS-LICENSE.txt "$dest/licenses/"
+cp gpu/dlss_bridge/LICENSE.txt "$dest/licenses/bbport_dlss-LICENSE.txt"
 mkdir -p "$dest/licenses"
 cp gpu/third_party/wepoll/LICENSE "$dest/licenses/wepoll-LICENSE.txt"
 cp gpu/third_party/httplib/LICENSE "$dest/licenses/cpp-httplib-LICENSE.txt"

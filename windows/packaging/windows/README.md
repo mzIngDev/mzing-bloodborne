@@ -63,7 +63,8 @@ the normal PLAY path. See [FSR411_WINDOWS.md](../../docs/FSR411_WINDOWS.md) for
 source setup, requirements, synchronization and the uncapped Hunter's Dream
 comparison. The package also ships that document under `docs/`.
 
-DLSS (optional): `DLSS_SDK_ROOT=<checkout of github.com/NVIDIA/DLSS> bash
+DLSS: the Linux cross build (`packaging/cross/build.sh`) makes the bridge with
+`packaging/cross/build_dlss.sh` and always ships it. On Windows it is optional: `DLSS_SDK_ROOT=<checkout of github.com/NVIDIA/DLSS> bash
 packaging/windows/build_dlss.sh` builds `bbport_dlss.dll` (`gpu/dlss_bridge`, the only code that
 uses the NVIDIA SDK, compiled with MSVC 2022) and copies it with `nvngx_dlss.dll` next to
 `out/bb-probe.exe`; `package.sh` ships both when present. The renderer loads the bridge at run
