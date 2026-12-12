@@ -771,6 +771,33 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
             });
         }
     }
+    if (std::exchange(ui_bars, false) && is_indexed) {
+        const auto& state_now = scheduler.GetDynamicState();
+        const vk::Viewport whole = state_now.CurrentViewports()[0];
+        const vk::Rect2D whole_scissor = state_now.CurrentScissors()[0];
+        const auto bars = UiComposition::Bars(ui_placement.edge_x, ui_placement.edge_y, whole.width,
+                                              float(std::min<u32>(instance.GetMaxViewportWidth(), 16_KB)));
+        scheduler.Record([=](vk::CommandBuffer cmdbuf) {
+            cmdbuf.bindPipeline(vk::PipelineBindPoint::eGraphics, handle);
+            for (const auto& bar : bars) {
+                vk::Viewport v = whole;
+                v.width = whole.width * bar.x[0];
+                v.x = whole.x + whole.width * 0.5f * (1.0f + bar.x[1]) - v.width * 0.5f;
+                v.height = whole.height * bar.y[0];
+                v.y = whole.y + whole.height * 0.5f * (1.0f + bar.y[1]) - v.height * 0.5f;
+                const auto px = [&](float n) { return s32(std::lround(whole.x + whole.width * 0.5f * (1.0f + n))); };
+                const auto py = [&](float n) { return s32(std::lround(whole.y + whole.height * 0.5f * (1.0f + n))); };
+                const auto [x0, x1] = std::minmax({px(bar.area[0]), px(bar.area[2])});
+                const auto [y0, y1] = std::minmax({py(bar.area[1]), py(bar.area[3])});
+                cmdbuf.setViewportWithCount(v);
+                cmdbuf.setScissorWithCount(vk::Rect2D{{std::max(x0, 0), std::max(y0, 0)},
+                                                      {u32(x1 - std::max(x0, 0)), u32(y1 - std::max(y0, 0))}});
+                cmdbuf.drawIndexed(num_indices, num_instances, 0, s32(first_vertex), first_instance);
+            }
+            cmdbuf.setViewportWithCount(whole);
+            cmdbuf.setScissorWithCount(whole_scissor);
+        });
+    }
     scheduler.RecordCrumb(crumb, [=](vk::CommandBuffer cmdbuf) {
         cmdbuf.bindPipeline(vk::PipelineBindPoint::eGraphics, handle);
         if (DynCheck::Enabled()) {
@@ -859,7 +886,7 @@ void Rasterizer::NoteUpscalerDraw(const GraphicsPipeline* pipeline) {
         const auto& viewport = Regs().viewports[0];
         upscaler->OnDraw(pipeline->GetStage(Shader::SwStage::Vertex).pgm_hash,
                          cb_descs[0].first, db_desc.first,
-                         UiComposition::NativeViewport(viewport.xscale * 2, viewport.yscale * 2));
+                         UiComposition::MovieViewport(viewport.xscale * 2, viewport.yscale * 2));
     }
 }
 

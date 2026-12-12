@@ -160,7 +160,9 @@ void TemporalUpscaler::OnDraw(u64 vs_hash, VideoCore::ImageId color,
     }
     const auto& image = texture_cache.GetImage(color);
     const bool movie = vs_hash == ui_trigger_vs || UiComposition::MovieShader(vs_hash) ||
-                       (scaled_session && native_viewport);
+                       (scaled_session && native_viewport &&
+                        (UiComposition::Canvas() == UiComposition::Stage ||
+                         image.info.size.width < UiComposition::Canvas()[0]));
     if (ui_trace_on && ui_trace.size() < 1500) {
         ui_trace += fmt::format(" [vs {:x} {}x{} fmt {} movie {} display {}]", vs_hash,
                                 image.info.size.width, image.info.size.height,

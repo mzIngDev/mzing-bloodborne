@@ -39,6 +39,7 @@
 #include <unistd.h>
 #include <utility>
 #include "games/bloodborne/hooks_internal.h"
+#include "upscale/ui_composition.h"
 
 namespace BbGuestHooks {
 namespace {
@@ -326,8 +327,9 @@ void PS4_SYSV_ABI HudFrame(u64 screen) {
             std::printf("HUD: anchored to the output's edges%s\n", hud_anchor_on ? "" : " off (BB_HUD_ANCHOR=0)");
         }
     }
-    const float dx = hud_anchor_on ? hud_dx.load(std::memory_order_relaxed) : 0.0f;
-    const float dy = hud_anchor_on ? hud_dy.load(std::memory_order_relaxed) : 0.0f;
+    const float position = hud_anchor_on ? float(BbSettings::Get().hud_position.load()) / 100.0f : 0.0f;
+    const float dx = hud_dx.load(std::memory_order_relaxed) * position;
+    const float dy = hud_dy.load(std::memory_order_relaxed) * position;
     bool all_known = true;
     for (const HudItem& item : hud_items) all_known = all_known && item.known;
     // Rechecked every half second: the game may put a group back itself.
@@ -384,7 +386,8 @@ void PS4_SYSV_ABI HudFrame(u64 screen) {
 /// aspect ratio (Viewport::AspectRatio: (output width / height) / 16:9), a movie shows its 16:9
 /// screen in the middle of a wider (taller) view, squeezed into the 1920x1080 frame, which the
 /// output stretches back (UiComposition::Scale): what lies past the game's screen (the HUD's
-/// groups at the edges) is drawn, not culled. BB_RE_VIEWPORT=1 logs the calls.
+/// groups at the edges) is drawn, not culled. With Sharp UI the frame itself has the output's size
+/// (UiComposition::Canvas), so the pixels are square again. BB_RE_VIEWPORT=1 logs the calls.
 constexpr u64 SetViewportSite = 0x1f510;
 std::atomic<float> gfx_pixel_aspect{1.0f};
 void PS4_SYSV_ABI ViewportAdjust(u64 movie, u64 viewport, u64 caller) {
@@ -405,7 +408,11 @@ void PS4_SYSV_ABI ViewportAdjust(u64 movie, u64 viewport, u64 caller) {
     }
     // The game's full-screen movies (1920x1080 in a 1920x1080 frame) only.
     if (v[0] == 1920 && v[1] == 1080 && v[2] == 0 && v[3] == 0 && v[4] == 1920 && v[5] == 1080) {
-        const float aspect = gfx_pixel_aspect.load(std::memory_order_relaxed);
+        const auto canvas = Vulkan::UiComposition::Canvas();
+        const float aspect = gfx_pixel_aspect.load(std::memory_order_relaxed) * (16.0f / 9.0f) *
+                             float(canvas[1]) / float(canvas[0]);
+        v[0] = v[4] = std::int32_t(canvas[0]);
+        v[1] = v[5] = std::int32_t(canvas[1]);
         std::memcpy(v + 12, &aspect, 4);
     }
 }

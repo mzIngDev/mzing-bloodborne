@@ -35,6 +35,9 @@ int main() {
     assert(s.upscaler == BbSettings::UpscalerFsr3 && !s.show_fps && s.menu_x < 0.0f);
     s.show_fps = true;
     s.frame_gen_fit_display = true;
+    assert(s.hud_position == 100 && !s.sharp_ui); // off until chosen
+    s.hud_position = 50;
+    s.sharp_ui = true;
     s.upscaler = BbSettings::UpscalerFsr411;
     s.menu_x = 0.625f;
     s.menu_y = 0.125f;
@@ -48,6 +51,8 @@ int main() {
     assert(saved.find("menu_pos=0.6250,0.1250\n") != std::string::npos);
     assert(saved.find("upscaler=fsr3") == std::string::npos);
     assert(saved.find("frame_gen_fit_display=1\n") != std::string::npos);
+    assert(saved.find("hud_position=50\n") != std::string::npos);
+    assert(saved.find("sharp_ui=1\n") != std::string::npos);
 
     s.menu_x = -1.0f;
     s.menu_y = -1.0f;

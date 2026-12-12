@@ -267,7 +267,7 @@ Rasterizer::BeginSignature Rasterizer::MakeBeginSignature(const GraphicsPipeline
     std::memcpy(&sig.depth_control, &regs.depth_control, sizeof(u32));
     sig.depth_valid = regs.depth_buffer.DepthValid();
     sig.stencil_valid = regs.depth_buffer.StencilValid();
-    sig.native_viewport = UiComposition::NativeViewport(regs.viewports[0].xscale * 2,
+    sig.native_viewport = UiComposition::MovieViewport(regs.viewports[0].xscale * 2,
                                                         regs.viewports[0].yscale * 2) ||
                           (regs.IsClipDisabled() && !regs.viewport_control.xscale_enable &&
                            !regs.viewport_control.yscale_enable);
@@ -315,6 +315,9 @@ RenderState Rasterizer::BeginRendering(const GraphicsPipeline* pipeline) {
             push_data.scene_size = begin_memo.scene_size;
             target_scale = begin_memo.target_scale;
             ui_placement = begin_memo.ui_placement;
+            if (ui_pass.active && UiComposition::Canvas() != UiComposition::Stage) {
+                PlaceUiDraw();
+            }
             return begin_memo.state;
         }
         ++begin_memo_misses;
@@ -587,6 +590,7 @@ void Rasterizer::ApplyTargetRedirect(RenderState& state, const TargetRedirect& r
     // must be redirected; viewports and scissors are scaled.
     target_scale = {1.0f, 1.0f};
     ui_placement = {};
+    ui_pass.active = false;
     if (!redirect.color && !redirect.depth) {
         return;
     }
@@ -630,20 +634,26 @@ void Rasterizer::ApplyTargetRedirect(RenderState& state, const TargetRedirect& r
     const auto& regs = Regs();
     state.width = redirect.target.width;
     state.height = redirect.target.height;
-    // The UI movie viewport is 1920x1080 even when the scene is 960x540: a native viewport (or
-    // native window-space UI vertices) must not be doubled again. The final display copy still
-    // uses the guest render-size coordinates.
+    ui_pass = {true, redirect.target.native_ui,
+               {u32(redirect.guest_extent.first), u32(redirect.guest_extent.second)},
+               {redirect.target.width, redirect.target.height}};
+    PlaceUiDraw();
+}
+
+void Rasterizer::PlaceUiDraw() {
+    // The UI movie viewport is 1920x1080 (Sharp UI: the output's size) even when the scene is
+    // 960x540: a native viewport (or native window-space UI vertices) must not be doubled again.
+    // The final display copy still uses the guest render-size coordinates.
+    const auto& regs = Regs();
     const auto& viewport = regs.viewports[0];
-    const bool native_coordinates =
-        redirect.target.native_ui &&
-        (UiComposition::NativeViewport(viewport.xscale * 2, viewport.yscale * 2) ||
-         (regs.IsClipDisabled() && !regs.viewport_control.xscale_enable &&
-          !regs.viewport_control.yscale_enable));
-    target_scale = UiComposition::Scale(redirect.guest_extent.first, redirect.guest_extent.second,
-                                        redirect.target.width, redirect.target.height,
-                                        native_coordinates);
-    if (const auto edges = UiComposition::ScreenEdges(redirect.target.width, redirect.target.height);
-        native_coordinates && (edges[0] < 1.0f || edges[1] < 1.0f)) {
+    const bool window_space = regs.IsClipDisabled() && !regs.viewport_control.xscale_enable &&
+                              !regs.viewport_control.yscale_enable;
+    const auto place = UiComposition::Place(viewport.xscale * 2, viewport.yscale * 2, window_space,
+                                            ui_pass.native_ui, ui_pass.guest, ui_pass.output);
+    target_scale = place.scale;
+    ui_placement = {};
+    if (const auto edges = UiComposition::ScreenEdges(ui_pass.output[0], ui_pass.output[1]);
+        place.movie && (edges[0] < 1.0f || edges[1] < 1.0f)) {
         ui_placement = {edges[0], edges[1]};
     }
 }
@@ -675,6 +685,7 @@ RenderState Rasterizer::BeginRenderingFull(const GraphicsPipeline* pipeline) {
         state.num_layers = 1;
     }
     if (reduced) {
+        ui_pass.active = false;
         // Half-resolution passes keep the scene's factor (proxy / native = scene / native scene).
         const auto size = scene_targets->Size();
         const auto native = scene_targets->Native();
@@ -700,7 +711,51 @@ RenderState Rasterizer::BeginRenderingFull(const GraphicsPipeline* pipeline) {
     return state;
 }
 
+bool Rasterizer::CoversGameScreen(const GraphicsPipeline* pipeline) const {
+    // The two vertex shaders of such shapes, and where each has its position's two rows.
+    const auto& vs = pipeline->GetStage(Shader::SwStage::Vertex);
+    const bool picture = vs.pgm_hash == 0x24042a9b, fill = vs.pgm_hash == 0x17e76c08;
+    if ((!picture && !fill) || vs.buffers.empty() || !pipeline->GetFetchShader()) {
+        return false;
+    }
+    if (picture) {
+        // The book, from the menus' 2048x2048 sheet. Small textures' corners are stretched (below);
+        // the title's picture (2048x1024) keeps its black bars.
+        const auto* ps = pipeline->GetStages()[u32(Shader::SwStage::Fragment)];
+        if (!ps || ps->images.empty()) {
+            return false;
+        }
+        const auto texture = ps->images[0].GetSharp(*ps);
+        if (u32(texture.width) + 1 < 2048 || u32(texture.height) + 1 < 2048) {
+            return false;
+        }
+    }
+    const auto constants = vs.buffers[0].GetSharp(vs);
+    const u32 first = picture ? 8 : 0;
+    if (!constants.base_address || constants.GetSize() < (first + 8) * sizeof(float)) {
+        return false;
+    }
+    const auto* m = reinterpret_cast<const float*>(constants.base_address) + first;
+    for (const auto& attrib : pipeline->GetFetchShader()->attributes) {
+        const auto vb = attrib.GetSharp(vs);
+        if (u32(vb.data_format) != 11 || u32(vb.num_format) != 7 || !vb.base_address) { // two floats
+            continue;
+        }
+        u32 corners = 0;
+        for (u32 i = 0; i < std::min<u32>(vb.num_records, 24); ++i) {
+            const auto* v = reinterpret_cast<const float*>(vb.base_address + u64(i) * vb.GetStride());
+            const float x = m[0] * v[0] + m[1] * v[1] + m[3], y = m[4] * v[0] + m[5] * v[1] + m[7];
+            if (std::abs(x) >= ui_placement.edge_x - 0.002f && std::abs(y) >= ui_placement.edge_y - 0.002f) {
+                corners |= 1u << ((x > 0 ? 1 : 0) + (y > 0 ? 2 : 0));
+            }
+        }
+        return corners == 15;
+    }
+    return false;
+}
+
 void Rasterizer::UiEdgeStretch(const GraphicsPipeline* pipeline) {
+    ui_bars = false;
     // BB_UI_DRAWS=<file>: while it exists, one frame's UI draws (on another aspect ratio, or in
     // the upscaler's UI phase) are logged (then it is removed).
     static const char* trace_file = bb_env("BB_UI_DRAWS");
@@ -822,6 +877,10 @@ void Rasterizer::UiEdgeStretch(const GraphicsPipeline* pipeline) {
     if (ui_placement.edge_x == 0.0f || regs.IsClipDisabled() ||
         pipeline->GetGraphicsKey().motion_vectors ||
         (regs.depth_control.stencil_enable && regs.depth_buffer.StencilValid())) {
+        return;
+    }
+    ui_bars = CoversGameScreen(pipeline);
+    if (ui_bars) {
         return;
     }
     const auto* ps = pipeline->GetStages()[u32(Shader::SwStage::Fragment)];

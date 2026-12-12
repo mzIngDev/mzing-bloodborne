@@ -186,6 +186,11 @@ struct Values {
     std::atomic<int> fov{FovMin};
     /// camera_fade: characters the camera comes close to turn see-through (Sekiro's camera dither fade).
     std::atomic<bool> camera_fade{true};
+    /// hud_position: how far the HUD's groups go to the edges of an output of another aspect ratio,
+    /// 0 the 16:9 middle .. 100 the edges. sharp_ui: the UI drawn for the output's pixels
+    /// (UiComposition::Canvas). Both live; set in the launcher, kept here for the menu's Save.
+    std::atomic<int> hud_position{100};
+    std::atomic<bool> sharp_ui{false};
     /// The right stick's camera turn (#208): [0] vertical (the pitch), [1] horizontal (the yaw), as
     /// multiples of the game's own speed (the same for both axes, in radians a second). The
     /// native look detour (games/bloodborne/hooks_camera.cpp) multiplies the turn by the four floats as

@@ -14,6 +14,9 @@ ES = {
     'The upscaler fills the frame; Steam Deck: 1280×800 (16:10)':
         'El escalador llena la imagen; Steam Deck: 1280×800 (16:10)',
     'HUD position (ultrawide)': 'Posición del HUD (ultrapanorámico)',
+    'HUD position': 'Posición del HUD',
+    'How far toward the screen edges the HUD goes on a screen that is not 16:9':
+        'Cuánto se acerca el HUD a los bordes en una pantalla que no es 16:9',
     'How far toward the screen edges the HUD goes on a screen wider than 16:9':
         'Cuánto se acerca el HUD a los bordes en una pantalla más ancha que 16:9',
     'Screen edges': 'Bordes de la pantalla', 'Halfway': 'A medio camino', 'Centred (16:9)': 'Centrado (16:9)',
@@ -778,6 +781,10 @@ ES.update({
     'From the next start, with live resolution changes off; not on ultrawide screens yet':
         'Menús, HUD y texto dibujados a la resolución de salida en vez de 1080p estirado: mucho más nítidos en 1440p '
         'y 4K. Desde el próximo inicio, con el cambio de resolución en vivo apagado; aún no en pantallas ultrapanorámicas',
+    'Menus, HUD and text drawn at the output resolution instead of 1080p stretched up: sharper at 1440p and 4K. '
+    'From the next start':
+        'Menús, HUD y texto dibujados a la resolución de salida en vez de 1080p estirado: más nítidos en 1440p y 4K. '
+        'Desde el próximo inicio',
     'Live resolution changes': 'Cambio de resolución en vivo',
     'Off: outputs other than 1080p are set by a patch at start (fastest). On: change output and preset in the game '
     'without a restart, at a cost':

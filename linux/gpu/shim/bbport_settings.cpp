@@ -83,6 +83,10 @@ void Set(Values& v, const std::string& key, const std::string& value) {
         else std::printf("Settings: unknown display '%s' (expected tv, monitor or dark)\n", value.c_str());
     } else if (key == "camera_fade") {
         v.camera_fade = i != 0;
+    } else if (key == "hud_position") {
+        v.hud_position = std::clamp(i, 0, 100);
+    } else if (key == "sharp_ui") {
+        v.sharp_ui = i != 0;
     } else if (key == "fov_scale") {
         v.fov = std::clamp(i, Values::FovMin, Values::FovMax);
     } else if (key == "vbao") {
@@ -522,6 +526,8 @@ void Save() {
                                                             : "tv");
     put("fov_scale", std::to_string(v.fov.load()));
     put("camera_fade", flag(v.camera_fade));
+    put("hud_position", std::to_string(v.hud_position.load()));
+    put("sharp_ui", flag(v.sharp_ui));
     put("camera_speed_x", fixed(v.camera_speed[1], 2));
     put("camera_speed_y", fixed(v.camera_speed[0], 2));
     put("mute_unfocused", flag(v.mute_unfocused));

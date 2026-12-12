@@ -261,6 +261,8 @@ bool TemporalUpscaler::OnFrameStart() {
         failed = false;
         fsr4_failed = false;
     }
+    UiComposition::SetCanvas(UiComposition::CanvasFor(
+        enabled && settings.sharp_ui.load(std::memory_order_relaxed), target_width, target_height));
     // The game's camera and HUD markers follow the output's aspect ratio (bbport_guest_hooks).
     if (const float aspect = enabled ? float(target_width) / float(target_height) : 16.0f / 9.0f;
         aspect != applied_aspect) {

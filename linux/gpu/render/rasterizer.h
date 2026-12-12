@@ -366,6 +366,13 @@ private:
     struct UiPlacement {
         float edge_x = 0.0f, edge_y = 0.0f;
     };
+    /// target_scale and ui_placement for the current draw of a pass into the upscaler's output-size
+    /// images (ui_pass); with Sharp UI for every draw: the game sets a viewport per picture.
+    void PlaceUiDraw();
+    struct UiPass {
+        bool active = false, native_ui = false;
+        std::array<u32, 2> guest{}, output{};
+    } ui_pass;
     struct BeginMemo {
         bool valid = false;
         BeginSignature signature;
@@ -587,6 +594,11 @@ private:
     UiPlacement ui_placement;
     /// A solid fill of the UI on the edges of the game's screen reaches the output's edges.
     void UiEdgeStretch(const GraphicsPipeline* pipeline);
+    /// Whether the draw is a picture or a fill in pieces over the game's whole 16:9 screen, which the
+    /// corner snap would distort: its outer edge is drawn again into the bars past that screen instead
+    /// (the menus' book at 16:10 and 21:9; the character creation's background had a grey wedge).
+    bool CoversGameScreen(const GraphicsPipeline* pipeline) const;
+    bool ui_bars = false; ///< for the current draw
     const bool host_markers_enabled;
     const bool guest_markers_enabled;
 

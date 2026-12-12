@@ -77,6 +77,7 @@ OUTPUTS = [('1280x720', '1280×720 (16:9)'), ('1920x1080', '1920×1080 (16:9)'),
            ('3840x2160', '3840×2160 (16:9)'), ('2560x1080', '2560×1080 (21:9)'), ('3440x1440', '3440×1440 (21:9)'),
            ('3840x1600', '3840×1600 (21:9)'), ('5120x2160', '5120×2160 (21:9)'), ('3840x1080', '3840×1080 (32:9)'),
            ('5120x1440', '5120×1440 (32:9)')]
+HUD_POSITIONS = [('100', 'Screen edges'), ('75', '75%'), ('50', 'Halfway'), ('25', '25%'), ('0', 'Centred (16:9)')]
 PRESETS = [('0', 'Native AA (×1.0)'), ('1', 'Quality (×1.5)'), ('2', 'Balanced (×1.7)'), ('3', 'Performance (×2)'),
            ('4', 'Ultra Performance (×3)')]
 EFFECTS = [('effect_chromatic_aberration', 'Chromatic aberration', BOTH),
@@ -96,9 +97,9 @@ GRAPHICS = [
         Option('output_res', 'Output resolution', 'The upscaler fills the frame; Steam Deck: 1280×800 (16:10)',
                'combo', choices={'linux': [('auto', 'Auto (by monitor)')] + OUTPUTS, 'windows': OUTPUTS}),
         Option('hud_position', 'HUD position (ultrawide)', 'How far toward the screen edges the HUD goes on a '
-               'screen wider than 16:9', 'combo', platforms=('windows',),
-               choices=[('100', 'Screen edges'), ('75', '75%'), ('50', 'Halfway'), ('25', '25%'),
-                        ('0', 'Centred (16:9)')]),
+               'screen wider than 16:9', 'combo', platforms=WINDOWS, choices=HUD_POSITIONS),
+        Option('hud_position', 'HUD position', 'How far toward the screen edges the HUD goes on a screen that is '
+               'not 16:9', 'combo', platforms=('linux',), choices=HUD_POSITIONS),
         Option('fov_scale', 'Field of view', "0 the game's, 10 widest (half again); applies at once, also in the "
                "game's menu", 'spin', low=0, high=10, scale=(5, 100)),
         Option({'linux': 'display', 'windows': 'game_monitor'}, 'Monitor',
@@ -127,6 +128,9 @@ GRAPHICS = [
         Option('sharp_ui', 'Sharp UI', 'Menus, HUD and text drawn at the output resolution instead of 1080p '
                'stretched up: much sharper at 1440p and 4K. From the next start, with live resolution changes off; '
                'not on ultrawide screens yet', platforms=WINDOWS),
+        Option('sharp_ui', 'Sharp UI', 'Menus, HUD and text drawn at the output resolution instead of 1080p '
+               'stretched up: sharper at 1440p and 4K. From the next start',
+               platforms=('linux',)),
         Option('live_resolution', 'Live resolution changes', 'Off: outputs other than 1080p are set by a patch at '
                'start (fastest). On: change output and preset in the game without a restart, at a cost', 'combo',
                platforms=WINDOWS, choices=[('auto', 'Auto (by graphics card)'), ('0', 'Off (faster)'),
