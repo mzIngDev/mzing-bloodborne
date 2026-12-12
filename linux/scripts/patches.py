@@ -67,6 +67,7 @@ EFFECTS={
     'tweak_quick_reentry':(None,'Quick Re-entry'),
     'tweak_fast_deflate':(None,'Fast Run-time Deflate'),
     'tweak_post_processors':(None,'All Resource Post-Processors In Play'),
+    'tweak_circle_confirm':(None,'Circle Confirm (Japanese/Asian button layout)'),
 }
 # Effects on when bbport.ini does not name them (files from before they existed).
 DEFAULT_ON={'tweak_quick_reentry','tweak_fast_deflate'}

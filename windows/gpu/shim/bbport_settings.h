@@ -66,7 +66,10 @@ inline constexpr Effect Effects[] = {
     {"quit_to_desktop", "Quit to Desktop in the title and System menus", true},
     {"pc_menu", "PC Settings in the System menu", true},
     {"rebirth", "Rebirth at the Doll (5 Insight)", true},
-    {"steady_cloth", "Cloth as on PS4 (30 FPS)", true},
+    {"effect_bloom", "Bloom", true},
+    {"tweak_quick_reentry", "Quick loading after death", true},
+    {"tweak_fast_deflate", "No stutter every ~50 s", true},
+    {"tweak_post_processors", "Third resource thread (experimental)", false},
 };
 inline constexpr int EffectCount = int(sizeof(Effects) / sizeof(Effects[0]));
 /// Output resolutions: the upscaler's output and the UI host targets. The 16:9 ones change

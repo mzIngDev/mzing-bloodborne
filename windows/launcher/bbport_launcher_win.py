@@ -379,6 +379,7 @@ EFFECTS = [
     ('effect_ssao', ('Ambient occlusion (SSAO)', 'Затенение SSAO'), True),
     ('effect_game_aa', ("The game's own anti-aliasing", 'Собственное сглаживание игры'), True),
     ('effect_dynamic_shadows', ('Shadows of dynamic lights', 'Тени от динамических источников'), True),
+    ('effect_bloom', ('Bloom', 'Свечение (Bloom)'), True),
     ('effect_ssr', ('Screen-space reflections (not in the original)', 'Отражения SSR (не было в игре)'), False),
 ]
 EXTRAS = [
@@ -411,6 +412,9 @@ TWEAKS = [
                  'Пункт «Настройки ПК» в меню «Система»: графика, частота кадров, эффекты и камера в игре'), True),
     ('rebirth', ("Rebirth at the Doll: back to your origin's attributes for 5 Insight, levels regained free",
                  'Перерождение у Куклы: характеристики происхождения за 5 озарений, уровни возвращаются бесплатно'), True),
+    ('tweak_quick_reentry', ('Quick loading after death',), True),
+    ('tweak_fast_deflate', ('No stutter every ~50 s',), True),
+    ('tweak_post_processors', ('Third resource thread (experimental)',), False),
 ]
 # The FPS counter's lines (gpu/shim/bbport_overlay.cpp FpsCounter), one switch each in bbport.ini; FPS alone on
 # by default. Render latency is its own line: under FPS it was taken for the frame time.

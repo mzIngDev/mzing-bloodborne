@@ -81,7 +81,7 @@ PRESETS = [('0', 'Native AA (×1.0)'), ('1', 'Quality (×1.5)'), ('2', 'Balanced
            ('4', 'Ultra Performance (×3)')]
 EFFECTS = [('effect_chromatic_aberration', 'Chromatic aberration', BOTH),
            ('effect_dof', 'Depth of field (DoF)', BOTH), ('effect_motion_blur', 'Motion blur', BOTH),
-           ('effect_ssao', 'SSAO', BOTH), ('effect_game_aa', "The game's own anti-aliasing", WINDOWS), ('effect_bloom', 'Bloom', ('linux',)),
+           ('effect_ssao', 'SSAO', BOTH), ('effect_game_aa', "The game's own anti-aliasing", WINDOWS), ('effect_bloom', 'Bloom', BOTH),
            ('effect_dynamic_shadows', 'Dynamic light shadows', BOTH),
            ('effect_ssr', 'SSR reflections (not in the original game)', BOTH)]
 
@@ -391,8 +391,7 @@ ADVANCED = [
                'The camera does not turn by itself as you move; the stick and lock-on still work'),
         Option('tweak_easy_run', 'Run with less stick tilt', 'About 70% tilt runs, not 90%'),
         Option('tweak_ragdoll', 'Dark Souls body physics', 'Bodies and things fly from hits'),
-        Option('tweak_circle_confirm', 'Circle confirms', 'Japanese buttons: Circle confirms, Cross goes back',
-               platforms=('windows',)),
+        Option('tweak_circle_confirm', 'Circle confirms', 'Japanese buttons: Circle confirms, Cross goes back'),
         Option('quit_to_desktop', 'Quit to Desktop', 'In the title menu and in the System menu', platforms=WINDOWS),
         Option('pc_menu', 'PC Settings in the System menu', 'Graphics, frame rate, effects and camera in the game',
                platforms=WINDOWS),
@@ -401,11 +400,11 @@ ADVANCED = [
     ]),
     GroupSpec('Loading and smoothness', "bbhost's game patches; they apply when the game starts", [
         Option('tweak_quick_reentry', 'Quick loading after death', 'Loading after a death or a lamp trip lasts as long '
-               'as the area takes (2–3 s), not at least 12 s', platforms=LINUX),
+               'as the area takes (2–3 s), not at least 12 s'),
         Option('tweak_fast_deflate', 'No stutter every ~50 s', "The game packs the player's record faster: the ~23 ms "
-               'stutter every 50 s or so goes', platforms=LINUX),
+               'stutter every 50 s or so goes'),
         Option('tweak_post_processors', 'Third resource thread', 'Three resource threads during play, not two. '
-               'Experimental', platforms=LINUX),
+               'Experimental'),
     ]),
     GroupSpec('Cheats', options=[
         Option('cheat_no_death', 'Immortal', 'Damage lands, but health stays at 1 or more'),

@@ -65,7 +65,14 @@ EFFECTS={
     'tweak_ragdoll':(None,'DS1-like physics'),
     'ui_2k':(None,'Icon atlas cells x1.5 (Mz UI 2K)'),  # with the textures (extras/ui_2k in the data folder)
     'tweak_circle_confirm':(None,'Circle Confirm (Japanese/Asian button layout)'),
+    'effect_bloom':('Disable Bloom',None),
+    # Loading and smoothness (from droogie/bbhost); the first two are on unless turned off.
+    'tweak_quick_reentry':(None,'Quick Re-entry'),
+    'tweak_fast_deflate':(None,'Fast Run-time Deflate'),
+    'tweak_post_processors':(None,'All Resource Post-Processors In Play'),
 }
+# On when bbport.ini does not name them (files from before they existed).
+DEFAULT_ON={'tweak_quick_reentry','tweak_fast_deflate'}
 # model_lod: -2 highest, 0 the game's, 1 lower, 2 lowest.
 MODEL_LOD={'-2':'Model LOD -2 (Highest)','1':'Model LOD 1 (Lower)','2':'Model LOD 2 (Lowest)'}
 
@@ -146,8 +153,8 @@ def fair_play(names, playing_online):
 def effect_patches(settings):
     names=[]
     for key,(off,on) in EFFECTS.items():
-        if key not in settings: continue
-        name=on if settings[key]=='1' else off
+        if key not in settings and key not in DEFAULT_ON: continue
+        name=on if settings.get(key,'1')=='1' else off
         if name: names.append(name)
     # Enemy Control and the free camera use the same buttons: the free camera wins.
     if 'Enemy Control' in names and 'Restore Debug Camera' in names:
@@ -345,7 +352,7 @@ FINGERPRINT_PATCHES=sorted({n for names in FPS_PRESETS.values() for n in names}|
 PATCH_FINGERPRINTS={'01.09':{
     'fps':'6a0f9b8e586dfb9e8cbfe15a852b72d07404589a4728497ebee5568f01bb1197',
     'resolution':'47357d5f72288b628769eb3f7b7a77b6cc60b29acfd215c9e259a6940c9d77f4',
-    'effects':'584255c596af4df017e5059509948c9b6c51372f328a054ee4022500aff28286',
+    'effects':'7055d6e46719e9bad70f8fb9b45836eeefe3c4e5f14e9ea7a52cade0aef08cb6',
 }}
 
 

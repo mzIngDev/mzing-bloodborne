@@ -109,7 +109,9 @@ class PhysicsStepTests(unittest.TestCase):
 
 class DebugPatchTests(unittest.TestCase):
     def test_camera_patch_is_optional_and_compatible_with_fps_and_debug_menu(self):
-        self.assertEqual(effect_patches({'debug_camera': '0', 'debug_menu': '0'}), [])
+        self.assertEqual(effect_patches({'debug_camera': '0', 'debug_menu': '0',
+                                         'tweak_quick_reentry': '0', 'tweak_fast_deflate': '0'}), [])
+        self.assertEqual(effect_patches({}), ['Quick Re-entry', 'Fast Run-time Deflate'])  # on unless turned off
         camera = effect_patches({'debug_camera': '1'})
         writes = compile_patches(XML, camera, '01.09', SEGMENTS)
         self.assertGreater(len(writes), 0)
@@ -164,7 +166,8 @@ class FairPlayTests(unittest.TestCase):
         names = FPS_PRESETS['60'] + effect_patches(settings) + ['Enemy Control']
         kept, left_out = fair_play(names, True)
         self.assertEqual(sorted(left_out), sorted(OFFLINE_ONLY[:4] + (DEBUG_MENU, 'Enemy Control')))
-        self.assertEqual(kept, FPS_PRESETS['60'] + ['Skip Intro', 'Increased camera distance'])
+        self.assertEqual(kept, FPS_PRESETS['60'] + ['Skip Intro', 'Increased camera distance',
+                                                      'Quick Re-entry', 'Fast Run-time Deflate'])
         self.assertEqual(fair_play(names, False), (names, []))
 
     def test_every_cheat_and_debug_setting_is_offline_only(self):
@@ -206,7 +209,8 @@ class FairPlayTests(unittest.TestCase):
                           'stay off', played.stdout)
             self.assertIn('the third-party patches extra.xml/On, extra.xml/Mask stay off', played.stdout)
             self.assertIn("from ['Larger Frame Heaps', 'More Render Commands', 'NPC Talk Crash Fix', "
-                          "'Laurence Cutscene Hang Fix', 'Black Clear Colour', 'Skip Intro']", played.stdout)
+                          "'Laurence Cutscene Hang Fix', 'Black Clear Colour', 'Skip Intro', "
+                          "'Quick Re-entry', 'Fast Run-time Deflate']", played.stdout)
             played = subprocess.run(command, capture_output=True, text=True, env=env)
             self.assertEqual(played.returncode, 0, played.stderr)
             self.assertNotIn('online play', played.stdout)
