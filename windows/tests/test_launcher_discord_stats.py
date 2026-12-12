@@ -9,18 +9,13 @@ import bbport_launcher_win as launcher  # noqa: E402
 
 
 class DiscordStatsTests(unittest.TestCase):
-    """The stats switch beside the Discord status (src/runtime_discord.c, BB_DISCORD_STATS)."""
-
-    def test_on_by_default(self):
-        self.assertIs(launcher.APP_DEFAULTS['discord_stats'], True)
+    """mzing: the Discord status never has the build and level, whatever an older settings.json says
+    (src/runtime_discord.c, BB_DISCORD_STATS)."""
 
     def test_environment(self):
-        for wanted, value in ((True, '1'), (False, '0')):
-            env = launcher.game_environment({**launcher.APP_DEFAULTS, 'discord_stats': wanted})
-            self.assertEqual(env['BB_DISCORD_STATS'], value)
-        settings = dict(launcher.APP_DEFAULTS)
-        del settings['discord_stats']  # an older settings.json shows the stats
-        self.assertEqual(launcher.game_environment(settings)['BB_DISCORD_STATS'], '1')
+        for saved in (True, False):
+            env = launcher.game_environment({**launcher.APP_DEFAULTS, 'discord_stats': saved})
+            self.assertEqual(env['BB_DISCORD_STATS'], '0')
 
 
 if __name__ == '__main__':

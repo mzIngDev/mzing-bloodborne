@@ -817,3 +817,17 @@ ES.update({'Benchmark for bug reports': 'Benchmark para reportar errores',
            'A fixed route in Cathedral Ward with your settings (about 3 minutes): one zip to send':
                'Una ruta fija en el Distrito de la Catedral con tus ajustes (unos 3 minutos): un zip para enviar',
            'Start': 'Iniciar'})
+
+ES.update({
+    'Where you are or the boss, and co-op': 'Dónde estás o el jefe, y cooperativo',
+    'Check the game files': 'Revisar los archivos del juego',
+    'Compares every file with the clean 1.09 (a few minutes).':
+        'Compara cada archivo con la versión 1.09 limpia (unos minutos).',
+    'Save a report': 'Guardar un reporte',
+    "For asking for help: the log, your settings and this PC's details (no passwords)":
+        'Para pedir ayuda: el registro, tu configuración y los datos de este PC (sin contraseñas)',
+    'Check': 'Revisar', 'Save…': 'Guardar…',
+    '{} of {} game files differ from the clean 1.09 or are missing, for example: {}. Install the game again from your '
+    'own copy.': '{} de {} archivos del juego faltan o no son los de la 1.09 limpia, por ejemplo: {}. Vuelve a '
+                 'instalar el juego desde tu propia copia.',
+})

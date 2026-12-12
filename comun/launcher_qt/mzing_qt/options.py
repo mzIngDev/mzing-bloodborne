@@ -200,9 +200,6 @@ GRAPHICS = [
                                                                   ('boost', 'On + Boost')], WINDOWS),
         app_combo('frames_ahead', 'Frames ahead of the GPU', '1 keeps frame pacing even; more can raise FPS when the '
                   'graphics card is the limit', [('', '1 (default)'), ('2', '2'), ('0', 'Unbounded')], WINDOWS),
-        app_combo('early_submit', 'Send frames to the GPU in parts', 'About 2 ms less lag; a little more CPU. Turn '
-                  'it off if you see flickering or missing objects. Not on Radeon cards',
-                  [('', 'Off'), ('1', 'On (about 2 ms less lag)')], WINDOWS),
         app_combo('async_pipelines', 'New shaders while playing', 'In the background: a new place does not stutter '
                   'while its shaders are compiled; things drawn with them appear a moment later',
                   [('', 'In the background (no stutter)'), ('0', 'Wait for each (exact)')], WINDOWS),
@@ -259,7 +256,6 @@ CONTROLS = [
                low=0.25, high=3, step=0.05, digits=2),
         Option('pad_deadzone', 'Stick dead zone (%)', 'How far a stick moves before it counts', 'spin', store='app',
                platforms=LINUX, low=0, high=50),
-        app_switch('gestures_no_motion', 'Gestures menu without motion-control icons', platforms=LINUX),
         Option('menu_pad_hold_ms', 'Port menu with L3 + R3', 'How long both sticks are held to open the port\'s '
                'menu; Insert always opens it', 'combo', platforms=LINUX,
                choices=[('800', 'Hold 0.8 s'), ('2000', 'Hold 2 s'), ('0', 'Off (Insert only)')]),
@@ -363,8 +359,7 @@ SETUP = [
         Option('player_name', 'Player name', 'The name the game shows for you', 'text', store='app',
                platforms=WINDOWS),
         app_switch({'linux': 'discord', 'windows': 'discord_status'}, "Show what I'm playing on Discord",
-                   'Where you are or the boss, your build, level and co-op'),
-        app_switch('discord_stats', "Show my hunter's stats on Discord", platforms=WINDOWS),
+                   'Where you are or the boss, and co-op'),
         app_switch('steam_overlay', 'Steam overlay', "Steam's button, FPS counter and screenshots when the game "
                    'starts from Steam', LINUX),
         Action('Add to Steam', 'The game in the Steam library starts at once, with these settings',
@@ -376,8 +371,6 @@ SETUP = [
     ]),
     GroupSpec('Launcher', options=[
         app_switch('check_updates', 'Check for updates', 'When the launcher opens; a newer version shows a pop-up'),
-        app_switch('minimize_to_tray', 'Minimize to the system tray', 'Minimized, the launcher leaves the task bar for '
-                   'an icon next to the clock: click it to open the launcher again.', WINDOWS),
         Action('Shortcut', 'Start the game from your desktop or the applications menu', {
             'linux': [('shortcut_menu', 'Applications menu'), ('shortcut_desktop', 'Desktop')],
             'windows': [('shortcut_menu', 'Start menu'), ('shortcut_desktop', 'Desktop')]}),
@@ -405,8 +398,6 @@ ADVANCED = [
                platforms=WINDOWS),
         Option('rebirth', 'Rebirth at the Doll', "Back to your origin's attributes for 5 Insight, levels regained "
                'free', platforms=WINDOWS),
-        Option('steady_cloth', 'Cloth as on PS4', 'At higher frame rates capes and coats hang and move as at 30 FPS',
-               platforms=WINDOWS),
     ]),
     GroupSpec('Loading and smoothness', "bbhost's game patches; they apply when the game starts", [
         Option('tweak_quick_reentry', 'Quick loading after death', 'Loading after a death or a lamp trip lasts as long '
@@ -423,8 +414,6 @@ ADVANCED = [
         Option('cheat_rally_no_decay', 'Rally does not fade'),
         Option('cheat_enemy_control', 'Control an enemy', 'R3: control the target, L3: back. Not with the free '
                'camera'),
-        Action('Respec', 'The same points placed anew; the saves from before are kept in the backups',
-               [('respec', 'Respec a character…')], WINDOWS),
     ]),
 ]
 
@@ -432,9 +421,11 @@ ADVANCED.insert(0, GroupSpec('This PC', options=[
     Option('gpu', 'Graphics card', 'On a laptop with two: the dedicated one; applies when the game starts', 'combo',
            store='app', platforms=LINUX, choices='gpus'),
     Action('Shader cache', 'Clear it if the picture breaks after a driver update; it is built again',
-           [('cache_clear', 'Clear')], LINUX),
-    app_switch('skip_network_choice', 'Skip the "online / offline" choice', 'The game opens its main menu at once: '
-               'online when online play is on, offline otherwise (game patch)', LINUX),
+           [('cache_clear', 'Clear')]),
+    Option('check_files', 'Check the game files', 'Compares every file with the clean 1.09 (a few minutes).', 'tool',
+           platforms=WINDOWS),
+    Option('save_report', 'Save a report', "For asking for help: the log, your settings and this PC's details (no "
+           'passwords)', 'tool', platforms=WINDOWS),
 ]))
 ADVANCED.append(GroupSpec('For developers', options=[
     app_switch('mangohud', 'MangoHud', platforms=LINUX),
@@ -446,8 +437,6 @@ ADVANCED.append(GroupSpec('For developers', options=[
     app_switch('gpu_profile', 'GPU profile in the log', platforms=BOTH),
     app_switch('vk_validation', 'Vulkan validation layers', 'Much slower', BOTH),
     Option('extra_env', 'Extra variables', 'NAME=value, separated by spaces', 'text', store='app', platforms=BOTH),
-    Action('Benchmark for bug reports', 'A fixed route in Cathedral Ward with your settings (about 3 minutes): one '
-           'zip to send', [('bug_benchmark', 'Start')], WINDOWS),
 ]))
 
 MODS = [
@@ -455,13 +444,6 @@ MODS = [
         app_switch('mods_enabled', 'Load mods', 'Off: the game as it is, with the included mods only'),
         folder('mods_dir', 'Mods folder', 'Empty: the launcher\'s own'),
         folder('patches_dir', 'Patches folder', 'Empty: the launcher\'s own'),
-    ]),
-    GroupSpec("Map (Hunter's Atlas)", 'Made from your game files once (about 600 MB, a few minutes)', [
-        app_switch('atlas', 'Map in the game', platforms=LINUX),
-        app_switch('atlas_travel', 'Travel to lamps from the map', platforms=LINUX),
-        app_switch('atlas_items', 'Items on the map', platforms=LINUX),
-        Action('Maps', 'Press Prepare again to cancel while they are made',
-               [('atlas_prepare', 'Prepare'), ('atlas_delete', 'Delete')], LINUX),
     ]),
     GroupSpec('Included mods', 'Mods that come with mzing, laid under your own mods', [
         Option('ui_2k', 'Mz UI 2K', 'Sharper menus, icons and item pictures for 1440p and 4K. Downloads its '
@@ -473,23 +455,6 @@ MODS = [
 ]
 
 COOP = [
-    GroupSpec('Local co-op', 'Several games on this PC, one for each player, each in its part of the screen and with '
-              "its own controller. Player 1 plays with the launcher's settings; the others have their own saves and "
-              "bbport.ini (a copy of player 1's settings), with no online play or Discord. The windows are placed "
-              'through X11 (on Wayland, XWayland)', [
-        Option('coop_players', 'Players', '', 'spin', store='app', low=2, high=4, platforms=LINUX),
-        app_combo('coop_layout', 'Layout', 'Three and four players always take the quarters of the screen',
-                  [('rows', 'One above the other'), ('columns', 'Side by side')], LINUX),
-        Option('coop_display', 'Monitor', '', 'combo', store='app', choices='coop_monitors', platforms=LINUX),
-        app_switch('coop_sound_first_only', 'Sound from player 1 only', 'Otherwise every game sounds at once', LINUX),
-        Option('coop_controllers', 'Controllers', 'The keyboard player in menus: I, J, K, L are the arrows, Space '
-               'confirms, left Shift goes back', 'tool', platforms=LINUX),
-        Action("Copy player 1's saves", "Their characters to another player; that player's saves are first copied "
-               'to their savedata-backups', [('coop_saves_2', 'To player 2'), ('coop_saves_3', 'To player 3'),
-                                            ('coop_saves_4', 'To player 4')], LINUX),
-        Action('Play together', 'Player 1 starts first, the others a few seconds apart',
-               [('coop_play', 'Play together')], LINUX),
-    ]),
     # Seamless co-op's host rules (bbport_yharnam), as the Tk launcher's Seamless co-op page has them.
     GroupSpec('Host rules', "The team leader's rules count for the whole team. Changes count from the next start.", [
         app_combo('yt_enemies', 'Enemies', 'Harder: enemy health ×3, damage ×1.5, poise ×3 (a bit harder: ×1.5, '

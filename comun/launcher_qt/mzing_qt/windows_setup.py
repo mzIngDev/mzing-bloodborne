@@ -127,7 +127,7 @@ class PcSetup(bbport_setup.SetupMixin, bbport_help.HelpMixin):
         self.GOAL_TEXTS = self.port.Launcher.GOAL_TEXTS
         self.messagebox, self.filedialog = MessageBox(self.window), FileDialog(self.window)
         self.root = Clipboard()  # the Tk window: its clipboard (and the message boxes' parent)
-        self.help_results = []  # the Help page's last check (a report has them)
+        self.help_results = []  # the Tk launcher's Help check (a report has them)
         self.play_button = PlayButton(self.window)
         self.saves_views = []  # redraws of the Saves page (refresh_saves)
         self.init_hardware()
@@ -175,18 +175,26 @@ class PcSetup(bbport_setup.SetupMixin, bbport_help.HelpMixin):
     def update_installing(self):
         return False  # the shared launcher closes for an update at once (install_update)
 
-    def run_bug_benchmark(self):
-        """Cathedral Ward with the player's settings, one zip to send at the end (the Tk launcher's)."""
-        self.port.Launcher.run_bug_benchmark(self)
-
-    def bug_benchmark_event(self, kind, data):
-        self.port.Launcher.bug_benchmark_event(self, kind, data)
-
     def open_topic(self, key):
-        """Help with that problem's steps open."""
-        window = self.window
-        window.nav.setCurrentRow(window.names.index('help'))
-        window.help_page.open_topic(key)
+        """That problem's steps, with the buttons that do them."""
+        title, why, steps = bbport_help.TOPICS[key]
+        actions = [(method, bbport_setup._(text), False) for text, method in bbport_help.TOPIC_ACTIONS.get(key, [])]
+        body = bbport_setup._(why) + '\n\n' + '\n'.join(
+            f'{n}.  {bbport_help.step_text(step)}' for n, step in enumerate(steps, 1))
+        choice = self.ask(bbport_setup._(title), body, [*actions, ('ok', 'OK', True)])
+        page = {'choose_game_page': 'setup', 'open_backups': 'saves', 'open_online_page': 'multiplayer',
+                'check_game_files': 'advanced'}.get(choice)
+        if page:
+            self.window.nav.setCurrentRow(self.window.names.index(page))
+        elif choice == 'open_controller_test':
+            self.window.tools.input().pad_test()
+        elif choice not in (None, 'ok'):
+            getattr(self, choice)()
+
+    def ask(self, title, body, buttons):
+        alert = Alert(self.window, title, body, buttons)
+        alert.exec()
+        return alert.choice
 
     def notice_line(self, line):
         """A line of the game's output that names a problem to tell of once it closed (after_exit)."""
@@ -194,9 +202,7 @@ class PcSetup(bbport_setup.SetupMixin, bbport_help.HelpMixin):
         notices += [topic for text, topic in bbport_help.GAME_NOTICES if text in line and topic not in notices]
 
     def help_check(self):
-        page = getattr(self.window, 'help_page', None)
-        if page is not None:
-            page.check()
+        pass  # the Tk launcher's Help page
 
     def clear_cache(self):
         self.port.Launcher.clear_cache(self)

@@ -71,8 +71,9 @@ def main(argv, notice=None, failed=False, front_requests=None):
     if front_requests:
         front_requests(window.relay.front.emit)
     if failed and not notice and backend.platform == 'windows':
-        # The Tk launcher's after a failed --play: the cause the game's log names, with the fix on Help.
-        QTimer.singleShot(300, lambda: window.tools.pc.after_exit(failed, always=True))
+        # After a failed --play (Steam, a shortcut): the cause the game's log names, with the fix.
+        window.toast.show_text('The game ended with an error: its log is last_run.log in the saves folder', 10)
+        QTimer.singleShot(300, lambda: window.tools.pc.after_exit(failed))
     elif notice or failed:
         text = notice or tr('The game ended with an error: its log is last_run.log in the saves folder')
         QTimer.singleShot(300, lambda: Alert(window, 'Bloodborne', text, [('ok', 'OK', True)]).exec())

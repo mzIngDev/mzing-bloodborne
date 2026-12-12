@@ -753,7 +753,7 @@ def game_environment(s):
         env["BB_PAD_DEADZONE"] = str(round(max(0, min(deadzone, 50)) * 127 / 100))
     if s.get("pad_lightbar") and re.fullmatch(r"#[0-9a-fA-F]{6}", s.get("pad_lightbar_colour", "")):
         env["BB_PAD_LIGHTBAR"] = s["pad_lightbar_colour"][1:]
-    env["BB_SKIP_NETWORK_CHOICE"] = "1" if s.get("skip_network_choice", True) else "0"
+    env["BB_SKIP_NETWORK_CHOICE"] = "0"  # mzing: the game always asks, as on Windows
     if s["hdr"]:
         env["BB_HDR"] = "1"
     env["BB_FPS"] = s["fps_mode"]
@@ -789,17 +789,17 @@ def game_environment(s):
     if s["vk_validation"]:
         env["BB_VK_VALIDATION"] = "1"
     env["BB_DISCORD"] = "1" if s.get("discord", True) else "0"
+    env["BB_DISCORD_STATS"] = "0"  # mzing: the place and co-op only
     # On, the packaged entry's BB_STEAM_OVERLAY (Steam's preload, kept for the game) stays.
     if not s.get("steam_overlay", True):
         env["BB_STEAM_OVERLAY"] = "0"
-    env["BB_GESTURES_NO_MOTION"] = "1" if s.get("gestures_no_motion") else "0"
+    env["BB_GESTURES_NO_MOTION"] = "0"  # mzing: no option for it, whatever settings.json still says
     if s.get("trophy_key", "").strip():
         env["BB_TROPHY_KEY"] = s["trophy_key"].strip()
     if s.get("rca_achievements"):
         env["BB_RCA_ACHIEVEMENTS"] = "1"
     if s.get("online") and online_module():
         env.update(online.environment(s))
-    env.update(atlas_environment(s))
     for item in s["extra_env"].split():
         if "=" in item:
             key, value = item.split("=", 1)

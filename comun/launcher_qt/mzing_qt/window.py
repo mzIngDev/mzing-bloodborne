@@ -9,10 +9,10 @@ import webbrowser
 
 from shiboken6 import isValid
 
-from PySide6.QtCore import QEvent, QObject, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QObject, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QIcon, QPainter, QPalette, QPixmap
-from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QPlainTextEdit, QPushButton,
-                               QScrollArea, QSizePolicy, QStackedWidget, QSystemTrayIcon, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QPushButton,
+                               QScrollArea, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
 
 from . import options as O
 from .i18n import tr
@@ -22,7 +22,7 @@ SECTIONS = [('graphics', 'Graphics', 'video-display'), ('controls', 'Controls', 
             ('multiplayer', 'Multiplayer', 'system-users'), ('saves', 'Saves', 'document-save'),
             ('mods', 'Mods', 'application-x-addon'),
             ('trophies', 'Trophies', 'starred'), None, ('setup', 'Setup', 'folder'),
-            ('advanced', 'Advanced', 'preferences-other'), ('help', 'Help', 'help-browser'),
+            ('advanced', 'Advanced', 'preferences-other'),
             ('log', 'Log', 'utilities-terminal'),
             ('about', 'About', 'help-about')]
 
@@ -94,7 +94,8 @@ class Window(QWidget):
         self.process = None
         self.play.clicked.connect(self.play_clicked)
         self.nav.currentRowChanged.connect(self.show_row)
-        self.nav.setCurrentRow(0)
+        # A new installation starts where the game folder is chosen.
+        self.nav.setCurrentRow(0 if backend.game_found() else self.names.index('setup'))
 
         self.relay = Relay()
         self.relay.offer.connect(self.offer_update)
@@ -485,13 +486,13 @@ class Window(QWidget):
                 return
         self.start_game()
 
-    def start_game(self, coop=False):
-        """Play: the port's --play (Play together: --play-coop) in a child process, its output in Log."""
+    def start_game(self):
+        """Play: the port's --play in a child process, its output in Log."""
         if self.process is not None:
             return
         self.log.clear()
         try:
-            self.process = subprocess.Popen(self.backend.play_command(coop), stdout=subprocess.PIPE,
+            self.process = subprocess.Popen(self.backend.play_command(), stdout=subprocess.PIPE,
                                             stderr=subprocess.STDOUT, text=True, errors='replace', bufsize=1)
         except OSError as error:
             self.toast.show_text(tr('Could not start: {}').format(error), 6)
@@ -513,30 +514,7 @@ class Window(QWidget):
         threading.Thread(target=read, daemon=True).start()
         threading.Thread(target=lambda: self.relay.ended.emit(process.wait()), daemon=True).start()
 
-    def changeEvent(self, event):
-        """Minimized with "Minimize to the system tray" on (Windows): off the task bar, an icon by the clock."""
-        super().changeEvent(event)
-        if event.type() == QEvent.Type.WindowStateChange and self.isMinimized() and \
-                self.backend.platform == 'windows' and self.backend.get('app', 'minimize_to_tray') and \
-                QSystemTrayIcon.isSystemTrayAvailable():
-            QTimer.singleShot(0, self.to_tray)
-
-    def to_tray(self):
-        if getattr(self, 'tray', None) is None:
-            self.tray = QSystemTrayIcon(self.windowIcon(), self)
-            self.tray.setToolTip('Bloodborne')
-            menu = QMenu(self)
-            menu.addAction(tr('Open'), self.to_front)
-            menu.addAction(tr('Quit'), QApplication.instance().quit)
-            self.tray.setContextMenu(menu)
-            self.tray.activated.connect(lambda reason: self.to_front()
-                                        if reason != QSystemTrayIcon.ActivationReason.Context else None)
-        self.tray.show()
-        self.hide()
-
     def to_front(self):
-        if getattr(self, 'tray', None) is not None:
-            self.tray.hide()
         self.showNormal()
         self.raise_()
         self.activateWindow()
@@ -620,7 +598,7 @@ class Window(QWidget):
         if name == 'multiplayer':
             from .multiplayer import MultiplayerPage
             body = MultiplayerPage(self)
-            coop = self.schema_page(O.COOP)  # local co-op (Linux), host rules (Windows): under the online groups
+            coop = self.schema_page(O.COOP)  # host rules (Windows): under the online groups
             body.coop_page = coop  # the groups below are its children: kept with the page
             for group in coop.findChildren(Group, options=Qt.FindChildOption.FindDirectChildrenOnly):
                 body.layout().insertWidget(body.layout().count() - 1, group)
@@ -635,10 +613,6 @@ class Window(QWidget):
             from .windows_saves import SavesPage
             self.saves_page = SavesPage(self.tools.pc)
             return self.scrolled(self.saves_page.body)
-        if name == 'help':
-            from .windows_help import HelpPage
-            self.help_page = HelpPage(self.tools)
-            return self.scrolled(self.help_page.body)
         if name == 'trophies':
             self.trophy_holder = QWidget()
             self.trophy_holder.setObjectName('scrollBody')
@@ -680,7 +654,7 @@ class Window(QWidget):
         self.nav.setIconSize(QSize(16, 16))
         self.names = []
         for entry in SECTIONS:
-            if entry and entry[0] in ('saves', 'help') and self.backend.platform != 'windows':
+            if entry and entry[0] == 'saves' and self.backend.platform != 'windows':
                 continue  # Linux: Export and Import saves on Setup
             if entry is None:  # the line between the game's sections and the launcher's
                 sep = QListWidgetItem()
@@ -713,8 +687,6 @@ class Window(QWidget):
                 self.show_mods()
             elif name == 'saves':
                 self.saves_page.shown()
-            elif name == 'help':
-                self.help_page.shown()
             self.stack.setCurrentWidget(self.pages[name])
             self.page_title.setText(tr(next(e[1] for e in SECTIONS if e and e[0] == name)))
 
@@ -850,10 +822,6 @@ class Window(QWidget):
     def act(self, name):
         if self.tools is not None and name in self.tools.ACTIONS:
             self.tools.ACTIONS[name](self.tools)
-            return
-        if name == 'respec':
-            from .respec import open_respec
-            open_respec(self)
             return
         if name.startswith('shortcut_'):
             desktop = name == 'shortcut_desktop'

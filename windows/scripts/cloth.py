@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Cloth as on the PS4 at any frame rate (bbport.ini steady_cloth, game version 01.09).
+"""Cloth as on the PS4 at any frame rate (always on; BB_STEADY_CLOTH=0: off; game version 01.09).
 
 The game's cloth (Havok) was tuned at the PS4's 30 FPS; it takes a fixed number of steps a frame
 (2 for the player's cape), so above 30 FPS it takes more steps a second, and at 60 and 120 FPS

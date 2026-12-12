@@ -116,11 +116,11 @@ class Backend:
         return True
 
     # ---- the game -------------------------------------------------------------------------------
-    def play_command(self, coop=False):
+    def play_command(self):
         """The port's own start with the saved settings (its launcher's --play: what it prepares,
         checks and runs stays in one place)."""
         if self.platform == 'linux':
-            return [sys.executable, str(Path(self.port.__file__)), '--play-coop' if coop else '--play']
+            return [sys.executable, str(Path(self.port.__file__)), '--play']
         # Windows: --play-only (--play would find this window open and only bring it to the front). Frozen,
         # Bloodborne.exe is the port's launcher itself.
         if getattr(sys, 'frozen', False):
@@ -134,8 +134,8 @@ class Backend:
         p = self.port
         if name == 'monitors' and self.platform == 'windows':
             return [(value, label[0]) for value, label in p.monitor_options(current)]
-        if name in ('monitors', 'coop_monitors'):  # local co-op's: empty is the game's (Graphics → Monitor)
-            choices = [('', 'Main monitor' if name == 'monitors' else "As the game's (Graphics → Monitor)")] + [(value, label) for value, label in p.connected_displays()]
+        if name == 'monitors':
+            choices = [('', 'Main monitor')] + [(value, label) for value, label in p.connected_displays()]
         elif name == 'gpus':
             choices = [('', 'Auto')] + [(gpu[3], gpu[3] + (' ' + tr('(integrated)') if gpu[2] == 'integrated' else ''))
                                         for gpu in p.connected_gpus()]

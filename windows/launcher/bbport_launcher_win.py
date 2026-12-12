@@ -411,7 +411,6 @@ TWEAKS = [
                  'Пункт «Настройки ПК» в меню «Система»: графика, частота кадров, эффекты и камера в игре'), True),
     ('rebirth', ("Rebirth at the Doll: back to your origin's attributes for 5 Insight, levels regained free",
                  'Перерождение у Куклы: характеристики происхождения за 5 озарений, уровни возвращаются бесплатно'), True),
-    ('steady_cloth', ('Cloth as on PS4 at higher frame rates: capes and coats hang and move as at 30 FPS',), True),
 ]
 # The FPS counter's lines (gpu/shim/bbport_overlay.cpp FpsCounter), one switch each in bbport.ini; FPS alone on
 # by default. Render latency is its own line: under FPS it was taken for the frame time.
@@ -1445,7 +1444,7 @@ def game_environment(s, graphics=None):
     env['BB_PATCHES_CONFIG'] = str(DATA_DIR / 'patches.json')
     env['BB_LANGUAGE'] = s['language']
     env['BB_DISCORD'] = '1' if DISCORD_APPLICATION_ID and s.get('discord_status', True) else '0'  # src/runtime_discord.c
-    env['BB_DISCORD_STATS'] = '1' if s.get('discord_stats', True) else '0'
+    env['BB_DISCORD_STATS'] = '0'  # mzing: the place and co-op only
     if DISCORD_APPLICATION_ID:
         env['BB_DISCORD_APP_ID'] = DISCORD_APPLICATION_ID
     env['BB_MENU_KEY'] = str(s.get('menu_key') or 'Insert')  # the in-game menu's key and combination
@@ -1467,8 +1466,7 @@ def game_environment(s, graphics=None):
         env['BB_FPS_LIMIT'] = s['frame_cap']
     for key, name in (('draw_pipe', 'BB_DRAW_PIPE'), ('readbacks', 'BB_READBACKS'), ('frames_ahead', 'BB_FRAMES_AHEAD'),
                       ('low_vram', 'BB_LOW_VRAM'), ('low_latency', 'BB_LOW_LATENCY'),
-                      ('async_pipelines', 'BB_ASYNC_PIPELINES'), ('vrr', 'BB_VRR'),
-                      ('early_submit', 'BB_EARLY_SUBMIT')):
+                      ('async_pipelines', 'BB_ASYNC_PIPELINES'), ('vrr', 'BB_VRR')):
         if s[key]:
             env[name] = s[key]
     if not s.get('vram_warning', True):

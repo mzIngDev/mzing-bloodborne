@@ -1,8 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The Linux port's tools in the shared launcher: Add to Steam, Install from PKG, saves export and
 import, the shader cache and Hunter's Atlas's maps. Each does what the GTK launcher's button does,
-with the port's own modules (bbport_steam, save_import, bbport_cache, bbport_atlas_maps)."""
-import json
+with the port's own modules (bbport_steam, save_import, bbport_cache)."""
 import os
 import re
 import shutil
@@ -16,21 +15,11 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, QTimer, Qt, Signal
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import (QColorDialog, QDialog, QFileDialog, QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout,
+from PySide6.QtWidgets import (QColorDialog, QDialog, QFileDialog, QHBoxLayout, QPushButton, QScrollArea, QVBoxLayout,
                                QWidget)
 
 from .i18n import tr
 from .widgets import Alert, Combo, Row, Switch
-
-ATLAS_STEPS = {'uv': 'Downloading uv', 'python': 'Installing Python', 'packages': "Installing the generator's libraries",
-               'maps': 'Making the maps', 'names': "Names in the game's language", 'art': "The map's art",
-               'install': 'Installing the maps'}
-ATLAS_ERRORS = {'game': 'No eboot.bin in the game folder',
-                'space': 'Not enough space in the data folder: about 900 MB are needed',
-                'uv': 'Could not download uv ({}). Check the internet connection and try again',
-                'python': 'Could not install Python ({}). Check the internet connection and try again',
-                'packages': "Could not install the generator's libraries ({}). Check the internet connection and "
-                            'try again'}
 
 
 class Signals(QObject):
@@ -46,7 +35,6 @@ class LinuxTools:
         self.signals = Signals()
         self.signals.line.connect(lambda text: window.log.appendPlainText(text))  # the Log is made later
         self.signals.done.connect(lambda finish: finish())
-        self.atlas = None  # the running preparation (subprocess.Popen)
         self.fsr411 = None  # the running FSR 4.1.x build
 
     # ---- helpers --------------------------------------------------------------------------------
@@ -265,86 +253,6 @@ class LinuxTools:
             self.alert('Clear the shader cache?', tr('Could not clear the cache: {}').format(error))
             return
         self.say('Shader cache cleared')
-
-    # ---- Hunter's Atlas -------------------------------------------------------------------------
-    def atlas_prepare(self):
-        maps = self.port.bbport_atlas_maps
-        if self.atlas is not None:  # a second press cancels it, as the GTK launcher's Cancel
-            try:
-                os.killpg(self.atlas.pid, signal.SIGTERM)
-            except OSError:
-                self.atlas.terminate()
-            return
-        if self.window.process is not None:
-            self.alert("Map (Hunter's Atlas)", 'Close the game first')
-            return
-        game = Path(self.backend.get('app', 'game_dir') or '.').expanduser()
-        if not (game / 'eboot.bin').is_file():
-            self.alert("Map (Hunter's Atlas)", 'Choose the game folder first')
-            return
-        data = self.port.DATA_DIR
-        body = ('The maps are made again from the game files (a few minutes). The current ones stay until the new '
-                'ones are ready' if maps.maps_state(data)['ready'] else
-                'The launcher downloads about 200 MB (Python and the map generator\'s libraries) and makes the maps '
-                'from your game files; about 600 MB in the data folder in all. It takes a few minutes; the game '
-                'cannot be started meanwhile')
-        if not self.confirm('Prepare the maps?', body, 'Prepare'):
-            return
-        language = self.backend.get('app', 'language') or str(self.port.system_game_language())
-        command = [sys.executable, str(self.port.PORT_DIR / 'launcher' / 'bbport_atlas_maps.py'), 'prepare',
-                   '--data-dir', str(data), '--game-dir', str(game), '--language', language]
-        outcome = {}
-
-        def on_line(text):
-            try:
-                record = json.loads(text)
-            except ValueError:
-                return
-            if isinstance(record, dict):
-                if 'progress' in record:
-                    step = tr(ATLAS_STEPS.get(record.get('stage'), ''))
-                    self.signals.done.emit(lambda: self.say(f"{step} {record['progress']} %", 30))
-                elif 'error' in record or 'done' in record:
-                    outcome.update(record)
-
-        def finished(_code):
-            self.atlas = None
-            self.window.play.setEnabled(self.backend.game_found())
-            if outcome.get('done'):
-                self.backend.set('app', 'atlas', True)
-                switch = self.window.switches.get('atlas')
-                if switch is not None:
-                    switch.setChecked(True)
-                self.say('The maps are ready')
-            elif outcome.get('error') == 'cancelled':
-                self.say('Map preparation cancelled; the previous maps are untouched')
-            else:
-                key = ATLAS_ERRORS.get(outcome.get('error'), 'Could not prepare the maps ({}). Details in the Log')
-                self.alert("Map (Hunter's Atlas)", tr(key).format(outcome.get('detail') or outcome.get('error')))
-        self.window.play.setEnabled(False)
-        self.window.log.appendPlainText('— preparing the maps —')
-        self.say(tr(ATLAS_STEPS['uv']), 30)
-        self.atlas = self.run(command, on_line, finished, cwd=str(self.port.PORT_DIR), new_session=True)
-
-    def atlas_delete(self):
-        maps = self.port.bbport_atlas_maps
-        if self.atlas is not None or self.window.process is not None:
-            return
-        data = self.port.DATA_DIR
-        size = maps.maps_state(data)['bytes'] or maps.folder_bytes(data / maps.TOOLS)
-        if not self.confirm('Delete the maps?', tr('The maps and their tools (about {} MB) are deleted. They can be '
-                                                   'prepared again').format(size >> 20), 'Delete'):
-            return
-        maps.delete(data)
-        self.backend.set('app', 'atlas', False)
-        switch = self.window.switches.get('atlas')
-        if switch is not None:
-            switch.setChecked(False)
-        left = [data / name for name in (maps.MAPS, maps.TOOLS) if (data / name).exists()]
-        if left:
-            self.alert("Map (Hunter's Atlas)", tr('Could not delete everything: the folder {} is left').format(left[0]))
-        else:
-            self.say('Maps deleted')
 
     # ---- FSR 4.1.1 / 4.1.2 from the player's AMD files --------------------------------------------
     def choose_dll(self, title):
@@ -590,7 +498,8 @@ class LinuxTools:
                 out = subprocess.run([str(tool), '--read-input', kind], stdin=subprocess.DEVNULL,
                                      capture_output=True, text=True, errors='replace').stdout
             except OSError as error:
-                self.signals.done.emit(lambda: (self.say(port.tr("Не удалось запустить: {}").format(error)), done(None)))
+                text = port.tr("Не удалось запустить: {}").format(error)  # `error` is gone when the lambda runs
+                self.signals.done.emit(lambda: (self.say(text), done(None)))
                 return
             words = out.strip().split(' ', 1)
             self.signals.done.emit(lambda: done(words[1] if len(words) == 2 and words[0] == kind else None))
@@ -668,86 +577,8 @@ class LinuxTools:
         edit.clicked.connect(lambda: self.bindings(kind, tr(o.label)))
         return Row(o.label, o.help, edit)
 
-    # ---- local co-op (the GTK launcher's Local co-op page) ----------------------------------------
-    def coop_controllers_row(self, o):
-        """Each player's controller: none, the keyboard and mouse, or a connected one by device path (two of one
-        model told apart by it), the saved one kept while it is not connected. With none saved, the connected
-        ones in order, then the keyboard."""
-        port, ptr = self.port, self.port.tr
-        coop = port.bbport_coop
-        connected = [(path, name) for _guid, name, _type, path in port.connected_gamepads(paths=True) if path]
-        names = [name for _path, name in connected]
-        choices = [('', ptr("Не выбран")), (coop.KEYBOARD, ptr("Клавиатура и мышь"))]
-        choices += [(path, name if names.count(name) == 1 else f'{name} ({Path(path).name})') for path, name in connected]
-        saved = list(self.backend.app.get('coop_controllers') or [])
-        if not any(saved):
-            saved = [path for path, _name in connected] + [coop.KEYBOARD]
-        saved = (saved + [''] * coop.MAX_PLAYERS)[:coop.MAX_PLAYERS]
-        holder = QWidget()
-        lay = QVBoxLayout(holder)
-        lay.setContentsMargins(0, 0, 0, 0)
-        for player in range(coop.MAX_PLAYERS):
-            own = list(choices)
-            if saved[player] not in [value for value, _text in own]:
-                own.append((saved[player], ptr("{} (не подключён)").format(saved[player])))
-            combo = Combo(own, saved[player])
-
-            def chosen(value, player=player):
-                saved[player] = value
-                self.window.store_app('coop_controllers', list(saved))
-            combo.changed.connect(chosen)
-            line = QHBoxLayout()
-            line.addWidget(QLabel(ptr("Игрок {}").format(player + 1)))
-            line.addWidget(combo, 1)
-            lay.addLayout(line)
-        return Row(o.label, o.help, holder)
-
-    def coop_copy_saves(self, player):
-        """Player 1's saves (the launcher's) as player `player`'s, after a backup of theirs, with no game running."""
-        port, ptr = self.port, self.port.tr
-        title = ptr("Скопировать сохранения игрока 1")
-        if self.game_running():
-            self.alert(title, ptr("Сначала закройте игру"))
-            return
-        game = self.backend.get('app', 'game_dir') or None
-        source = port.save_import.saves_in_use(self.user_dir(), game)
-        if source is None:
-            self.alert(title, ptr("У игрока 1 пока нет сохранений"))
-            return
-        if not self.confirm(title, ptr("Сохранения игрока {} заменятся сохранениями игрока 1 (его прежние сначала "
-                                       "копируются в savedata-backups)").format(player), ptr("Скопировать")):
-            return
-        try:
-            _saves, backup = port.save_import.import_saves(
-                source, port.bbport_coop.data_dir(port.DATA_DIR, player) / 'user', game)
-        except (OSError, port.save_import.SaveImportError) as error:
-            self.alert(title, ptr("Не удалось скопировать: {}").format(error))
-            return
-        done = ptr("Сохранения игрока 1 скопированы игроку {}").format(player)
-        self.say(done + (ptr("; его прежние в {}").format(backup) if backup else ''), 8)
-
-    def coop_play(self):
-        port, ptr = self.port, self.port.tr
-        app = self.backend.app
-        problem = port.bbport_coop.problems(int(app.get('coop_players') or 2), list(app.get('coop_controllers') or []))
-        if problem:
-            self.alert(ptr("Локальный кооп"), ptr({
-                'x11': "Окна игроков расставляются через X11, а X-сервера нет: включите XWayland "
-                       "в настройках сеанса или запустите сеанс X11",
-                'controller': "Выберите контроллер для каждого игрока",
-                'same controller': "Один контроллер выбран у двух игроков",
-                'keyboard twice': "Клавиатура и мышь могут быть только у одного игрока",
-            }[problem[0]]))
-            return
-        if not self.backend.game_found():
-            self.alert(ptr("Локальный кооп"), tr('Choose the game folder in Setup'))
-            return
-        self.window.start_game(coop=True)
-
-    ROWS = {'coop_controllers': coop_controllers_row, 'key_bindings': bindings_row, 'pad_bindings': bindings_row, 'dlss_library': dlss_row, 'ab_swap': ab_swap_row, 'lightbar': lightbar_row, 'frame_generation': frame_gen_row}
+    ROWS = {'key_bindings': bindings_row, 'pad_bindings': bindings_row, 'dlss_library': dlss_row, 'ab_swap': ab_swap_row, 'lightbar': lightbar_row, 'frame_generation': frame_gen_row}
 
     ACTIONS = {'steam': add_to_steam, 'pkg': install_pkg, 'saves_export': export_saves,
                'saves_import_folder': import_saves_folder, 'saves_import_zip': import_saves_archive,
-               'cache_clear': clear_cache, 'fsr411_dll': fsr411_dll, 'fsr412_driver': fsr412_driver, 'coop_saves_2': lambda self: self.coop_copy_saves(2),
-               'coop_saves_3': lambda self: self.coop_copy_saves(3), 'coop_saves_4': lambda self: self.coop_copy_saves(4),
-               'coop_play': coop_play, 'atlas_prepare': atlas_prepare, 'atlas_delete': atlas_delete}
+               'cache_clear': clear_cache, 'fsr411_dll': fsr411_dll, 'fsr412_driver': fsr412_driver}

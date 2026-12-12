@@ -10,9 +10,33 @@ from PySide6.QtWidgets import QFileDialog, QPushButton
 from .i18n import tr
 from .widgets import Alert, Row
 
+import bbport_help  # noqa: E402 (the port's folder is on the path once Backend exists)
+import bbport_setup
+
 
 class Signals(QObject):
     done = Signal(object)  # a callback, run on the window's thread
+
+
+class Note:
+    """A Tk label's configure(text=, fg=) for the port's code: the row's subtitle."""
+
+    def __init__(self, row):
+        self.row = row
+
+    def configure(self, text='', **_colours):
+        self.row.subtitle.setText(text)
+        self.row.subtitle.setVisible(bool(text))
+
+
+class Button:
+    """A ttk button's state([...]) for the port's code."""
+
+    def __init__(self, button):
+        self.button = button
+
+    def state(self, flags):
+        self.button.setEnabled('disabled' not in flags)
 
 
 class WindowsTools:
@@ -22,10 +46,9 @@ class WindowsTools:
         self.signals.done.connect(lambda finish: finish())
         from .windows_setup import PcSetup
         self.pc = PcSetup(self)
+        if not self.backend.get('app', 'setup_done'):  # the automatic settings wait for it (the Tk launcher's guide)
+            self.pc.var('setup_done', 'app').set(True)
         self.pc.start()
-        from PySide6.QtCore import QTimer
-        from .windows_guide import maybe_open
-        QTimer.singleShot(0, lambda: maybe_open(self))  # the first start's guide, over the window once it is up
 
     def later(self, function):
         self.signals.done.emit(function)
@@ -200,7 +223,7 @@ class WindowsTools:
 
     ACTIONS = {'import_trophies': lambda self: self.import_trophies(),
                'steam': lambda self: self.pc.add_to_steam(),
-               'bug_benchmark': lambda self: self.pc.run_bug_benchmark(),
+               'cache_clear': lambda self: self.pc.clear_cache(),
                'seamless_shortcut': lambda self: self.seamless(self.pc.seamless_shortcut),
                'seamless_steam': lambda self: self.seamless(lambda: self.pc.add_to_steam(seamless=True))}
 
@@ -213,6 +236,55 @@ class WindowsTools:
             return
         make()
 
+    # ---- upkeep (Advanced) ----------------------------------------------------------------------
+    def button_row(self, o, text, action):
+        button = QPushButton(tr(text))
+        button.setObjectName('pill')
+        button.setCursor(Qt.CursorShape.PointingHandCursor)
+        row = Row(o.label, o.help, button)
+        button.clicked.connect(lambda _c=False: action(button, Note(row)))
+        return row
+
+    def check_files_row(self, o):
+        return self.button_row(o, 'Check', self.check_game_files)
+
+    def report_row(self, o):
+        return self.button_row(o, 'Save…', lambda button, note: self.pc.save_report(Button(button), note))
+
+    def check_game_files(self, button, note):
+        """Every game file against the clean 1.09's checksums (scripts/game_files.py), in a thread: minutes."""
+        _ = bbport_setup._
+        game = self.backend.get('app', 'game_dir')
+        if not game or not (Path(game) / 'dvdroot_ps4').is_dir():
+            note.configure(text=_('No game folder chosen yet.'))
+            return
+        button.setEnabled(False)
+        note.configure(text=_('Checking the game files… {}%').format(0))
+        shown = [0]
+
+        def progress(done, total):
+            percent = int(done * 100 / max(1, total))
+            if percent != shown[0]:
+                shown[0] = percent
+                self.later(lambda: note.configure(text=_('Checking the game files… {}%').format(percent)))
+
+        def work():
+            try:
+                import game_files
+                result = game_files.check(game, progress)
+                game_files.write_result(result, Path(self.backend.get('app', 'user_dir') or
+                                                     self.port.DATA_DIR / 'user') / 'game_files_check.txt')
+                bad, number = result['differ'] + result['missing'], bbport_help.number
+                text = (_('All {} game files are those of the clean 1.09.').format(number(result['checked']))
+                        if not bad else
+                        tr('{} of {} game files differ from the clean 1.09 or are missing, for example: {}. Install '
+                           'the game again from your own copy.').format(number(len(bad)), number(result['checked']),
+                                                                        ', '.join(bad[:3])))
+            except Exception as error:  # a check must never take the launcher down
+                text = _('The check stopped: {}').format(error)
+            self.later(lambda: (button.setEnabled(True), note.configure(text=text)))
+        threading.Thread(target=work, daemon=True).start()
+
     # ---- controls (windows_input.py: input.ini) -------------------------------------------------
     def input(self):
         if getattr(self, '_input', None) is None:
@@ -220,7 +292,7 @@ class WindowsTools:
             self._input = WindowsInput(self)
         return self._input
 
-    ROWS = {'fsr4_assets': fsr4_row, 'fsr4vk': fsr4vk_row,
+    ROWS = {'check_files': check_files_row, 'save_report': report_row, 'fsr4_assets': fsr4_row, 'fsr4vk': fsr4vk_row,
             'play_with': lambda self, o: self.input().play_with_row(o),
             'ds3_layout': lambda self, o: self.input().layout_row(o),
             'pc_settings': lambda self, o: self.pc.group(),
