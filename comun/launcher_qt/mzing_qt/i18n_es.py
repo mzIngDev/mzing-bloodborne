@@ -437,7 +437,7 @@ ES.update({
     "Removes the summoned guest's 30% max HP cut": 'Quita el recorte del 30 % de la vida máxima del invitado',
     "The kit's bells ring anywhere, the Hunter's Dream included, and without Insight (your role and being online "
     'still count)': 'Las campanas de BBSC suenan en cualquier lugar, también en el Sueño del Cazador, y sin '
-                    'Perspicacia (tu rol y estar en línea siguen contando)',
+                    'Conocimiento (Lucidez) (tu rol y estar en línea siguen contando)',
     'Henryk, Djura and the other hostile hunters also get the enemy scaling (off = vanilla)':
         'Henryk, Djura y los otros cazadores hostiles también se escalan (apagado = como el original)',
     'Harder to stagger normal enemies, per guest': 'Cuesta más aturdir a los enemigos normales, por invitado',
