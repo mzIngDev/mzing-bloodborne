@@ -19,11 +19,8 @@ seamless co-op, the Steam Deck, and what to do when something goes wrong.
 ## Features
 
 - **Multiplayer**: online messages, bloodstains, ghosts, bells and summons, on
-  [The Hunter's Dream](https://thehuntersdream.com) or a server of your own; **Seamless Co-op**
-  (experimental), co-op that lasts through deaths, lamps and areas, for up to 5 hunters; and
-  **local co-op** (split screen), 2 to 4 players on one PC, each with their own controller.
-- **In-game map** (Hunter's Atlas): a fullscreen map with where you are, lamps and items, and fast
-  travel to the lamps you've found.
+  [The Hunter's Dream](https://thehuntersdream.com) or a server of your own; and **Seamless
+  Co-op** (experimental), co-op that lasts through deaths, lamps and areas, for up to 5 hunters.
 - **Frame rate unlocked** (up to 120 FPS recommended; the game's movement can break above it)
   or capped at **30, 60 or 90**, and changed while you play from the in-game menu. Resolutions from
   **720p to 4K**, and any **aspect ratio** (4:3 to 32:9 ultrawide, [how](docs/TROUBLESHOOTING.md#the-picture-is-stretched-on-an-ultrawide-screen)).
@@ -75,24 +72,11 @@ in the **Status** row (every line should get a check mark):
 - **Seamless Co-op (BBSC)**, in the same tab: every player needs it, and summons across areas need
   its game server, which your own server can run ([docs/ONLINE.md](docs/ONLINE.md#seamless-co-op-bbsc)).
 
-With online play on, the game starts online by itself, as PLAY ONLINE on a PS4. If you turned off
-*Skip the “play online / offline” choice* and pick offline, choose **Log In** on the title screen later
-for online play; until then the co-op bells are greyed out.
+The game always asks at the start whether to play online or offline. If you pick offline, choose **Log In** on
+the title screen later for online play; until then the co-op bells are greyed out.
 
 Everyone in a session needs update 1.09. Turn cheats off when you play with others. Ports,
 firewalls and the rest: [docs/ONLINE.md](docs/ONLINE.md).
-
-## Local co-op (experimental)
-
-Several games on one PC, one per player, each in its part of the screen with its own controller
-(the launcher's **Multiplayer → Local** tab): choose the players (2 to 4), the layout and each player's
-controller, then press **Play together**. Player 1 plays with the launcher's settings and saves;
-players 2 to 4 get their own saves and settings in `~/.local/share/bbport/coop/player<N>` (copied
-from player 1's the first time, about 400 MB each), without online play or Discord. One player can
-use the keyboard and mouse. Only player 1 has sound unless you turn that off. The windows can go
-to a monitor of their own (**Monitor**), and **Copy player 1's saves** gives another player the
-same characters (their own saves are backed up first). The windows are placed through X11, which
-works in a Wayland session too (XWayland).
 
 ## Building from source
 

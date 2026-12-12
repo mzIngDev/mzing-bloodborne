@@ -24,9 +24,6 @@ start `Bloodborne.exe`, pick your game folder and press **PLAY**.
   server (SupermMedos's public one by default).
 - **Launcher with every setting in one window**, in 13 languages: English, Arabic, Russian,
   Spanish, Portuguese, French, German, Italian, Polish, Turkish, Chinese, Japanese, Korean.
-- **Guided first start:** five steps check your game files (a clean 1.09 `eboot.bin`, a complete
-  folder) and your PC before the first start, set the picture for your hardware and your goal,
-  set up keyboard or controller, bring your character along and sign you in for online play.
 - **Simple or expert view:** the simple view shows the pages a player needs and sets everything
   technical by itself; the expert view adds every option. A switch at the bottom of the side bar.
 - **Your goal instead of graphics jargon:** Smooth (up to 120 FPS), Balanced (60 FPS, the best
@@ -37,9 +34,9 @@ start `Bloodborne.exe`, pick your game folder and press **PLAY**.
   "controller").
 - **Saves from other versions:** characters from shadPS4, Awaken's port or a PS4 export
   are found and imported (your own saves are backed up first).
-- **Help page:** checks your installation (a clean 1.09 `eboot.bin`, a complete game folder, the
-  page file, the port's location) and shows the fix for each problem step by step; after a
-  crash the launcher names the cause from the log. "Save a report" makes a zip for the Discord.
+- **Problems named before and after you play:** the launcher checks your installation (a clean 1.09
+  `eboot.bin`, a complete game folder, the page file, the port's location) and shows the fix step by
+  step; after a crash it names the cause from the log. "Save a report" (Advanced) makes a zip.
 - **Game tests:** the launcher plays a fixed scene by itself and measures it, to find the best
   settings for 60, 90 or 120 FPS, to compare one setting with screenshots side by side, or to
   test a beta for crashes over hours; the report has every chart and the logs.
@@ -89,8 +86,8 @@ Nothing else to install: everything the game needs is in the zip.
 
 1. Download the zip from [Releases](https://github.com/Supermedo/bloodborne_pc/releases/latest)
    and unpack it anywhere.
-2. Start `Bloodborne.exe`. The first time, a short guide checks your game folder (the one
-   with `eboot.bin`) and your PC, and sets the picture for your hardware.
+2. Start `Bloodborne.exe`. The first time it opens on **Setup**: choose your game folder (the
+   one with `eboot.bin`).
 3. Press **PLAY**.
 
 **DLC.** The Game of the Year editions (CUSA03179 US, CUSA03173 EU, CUSA03014 JP, CUSA03023

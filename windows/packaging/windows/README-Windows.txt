@@ -18,8 +18,8 @@ Requirements
   Nothing else: Python and the libraries are inside this folder.
 
 Starting
-- Bloodborne.exe opens the launcher. The first time, a short guide picks your game folder and
-  the settings for your PC; then press PLAY. The "Play" page checks the game version, saves,
+- Bloodborne.exe opens the launcher. The first time it opens on Setup: choose your game folder
+  there, then press PLAY. The "Play" page checks the game version, saves,
   graphics card and FSR 4 assets. The pages marked EXPERT in the side bar (All graphics, Game
   files, Cheats, Your PC, Advanced) appear with the "Expert view" switch at its bottom; the game
   folder can be changed later on "Game files".

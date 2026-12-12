@@ -532,6 +532,24 @@ NOTES['1.9.9'] = (
         'could hide the NVIDIA card ("no graphics card found").',
      ])])
 
+NOTES['0.1.5'] = (
+    None,
+    [('In the game', [
+        "Much shorter loading after a death: about 4.5 s instead of 14 s in our test.",
+        "The stutter about every 50 s, when the game saves the player's recording, is meant to be gone.",
+        "Bloom can be turned off (Graphics).",
+        "The cloth fix is always on.",
+     ]),
+     ('Launcher', [
+        "Choose the graphics card the game uses (Advanced).",
+        '"Close it" when the game starts: the launcher opens again when the game closes, if you asked for it, and '
+        "always when the game ends with an error.",
+        "Checking the game files, the shader cache and the report are in Advanced now.",
+     ]),
+     ('Removed', [
+        "The setup guide, the Help page, Respec, the system tray icon, the hunter's stats on Discord, frames sent "
+        "in parts and the bug benchmark. Saves and settings are kept.",
+     ])])
 NOTES['0.1.4-windows.1'] = (
     None,
     [('Seamless co-op', [
