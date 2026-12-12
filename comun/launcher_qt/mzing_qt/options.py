@@ -199,10 +199,10 @@ GRAPHICS = [
                                                                   ('off', 'Off'), ('on', 'On'),
                                                                   ('boost', 'On + Boost')], WINDOWS),
         app_combo('frames_ahead', 'Frames ahead of the GPU', '1 keeps frame pacing even; more can raise FPS when the '
-                  'graphics card is the limit', [('', '1 (default)'), ('2', '2'), ('0', 'Unbounded')], WINDOWS),
+                  'graphics card is the limit', [('', '1 (default)'), ('2', '2'), ('0', 'Unbounded')]),
         app_combo('async_pipelines', 'New shaders while playing', 'In the background: a new place does not stutter '
                   'while its shaders are compiled; things drawn with them appear a moment later',
-                  [('', 'In the background (no stutter)'), ('0', 'Wait for each (exact)')], WINDOWS),
+                  [('', 'In the background (no stutter)'), ('0', 'Wait for each (exact)')]),
         app_combo('draw_pipe', 'Two-stage GPU pipeline', '20–30% faster; turn it off if the game is unstable',
                   [('', 'Auto (on with 8 or more CPU threads)'), ('1', 'On'), ('0', 'Off (steadier, slower)')],
                   ('linux', 'windows')),
@@ -356,8 +356,7 @@ SETUP = [
                [('saves_import_folder', 'From a folder…'), ('saves_import_zip', 'From a .zip…')], LINUX),
     ]),
     GroupSpec('Playing', options=[
-        Option('player_name', 'Player name', 'The name the game shows for you', 'text', store='app',
-               platforms=WINDOWS),
+        Option('player_name', 'Player name', 'The name the game shows for you', 'text', store='app'),
         app_switch({'linux': 'discord', 'windows': 'discord_status'}, "Show what I'm playing on Discord",
                    'Where you are or the boss, and co-op'),
         app_switch('steam_overlay', 'Steam overlay', "Steam's button, FPS counter and screenshots when the game "
@@ -365,9 +364,8 @@ SETUP = [
         Action('Add to Steam', 'The game in the Steam library starts at once, with these settings',
                [('steam', 'Add')]),
         app_combo('on_play', 'When the game starts', '', [('stay', 'Keep the launcher open'),
-                  ('minimize', 'Minimize it'), ('close', 'Close it')], WINDOWS),
-        app_switch('reopen_after_game', 'Open the launcher again when the game closes', 'With "Minimize it"',
-                   WINDOWS),
+                  ('minimize', 'Minimize it'), ('close', 'Close it')]),
+        app_switch('reopen_after_game', 'Open the launcher again when the game closes', 'With "Minimize it"'),
     ]),
     GroupSpec('Launcher', options=[
         app_switch('check_updates', 'Check for updates', 'When the launcher opens; a newer version shows a pop-up'),
@@ -418,7 +416,7 @@ ADVANCED = [
 
 ADVANCED.insert(0, GroupSpec('This PC', options=[
     Option('gpu', 'Graphics card', 'On a laptop with two: the dedicated one; applies when the game starts', 'combo',
-           store='app', platforms=LINUX, choices='gpus'),
+           store='app', choices='gpus'),
     Action('Shader cache', 'Clear it if the picture breaks after a driver update; it is built again',
            [('cache_clear', 'Clear')]),
     Option('check_files', 'Check the game files', 'Compares every file with the clean 1.09 (a few minutes).', 'tool',

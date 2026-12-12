@@ -261,6 +261,12 @@ DEFAULTS = {
     "fps_mode": "uncap",
     "fps_limit": 0,
     "draw_pipe": "",
+    "async_pipelines": "",  # "0": each new pipeline is waited for (BB_ASYNC_PIPELINES)
+    "frames_ahead": "",  # BB_FRAMES_AHEAD
+    # The shared launcher's: the name the game shows (BB_USER_NAME), and the window when a game starts and ends.
+    "player_name": "",
+    "on_play": "stay",
+    "reopen_after_game": False,
     "readbacks": "",
     "mangohud": False,
     "frame_stats": False,
@@ -762,6 +768,12 @@ def game_environment(s):
         env["BB_FPS_LIMIT"] = str(s["fps_limit"])
     if s["draw_pipe"]:
         env["BB_DRAW_PIPE"] = s["draw_pipe"]
+    if s.get("async_pipelines"):
+        env["BB_ASYNC_PIPELINES"] = s["async_pipelines"]
+    if s.get("frames_ahead"):
+        env["BB_FRAMES_AHEAD"] = s["frames_ahead"]
+    if str(s.get("player_name") or "").strip():
+        env["BB_USER_NAME"] = str(s["player_name"]).strip()
     if s["readbacks"]:
         env["BB_READBACKS"] = s["readbacks"]
     if s["mangohud"]:

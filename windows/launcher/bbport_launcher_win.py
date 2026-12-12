@@ -456,6 +456,7 @@ APP_DEFAULTS = {'ui_language': '', 'game_dir': str(PORT_DIR.parent / 'CUSA03173'
                 # The setup guide ran (or the launcher was set up before it existed); a graphics card
                 # chosen by hand when the detected one is not in the hardware check's list.
                 'setup_done': False, 'gpu_override': '',
+                'gpu': '',  # the card by its Vulkan name ('': the port's choice, a discrete one first)
                 # Graphics settings made for the hardware (bbport_setup.auto_settings): on/off, the
                 # hardware they were made for, and what they replaced (Undo); the settings right
                 # after they were applied (a later difference is the player's own) and the hardware
@@ -1419,6 +1420,34 @@ BBSC_SCRIPT_VARIABLES = ('BB_PROBE', 'BBSC_EMULATOR', 'BB_ONLINE', 'BB_SHADNET_S
                          'BB_SHADNET_NPID', 'BB_SHADNET_PASSWORD', 'BB_COMMUNITY_SERVER', 'BB_USER_NAME')
 
 
+def capabilities_tool():
+    exe = PORT_DIR / 'bin' / 'bb-gpu-capabilities.exe'
+    return exe if exe.is_file() else PORT_DIR / 'out' / 'bb-gpu-capabilities.exe'
+
+
+def connected_gpus():
+    """(index, vendor ID, type, name, the port's own choice) of the GPUs in Vulkan's order
+    (bb-gpu-capabilities --gpus; BB_GPU_ID is the index), [] if unknown."""
+    env = {key: value for key, value in os.environ.items() if key != 'BB_GPU_ID'}
+    try:
+        run = subprocess.run([str(capabilities_tool()), '--gpus'], capture_output=True, text=True, timeout=10,
+                             errors='replace', env=env, creationflags=NO_WINDOW)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    rows = [line.split('\t') for line in run.stdout.splitlines() if line.count('\t') == 4]
+    return [(int(index), vendor, kind, name, best == '1')
+            for index, vendor, kind, name, best in rows if index.isdigit()]
+
+
+def chosen_gpu(s):
+    """{'BB_GPU_ID': index} of the card chosen by name (settings.json gpu), {} for the port's own choice: also
+    when the card is gone or a driver update renamed it. BB_GPU_ID from outside wins."""
+    if not s.get('gpu') or 'BB_GPU_ID' in os.environ:
+        return {}
+    return next(({'BB_GPU_ID': str(index)} for index, _vendor, _kind, name, _best in connected_gpus()
+                 if name == s['gpu']), {})
+
+
 def game_environment(s, graphics=None):
     env = {k: v for k, v in os.environ.items() if not k.startswith(('BB_FG_', 'BB_FG401_'))}
     # BBSC's own "OPEN BBPORT LAUNCHER + BBSC" (tools/play-bbport.ps1) opens this launcher with
@@ -1479,6 +1508,7 @@ def game_environment(s, graphics=None):
                       ('vk_validation', 'BB_VK_VALIDATION')):
         if s[key]:
             env[name] = '1'
+    env.update(chosen_gpu(s))
     for item in str(s['extra_env']).split():
         if '=' in item:
             key, value = item.split('=', 1)
@@ -5569,10 +5599,8 @@ class Launcher(bbport_setup.SetupMixin, bbport_help.HelpMixin, bbport_search.Sea
             self.ui_calls.put(self.refresh_fg401)
 
     def detect_hardware(self):
-        exe = PORT_DIR / 'bin' / 'bb-gpu-capabilities.exe'
-        if not exe.is_file():
-            exe = PORT_DIR / 'out' / 'bb-gpu-capabilities.exe'
-        env = dict(os.environ)
+        exe = capabilities_tool()
+        env = {**os.environ, **chosen_gpu(self.app)}  # the rating and the checks are about the card the game uses
         for item in str(self.app.get('extra_env', '')).split():
             if '=' in item:
                 key, value = item.split('=', 1)

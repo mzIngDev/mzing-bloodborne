@@ -501,9 +501,11 @@ class Window(QWidget):
         self.play.setText(tr('Running'))
         self.nav.setCurrentRow(self.names.index('log'))
         process = self.process
-        on_play = self.backend.get('app', 'on_play') if self.backend.platform == 'windows' else 'stay'
+        on_play = self.backend.get('app', 'on_play')
         if on_play == 'minimize':
             self.showMinimized()
+        elif on_play == 'close' and self.backend.platform == 'linux':
+            self.hide()  # an AppImage's files are there while its launcher runs: it quits with the game (game_ended)
         elif on_play == 'close':  # the game goes on (its output: last_run.log)
             QTimer.singleShot(1000, QApplication.instance().quit)
 
@@ -523,8 +525,11 @@ class Window(QWidget):
         self.process = None
         self.play.setText(tr('Play'))
         self.play.setEnabled(self.backend.game_found())
-        if self.backend.platform == 'windows' and self.backend.get('app', 'reopen_after_game'):
+        if self.backend.get('app', 'reopen_after_game') or (code and self.isHidden()):
             self.to_front()
+        elif self.isHidden():  # "Close it" on Linux
+            QApplication.instance().quit()
+            return
         if code:
             self.toast.show_text(tr('The game ended with an error ({}): see Log').format(code), 6)
         if self.backend.platform == 'windows':

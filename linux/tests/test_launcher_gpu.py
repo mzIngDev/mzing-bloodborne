@@ -55,6 +55,14 @@ class LauncherGpuTests(unittest.TestCase):
         self.assertEqual((env["BB_SKIP_NETWORK_CHOICE"], env["BB_GESTURES_NO_MOTION"], env["BB_DISCORD_STATS"]),
                          ("0", "0", "0"))
 
+    def test_shared_launcher_options_reach_the_game(self):
+        names = ("BB_ASYNC_PIPELINES", "BB_FRAMES_AHEAD", "BB_USER_NAME")
+        env = launcher.game_environment(self.settings)
+        self.assertEqual([env.get(name) for name in names], [None] * 3)
+        self.settings.update(async_pipelines="0", frames_ahead="2", player_name=" Gehrman ")
+        env = launcher.game_environment(self.settings)
+        self.assertEqual([env.get(name) for name in names], ["0", "2", "Gehrman"])
+
     def test_chosen_gpu_passed_by_index(self):
         self.settings["gpu"] = "Intel(R) UHD Graphics 630"
         with mock.patch.dict(os.environ, {}, clear=False):
