@@ -30,8 +30,9 @@ start `Bloodborne.exe`, pick your game folder and press **PLAY**.
   its reason.
 - **Saves from other versions:** characters from shadPS4, Awaken's port or a PS4 export
   are found and imported (your own saves are backed up first).
-- **When something fails:** "Check the game files" (Advanced) compares your dump with the clean 1.09,
-  and "Save a report" makes a zip with the log and your PC's details, without passwords.
+- **Problems named before and after you play:** the launcher checks your installation (a clean 1.09
+  `eboot.bin`, a complete game folder, the page file, the port's location) and shows the fix step by
+  step; after a crash it names the cause from the log. "Save a report" (Advanced) makes a zip.
 - **Updates from the launcher:** when a new version is out it tells you, and **Update**
   installs it. Your saves, settings and mods are kept.
 - **NVIDIA DLSS** on GeForce RTX cards (RTX 20 series and newer).
