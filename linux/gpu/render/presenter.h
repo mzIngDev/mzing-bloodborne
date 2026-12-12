@@ -17,6 +17,7 @@
 
 #include "platform/videoout/videoout.h"
 #include "render/present_passes.h"
+#include "shim/bbport_frame_gen_fit.h"
 #include "vulkan/instance.h"
 #include "render/runtime.h"
 #include "render/scheduler.h"
@@ -117,6 +118,7 @@ private:
     /// `last`: the frame's final present (signals its fence).
     /// `generated`: an asynchronous generated frame (waited for already), encoded first into the
     /// frame's image `index`; given back to the frame generation once submitted.
+    void FitFrameGeneration(double seconds);
     bool PresentImage(Frame* frame, vk::Image source, bool last,
                       const FrameGeneration::Output* generated = nullptr, u32 index = 0);
 
@@ -126,6 +128,7 @@ private:
     Scheduler draw_scheduler;
     Scheduler present_scheduler;
     Swapchain swapchain;
+    BbFrameGenFit::State frame_gen_fit; // present thread
     Runtime runtime;
     std::unique_ptr<Rasterizer> rasterizer;
     VideoCore::TextureCache& texture_cache;

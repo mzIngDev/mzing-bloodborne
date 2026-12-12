@@ -89,6 +89,8 @@ What players and the launchers set. The menu, bbport.ini and the launcher write 
 | `BB_FPS_LIMIT` | =N: frame rate limit (the launcher's) |
 | `BB_MENU_FPS_LIMIT` | =N (default 120, 0: none): frame rate cap while no character is in the world (title, character creation, loading screens) |
 | `BB_FRAME_GEN` | =fsr3 / dlss / fsr_amd (1: fsr3): frame generation |
+| `BB_FRAME_GEN_FIT_DISPLAY` | =1: no more generated frames than the display shows (not with V-Sync) |
+| `BB_VRAM_WARNING` | =1: a notice in the game when video memory stays full |
 | `BB_FRAME_GEN_MULTIPLIER` | =2..4: frames shown per rendered one with frame generation |
 | `BB_FRAME_STATS` | set: frame statistics in the log every 5 s and slow frames (the launcher's statistics switch) |
 | `BB_FSR411_DIR` | the FSR 4.1.1 assets folder (default fsr4_411) |

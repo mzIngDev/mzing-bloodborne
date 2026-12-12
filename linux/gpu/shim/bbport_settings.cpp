@@ -118,6 +118,8 @@ void Set(Values& v, const std::string& key, const std::string& value) {
         }
     } else if (key == "frame_generation_multiplier") {
         v.frame_generation_multiplier = std::clamp(i, 2, 4);
+    } else if (key == "frame_gen_fit_display") {
+        v.frame_gen_fit_display = i != 0;
     } else if (key == "low_latency") {
         v.low_latency = std::clamp(i, 0, LowLatencyCount - 1);
         for (int m = 0; m < LowLatencyCount; ++m) {
@@ -364,7 +366,7 @@ void Load() {
         {"BB_REACTIVE_THRESHOLD", "reactive_threshold"}, {"BB_REACTIVE_MAX", "reactive_max"},
         {"BB_UPSCALE_PRESET", "preset"},            {"BB_OBJECT_MOTION", "object_motion"},
         {"BB_FRAME_GEN", "frame_generation"},       {"BB_FRAME_GEN_MULTIPLIER", "frame_generation_multiplier"},
-        {"BB_LOW_LATENCY", "low_latency"},
+        {"BB_FRAME_GEN_FIT_DISPLAY", "frame_gen_fit_display"}, {"BB_LOW_LATENCY", "low_latency"},
     };
     for (const auto& [env, key] : env_keys) {
         if (const char* value = std::getenv(env)) {
@@ -540,6 +542,7 @@ void Save() {
     // Read by run.sh at start.
     put("frame_generation", FrameGenName(v.frame_generation));
     put("frame_generation_multiplier", std::to_string(v.frame_generation_multiplier.load()));
+    put("frame_gen_fit_display", v.frame_gen_fit_display ? "1" : "0");
     put("low_latency", LowLatencyName(v.low_latency));
     if (v.menu_x >= 0.0f && v.menu_y >= 0.0f) {
         put("menu_pos", fixed(v.menu_x, 4) + "," + fixed(v.menu_y, 4));

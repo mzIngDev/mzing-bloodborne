@@ -1415,6 +1415,34 @@ void RestartBanner() {
     ImGui::End();
 }
 
+std::atomic<long long> vram_notice_until{0}; // NowNs()
+
+void WarnVramFull() {
+    vram_notice_until = NowNs() + 10'000'000'000LL;
+}
+
+void VramNotice() {
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(ImVec2(viewport->WorkPos.x + viewport->WorkSize.x * 0.5f,
+                                   viewport->WorkPos.y + 24.0f * base_scale),
+                            ImGuiCond_Always, ImVec2(0.5f, 0.0f));
+    ImGui::SetNextWindowBgAlpha(0.85f);
+    if (ImGui::Begin("##vram-notice", nullptr,
+                     ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
+                         ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoNav |
+                         ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing)) {
+        ImGui::PushTextWrapPos(560.0f * base_scale);
+        ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.3f, 1.0f), "%s",
+                           BbSettings::MenuText("Video memory is full: the game may stutter",
+                                                "Видеопамять заполнена: игра может подтормаживать"));
+        ImGui::TextUnformatted(BbSettings::MenuText(
+            "Close browsers and other programs, or lower the texture quality or the resolution.",
+            "Закройте браузеры и другие программы или снизьте качество текстур либо разрешение."));
+        ImGui::PopTextWrapPos();
+    }
+    ImGui::End();
+}
+
 bool Visible() {
     // BB_OVERLAY_OPEN=1 (tests): the menu open from the start, its sections unfolded.
     static bool open_at_start = bb_env_on("BB_OVERLAY_OPEN");
@@ -1430,6 +1458,7 @@ bool Visible() {
     const bool shader_progress = ShaderProgressShown();
     const bool restart = initialized && RestartNoticeActive();
     return initialized && (menu_open || open_requested || prompt_active || banner_active || restart ||
+                           NowNs() < vram_notice_until ||
                            trophy_active || notice_busy || BbSettings::Get().show_fps || shader_progress ||
                            (AtlasOn() && (BbMap::IsOpen() || BbAtlasMenu::Visible())));
 }
@@ -1562,6 +1591,8 @@ void Render(vk::CommandBuffer cmdbuf, vk::ImageView view, vk::Extent2D extent) {
     }
     if (restart_was_pending && std::chrono::steady_clock::now() < restart_notice_until) {
         RestartBanner();  // RestartNoticeActive (Visible, this frame) keeps the state
+    } else if (NowNs() < vram_notice_until) {
+        VramNotice();
     }
     if (banner_active) {
         std::string text;

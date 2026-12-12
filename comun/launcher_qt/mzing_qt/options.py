@@ -188,7 +188,7 @@ GRAPHICS = [
         Option('frame_gen_multiplier', 'Multiplier', '', 'combo', platforms=('windows',),
                choices=[('2', '2×'), ('3', '3× (DLSS on RTX 50)'), ('4', '4× (DLSS on RTX 50)')]),
         Option('frame_gen_fit_display', 'Fit to display refresh', 'Frame generation keeps to the screen\'s '
-               'refresh rate', platforms=('windows',)),
+               'refresh rate'),
     ]),
     GroupSpec('Performance', options=[
         Option('low_latency', 'Low latency (NVIDIA Reflex / AMD Anti-Lag 2)', 'Fewer frames queue up before the '
@@ -214,6 +214,8 @@ GRAPHICS = [
                   'scene from the start', [('', 'Auto (cards up to 6 GB)'), ('1', 'On'), ('0', 'Off')], WINDOWS),
         app_switch('vram_warning', 'Warn when video memory runs low', 'Off: no "Video memory is running low" banner '
                    'in the game', WINDOWS),
+        app_switch('vram_warning', 'Warn when video memory is full', 'A notice in the game when it stays full, with '
+                   'what to close or lower', LINUX),
     ]),
     GroupSpec('Game effects', 'Game patches; they apply when the game starts', [
         Option('model_lod', 'Model detail', '', 'combo',

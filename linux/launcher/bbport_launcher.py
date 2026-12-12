@@ -343,6 +343,7 @@ DEFAULTS = {
     "saves_auto_backup": False,
     "saves_auto_backup_keep": 5,
     "exit_backup": False,  # and one after the game closes (play)
+    "vram_warning": False,  # the game's "Video memory is full" notice
 }
 
 # bbport.ini keys the launcher edits; the rest of the file is kept.
@@ -364,6 +365,7 @@ INI_DEFAULTS = {
     "model_lod": "0",
     "frame_generation": "off",
     "frame_generation_multiplier": "2",
+    "frame_gen_fit_display": "0",
     "low_latency": "on",
     "fov_scale": "100",
     "mute_unfocused": "0",
@@ -787,6 +789,8 @@ def game_environment(s):
         env["BB_FRAMES_AHEAD"] = s["frames_ahead"]
     if str(s.get("player_name") or "").strip():
         env["BB_USER_NAME"] = str(s["player_name"]).strip()
+    if s["vram_warning"]:
+        env["BB_VRAM_WARNING"] = "1"
     if s["readbacks"]:
         env["BB_READBACKS"] = s["readbacks"]
     if s["mangohud"]:

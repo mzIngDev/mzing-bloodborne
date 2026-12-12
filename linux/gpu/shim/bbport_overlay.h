@@ -69,4 +69,7 @@ std::vector<TextEdit> TakeTextEdits();
 /// shown). `icon`: `icon_size` x `icon_size` RGBA, or empty for a cup in the grade's colour.
 void TrophyNotice(int id, char grade, std::string name, std::vector<u8> icon, int icon_size);
 
+/// Any thread: the "Video memory is full" notice, for ten seconds.
+void WarnVramFull();
+
 } // namespace BbOverlay

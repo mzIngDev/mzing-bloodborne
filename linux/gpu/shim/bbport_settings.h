@@ -231,6 +231,11 @@ struct Values {
     std::atomic<int> frame_generation{FrameGenOff};
     /// Frames on screen per game frame with DLSS: 2 (RTX 40), up to 4 (RTX 50). FSR 3.1: 2.
     std::atomic<int> frame_generation_multiplier{2};
+    /// No more generated frames than the display shows (bbport_frame_gen_fit.h); the presenter keeps
+    /// the most that fit now in frame_gen_limit, the window its monitor's rate in display_hz.
+    std::atomic<bool> frame_gen_fit_display{false};
+    std::atomic<unsigned> frame_gen_limit{3};
+    std::atomic<unsigned> display_hz{0};
     /// Whether the GPU can run FSR 3 frame generation (set by the renderer), or why not.
     std::atomic<bool> frame_generation_supported{false};
     std::atomic<const char*> frame_generation_problem{nullptr};

@@ -34,6 +34,7 @@ int main() {
     auto& s = BbSettings::Get();
     assert(s.upscaler == BbSettings::UpscalerFsr3 && !s.show_fps && s.menu_x < 0.0f);
     s.show_fps = true;
+    s.frame_gen_fit_display = true;
     s.upscaler = BbSettings::UpscalerFsr411;
     s.menu_x = 0.625f;
     s.menu_y = 0.125f;
@@ -46,6 +47,7 @@ int main() {
                       "fullscreen_hint=1\n") == 0);
     assert(saved.find("menu_pos=0.6250,0.1250\n") != std::string::npos);
     assert(saved.find("upscaler=fsr3") == std::string::npos);
+    assert(saved.find("frame_gen_fit_display=1\n") != std::string::npos);
 
     s.menu_x = -1.0f;
     s.menu_y = -1.0f;

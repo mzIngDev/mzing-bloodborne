@@ -63,7 +63,7 @@ public:
     /// The provider that runs now (BbSettings::FrameGen), FrameGenOff when none can.
     int Provider() const;
     /// Frames generated per game frame: FSR 3.1 one; DLSS the multiplier less one, within what
-    /// the GPU offers.
+    /// the GPU offers and, with frame_gen_fit_display, what the display shows.
     u32 WantedCount() const;
 
     /// What the scene of this frame was rendered with (render size: depth and motion).

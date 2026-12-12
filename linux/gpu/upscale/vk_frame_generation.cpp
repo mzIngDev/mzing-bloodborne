@@ -239,14 +239,15 @@ bool FrameGeneration::Wanted() const {
 }
 
 u32 FrameGeneration::WantedCount() const {
+    const u32 fits = BbSettings::Get().frame_gen_limit.load(std::memory_order_relaxed);
     switch (Provider()) {
     case BbSettings::FrameGenDlss: {
         const int multiplier = BbSettings::Get().frame_generation_multiplier.load(std::memory_order_relaxed);
-        return u32(std::clamp(multiplier - 1, 1, std::max(1, dlss_max_count)));
+        return std::min(fits, u32(std::clamp(multiplier - 1, 1, std::max(1, dlss_max_count))));
     }
     case BbSettings::FrameGenFsr3:
     case BbSettings::FrameGenFsrAmd:
-        return 1;
+        return std::min(fits, 1u);
     default:
         return 0;
     }
@@ -429,7 +430,7 @@ bool FrameGeneration::EnsureDlss(u32 render_width, u32 render_height, u32 width,
 void FrameGeneration::CaptureScene(const Scene& in) {
     scene_captured = false;
     const int provider = Provider();
-    if (provider == BbSettings::FrameGenOff) {
+    if (provider == BbSettings::FrameGenOff || WantedCount() == 0) { // or no room on the display
         reset_next = true;
         return;
     }
@@ -657,10 +658,10 @@ void FrameGeneration::Interpolate(vk::Image color, VAddr display) {
         return;
     }
     scene_captured = false;
-    const u32 count = provider == BbSettings::FrameGenDlss
-                          ? std::min(WantedCount(), MaxGenerated)
-                          : (Wanted() ? 1u : 0u);
+    const u32 count =
+        std::min(WantedCount(), provider == BbSettings::FrameGenDlss ? MaxGenerated : 1u);
     if (count == 0) {
+        reset_next = true;
         return; // switched off between the capture and the display pass
     }
     ++stat_interpolated;

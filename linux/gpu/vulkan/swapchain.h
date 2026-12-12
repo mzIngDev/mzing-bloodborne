@@ -64,6 +64,11 @@ public:
     u32 GetHeight() const {
         return height;
     }
+    /// V-Sync (FIFO): each image waits for the display.
+    bool WaitsForDisplay() const {
+        return present_mode == vk::PresentModeKHR::eFifo ||
+               present_mode == vk::PresentModeKHR::eFifoRelaxed;
+    }
     u32 GetImageCount() const {
         return image_count;
     }

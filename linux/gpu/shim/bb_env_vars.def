@@ -31,6 +31,8 @@ BB_ENV(BB_FPS, SETTING, "=uncap (default) / 90 / 60 / 30: the frame rate (the la
 BB_ENV(BB_FPS_LIMIT, SETTING, "=N: frame rate limit (the launcher's)")
 BB_ENV(BB_MENU_FPS_LIMIT, TUNING, "=N (default 120, 0: none): frame rate cap while no character is in the world (title, character creation, loading screens)")
 BB_ENV(BB_FRAME_GEN, SETTING, "=fsr3 / dlss / fsr_amd (1: fsr3): frame generation")
+BB_ENV(BB_FRAME_GEN_FIT_DISPLAY, SETTING, "=1: no more generated frames than the display shows (not with V-Sync)")
+BB_ENV(BB_VRAM_WARNING, SETTING, "=1: a notice in the game when video memory stays full")
 BB_ENV(BB_FRAME_GEN_MULTIPLIER, SETTING, "=2..4: frames shown per rendered one with frame generation")
 BB_ENV(BB_FRAME_STATS, SETTING, "set: frame statistics in the log every 5 s and slow frames (the launcher's statistics switch)")
 BB_ENV(BB_FFX_DIR, SETTING, "the folder with AMD's FSR DLLs for Vulkan, amd_fidelityfx_loader_vk.dll and amd_fidelityfx_upscaler_vk.dll (upscaler fsr_amd; default <user>/fsr, then beside the game)")

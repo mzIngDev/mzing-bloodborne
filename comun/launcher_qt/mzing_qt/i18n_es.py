@@ -268,6 +268,9 @@ ES.update({
     'A larger texture budget and, at 1080p with an upscaler, a smaller scene from the start':
         'Más espacio para texturas y, a 1080p con escalador, una escena más chica desde el inicio',
     'Auto (cards up to 6 GB)': 'Automático (tarjetas de hasta 6 GB)',
+    'Warn when video memory is full': 'Avisar cuando la memoria de video esté llena',
+    'A notice in the game when it stays full, with what to close or lower':
+        'Un aviso en el juego cuando sigue llena, con qué cerrar o bajar',
     'Warn when video memory runs low': 'Avisar cuando falte memoria de video',
     'Off: no "Video memory is running low" banner in the game':
         'Desactivado: el juego no muestra el aviso de memoria de video baja',

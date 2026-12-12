@@ -150,6 +150,8 @@ if [[ ${1:-} == --test ]]; then
     out/map-location-test
     "$CC" -std=c11 -O2 -g -Wall -Wextra -Werror -pthread -Isrc tests/test_atlas_state.c src/runtime_atlas_state.c -lm -o out/atlas-state-test
     out/atlas-state-test
+    "${CXX:-c++}" -std=c++20 -O2 -g -Wall -Wextra -Werror -Igpu/shim tests/test_notices.cpp -o out/notices-test
+    out/notices-test
     # Hunter's Atlas: its tile's state machine, map styles, floor interiors, controller shortcut.
     # (-Wno-misleading-indentation: Atlas's compact one-line style.) bbport (Linux fork):
     # nlohmann/json from the system, as gpu/CMakeLists.txt.

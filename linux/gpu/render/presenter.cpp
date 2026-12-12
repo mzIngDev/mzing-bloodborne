@@ -678,6 +678,25 @@ void Presenter::RecordPresent(vk::CommandBuffer cmdbuf, const Frame* frame, vk::
     }
 }
 
+// frame_gen_fit_display: how many generated frames the display has room for, `seconds` after the
+// game's frame before. With V-Sync the display paces the game's frames and the generated ones
+// together, so there is nothing to leave out.
+void Presenter::FitFrameGeneration(double seconds) {
+    auto& settings = BbSettings::Get();
+    const u32 hz = settings.display_hz.load(std::memory_order_relaxed);
+    if (!settings.frame_gen_fit_display || hz == 0 || swapchain.WaitsForDisplay() ||
+        settings.frame_generation == BbSettings::FrameGenOff) {
+        frame_gen_fit = {};
+        settings.frame_gen_limit = FrameGeneration::MaxGenerated;
+        return;
+    }
+    const u32 limit = frame_gen_fit.Frame(seconds, hz);
+    if (settings.frame_gen_limit.exchange(limit) != limit) {
+        std::printf("Frame generation: at most %u generated per game frame on a %u Hz display\n",
+                    limit, hz);
+    }
+}
+
 void Presenter::Present(Frame* frame, bool is_reusing_frame, bool) {
     BbTimeline::Note(BbTimeline::PresentBegin);
     const auto release = [&] {
@@ -702,6 +721,9 @@ void Presenter::Present(Frame* frame, bool is_reusing_frame, bool) {
         if (ms > 2.0 && ms < 100.0) {
             interval_ms = interval_ms * 0.9 + ms * 0.1;
         }
+    }
+    if (!blank) {
+        FitFrameGeneration(std::chrono::duration<double>(now - last_real).count());
     }
     last_real = now;
     // BB_FRAME_GEN_ONLY=1 (diagnostics): only the generated frames are shown.

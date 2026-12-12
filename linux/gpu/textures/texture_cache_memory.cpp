@@ -4,6 +4,8 @@
 // and samplers when memory runs short.
 #include "textures/texture_cache.h"
 #include "shim/bb_env.h"
+#include "shim/bbport_overlay.h"
+#include "shim/bbport_vram_notice.h"
 #include "textures/image_spares.h"
 
 #include <algorithm>
@@ -34,6 +36,8 @@ constexpr u64 DefaultPressureMemory = GiB + 512 * MiB;
 constexpr u64 DefaultCriticalMemory = 3 * GiB;
 /// The usage the marks are placed under (cards with more memory keep the rest for it).
 constexpr s64 TargetThreshold = 8 * GiB;
+/// The last second an allocation was refused (NoteVramShort).
+std::atomic<u64> vram_refused_at{0};
 
 u64 SteadySeconds() {
     return u64(std::chrono::duration_cast<std::chrono::seconds>(
@@ -187,6 +191,7 @@ bool TextureCache::GuestMemoryReused(const Image& image) {
 
 void TextureCache::NoteVramShort() {
     vram_short_until.store(SteadySeconds() + 30, std::memory_order_relaxed);
+    vram_refused_at.store(SteadySeconds(), std::memory_order_relaxed);
 }
 
 bool TextureCache::VramShort() {
@@ -273,6 +278,19 @@ void TextureCache::GarbageCollectImages() {
             if (budget != 0 && total_used_memory >= budget / 100 * 92 &&
                 vram_short_until.load(std::memory_order_relaxed) < second + 2) {
                 vram_short_until.store(second + 2, std::memory_order_relaxed);
+            }
+        }
+        static const bool warning = bb_env_on("BB_VRAM_WARNING"); // off unless the player wants it
+        if (warning && instance.CanReportMemoryUsage()) {
+            static BbVramNotice::State notice;
+            const u64 budget = instance.GetDeviceMemoryBudgetNow();
+            const bool refused = second <= vram_refused_at.load(std::memory_order_relaxed) + 2;
+            if (notice.Check(second, total_used_memory, budget, refused)) {
+                std::printf("VRAM: full (%llu of %llu MiB%s), the player was told\n",
+                            static_cast<unsigned long long>(total_used_memory / MiB),
+                            static_cast<unsigned long long>(budget / MiB),
+                            refused ? ", allocations refused" : "");
+                BbOverlay::WarnVramFull();
             }
         }
         BbStats::coarse_second.store(u32(second), std::memory_order_relaxed);

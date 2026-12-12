@@ -428,6 +428,15 @@ bool UpscalerSection(BbSettings::Values& s) {
                     "Кадров на экране на один кадр игры: 2x — один сгенерированный, 4x — три. "
                     "Чтобы их было видно, нужна такая частота обновления дисплея."));
             }
+            if (current != BbSettings::FrameGenOff) {
+                Checkbox(BbSettings::MenuText("Fit to display refresh", "Под частоту монитора"),
+                         s.frame_gen_fit_display);
+                Hint(BbSettings::MenuText(
+                    "No more generated frames than the display shows: less work for the GPU when "
+                    "the game is already fast. No effect with V-Sync.",
+                    "Не больше сгенерированных кадров, чем показывает дисплей: меньше нагрузка на "
+                    "видеокарту, когда игра и так быстрая. С V-Sync не действует."));
+            }
             const char* problem = current == BbSettings::FrameGenDlss
                                       ? s.dlssg_problem.load(std::memory_order_relaxed)
                                   : current == BbSettings::FrameGenFsr3
