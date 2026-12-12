@@ -936,13 +936,13 @@ void Menu() {
     Hint("The camera's field of view: 0 the game's, 10 widest (half again). Applies at once.");
     Checkbox("Camera fade", s.camera_fade);
     Hint("Characters the camera comes close to turn see-through, as in Sekiro, so a wall or an enemy does not hide yours. Applies at once.");
-    Slider("Stick camera speed, horizontal", s.camera_speed_x, 0.25f, 2.0f);
-    Slider("Stick camera speed, vertical", s.camera_speed_y, 0.25f, 2.0f);
+    Slider("Camera speed X", s.camera_speed_x, 0.25f, 2.0f);
+    Slider("Camera speed Y", s.camera_speed_y, 0.25f, 2.0f);
     Checkbox("Swap the sticks", s.pad_swap_sticks);
     Checkbox("Invert the controller camera horizontally", s.pad_invert_look_x);
     Checkbox("Invert the controller camera vertically", s.pad_invert_look_y);
     Checkbox("Even camera speed on diagonals", s.pad_camera_diagonal);
-    Hint("Even diagonals: the stick camera's fast turn stays for straight sideways. All apply at once.");
+    Hint("Camera speed: the stick camera, sideways (X) and up and down (Y). Even diagonals: the stick camera's fast turn stays for straight sideways. All apply at once.");
     {
         const char* displays[] = {"TV", "PC monitor", "Dark monitor"};
         int display = std::clamp(s.display_type.load(), 0, BbSettings::DisplayCount - 1);
