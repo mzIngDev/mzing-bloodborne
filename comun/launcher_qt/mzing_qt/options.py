@@ -397,7 +397,7 @@ ADVANCED = [
         Option('pc_menu', 'PC Settings in the System menu', 'Graphics, frame rate, effects and camera in the game',
                platforms=WINDOWS),
         Option('rebirth', 'Rebirth at the Doll', "Back to your origin's attributes for 5 Insight, levels regained "
-               'free', platforms=WINDOWS),
+               'free'),
     ]),
     GroupSpec('Loading and smoothness', "bbhost's game patches; they apply when the game starts", [
         Option('tweak_quick_reentry', 'Quick loading after death', 'Loading after a death or a lamp trip lasts as long '

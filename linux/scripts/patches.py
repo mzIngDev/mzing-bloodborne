@@ -596,6 +596,14 @@ def main():
     writes=compile_patches(a.xml,names,a.app_version,segments)
     writes+=language_writes(read_settings(a.settings),elf)
     writes+=crash_guard_writes(elf)
+    if os.environ.get('BB_REBIRTH')=='1':  # run.sh: the Doll's talk scripts are in the game's view
+        sys.path.insert(0,str(Path(__file__).resolve().parent))
+        import doll_rebirth
+        try:
+            writes+=doll_rebirth.code_writes(lambda start,end: eboot_bytes(elf,start,end),eboot_segments(elf))
+            names.append('Rebirth')
+        except ValueError as error:
+            print(f'Patches: {error}; Rebirth skipped')
     size=render_size(read_settings(a.settings),a.render_res) if a.render_res else None
     # The UI keeps the game's 1920x1080 coordinates even for a larger output: the port draws
     # it into the output-size image with a viewport scaled by output / 1920

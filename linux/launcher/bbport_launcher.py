@@ -366,6 +366,7 @@ INI_DEFAULTS = {
     "frame_generation": "off",
     "frame_generation_multiplier": "2",
     "frame_gen_fit_display": "0",
+    "rebirth": "0",  # Rebirth at the Doll (scripts/doll_rebirth.py)
     "low_latency": "on",
     "fov_scale": "100",
     "mute_unfocused": "0",

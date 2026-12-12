@@ -51,6 +51,8 @@ done
 printf '%s%s %s %s\n' "$(git rev-parse --short=8 HEAD)" "$(git diff --quiet HEAD || echo -modified)" \
     "$(git rev-parse --abbrev-ref HEAD)" "$(date -u +%Y-%m-%d)" > "$d/BUILD"
 cp -r scripts patches extras fsr4_shaders launcher assets "$d/"
+# Rebirth at the Doll is the Windows port's (scripts/doll_rebirth.py).
+cp ../windows/scripts/{rebirth,esd,quit_menu,hud_layout}.py "$d/scripts/"
 mkdir -p "$d/tools"
 cp -r tools/fsr4cap "$d/tools/"
 # Hunter's Atlas's map generator and art: the launcher's Prepare maps runs it (bbport_atlas_maps.py).

@@ -113,11 +113,23 @@ if [[ -n $gestures_layer ]]; then ui_mods=${ui_mods:+$ui_mods:}$gestures_layer; 
 if [[ ${BB_JUMP_ON_L3:-0} == 1 && -d extras/jump_on_l3 ]]; then ui_mods=${ui_mods:+$ui_mods:}$PWD/extras/jump_on_l3; fi
 # Mz UI 2K: its textures (downloaded by the launcher into the data folder's extras/ui_2k) while
 # bbport.ini ui_2k=1, which also applies its icon atlas patch (patches.py). Bash builtins only.
-ui_2k=0
+ui_2k=0 rebirth=0
 if [[ -f $BB_CONFIG ]]; then
-    while IFS= read -r line || [[ -n $line ]]; do [[ $line =~ ^ui_2k=(.*)$ ]] && ui_2k=${BASH_REMATCH[1]}; done < "$BB_CONFIG"
+    while IFS= read -r line || [[ -n $line ]]; do
+        [[ $line =~ ^ui_2k=(.*)$ ]] && ui_2k=${BASH_REMATCH[1]}
+        [[ $line =~ ^rebirth=(.*)$ ]] && rebirth=${BASH_REMATCH[1]}
+    done < "$BB_CONFIG"
 fi
 if [[ $ui_2k == 1 && -d $data/extras/ui_2k ]]; then ui_mods=${ui_mods:+$ui_mods:}$(cd "$data/extras/ui_2k" && pwd); fi
+# Rebirth at the Doll (bbport.ini rebirth=1; scripts/doll_rebirth.py): the Doll's talk scripts and
+# texts, on top of the corrected texts above. BB_REBIRTH=1 tells patches.py the layer is there.
+export BB_REBIRTH=0
+if [[ $rebirth == 1 ]]; then
+    export BB_REBIRTH_WEAPONS=$(cd -- "$out" && pwd)/rebirth-weapons.txt
+    rebirth_layer=$("$PYTHON" scripts/doll_rebirth.py "$game" --out "$out/rebirth" \
+        --weapons "$BB_REBIRTH_WEAPONS" ${kit_layer:+--source "$kit_layer"}) || rebirth_layer=
+    if [[ -n $rebirth_layer ]]; then ui_mods=${ui_mods:+$ui_mods:}$rebirth_layer; BB_REBIRTH=1; fi
+fi
 game=$("$PYTHON" scripts/mods.py "$game" --out "$out" \
     --mods-dir "${BB_MODS_DIR:-$data/mods}" --config "${BB_MODS_CONFIG:-$data/mods.json}" \
     --enabled "${BB_MODS_ENABLED:-1}" --ui-mods "$ui_mods" \

@@ -133,6 +133,13 @@ uintptr_t runtime_pad_resolve(const char *name);
 void runtime_pad_report(void);
 uintptr_t runtime_rtc_resolve(const char *name);
 const char *runtime_file_user_dir(void);
+/* Rebirth at the Doll (../windows/src/runtime_rebirth.c): the loaded game image; the rebirth (1 open
+ * the level-up screen, 2 nothing to reset, 0 short of Insight); whether a level is free; a choice in
+ * the Doll's list. */
+void runtime_rebirth_set_image(unsigned char *base);
+int runtime_rebirth(void);
+int runtime_rebirth_free_level(int level);
+void runtime_rebirth_closed(void);
 /* A guest path ("/app0/...") as the host file it maps to: 0, or an errno. */
 int runtime_file_host_path(const char *guest,char *out,size_t size);
 /* runtime_remote.c: the game's files fetched from a phone over adb on first open (BB_APP0_ADB). */

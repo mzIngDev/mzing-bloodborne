@@ -132,7 +132,15 @@ static ABI int32_t system_status(unsigned char *status) {
 }
 static ABI int32_t system_event(void *event) { (void)event; return SYSTEM_NO_EVENT; }
 static ABI int32_t hide_splash(void) { note("SystemService: splash screen hidden"); return 0; }
-static ABI int32_t launch_browser(void) { note("SystemService: web browser request ignored (offline)"); return 0; }
+/* Rebirth at the Doll (../windows/src/runtime_rebirth.c): the patched game (scripts/doll_rebirth.py)
+ * calls in with these; `arg` is the level it prices. */
+static ABI int32_t launch_browser(const char *url, intptr_t arg) {
+    if (url && !strcmp(url,"bb:b")) return runtime_rebirth();
+    if (url && !strcmp(url,"bb:f")) return runtime_rebirth_free_level((int)arg);
+    if (url && !strcmp(url,"bb:e")) { runtime_rebirth_closed(); return 0; }
+    note("SystemService: web browser request ignored (offline)");
+    return 0;
+}
 /* Exit to desktop in the world (gpu/shim/bbport_game_menu.cpp): the System menu's entry runs the
  * game's Exit Game, which saves and leaves the world; its question answered Yes arms the quit here
  * (answered No it stays off: #68, a warp then closed the game at its loading screen). The game closes

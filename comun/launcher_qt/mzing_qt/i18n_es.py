@@ -809,7 +809,7 @@ ES.update({
     'Graphics, frame rate, effects and camera in the game': 'Gráficos, FPS, efectos y cámara dentro del juego',
     'Rebirth at the Doll': 'Renacer con la Muñeca',
     "Back to your origin's attributes for 5 Insight, levels regained free":
-        'Vuelves a los atributos de tu origen por 5 de Perspicacia; los niveles se recuperan gratis',
+        'Vuelves a los atributos de tu origen por 5 de Conocimiento (Lucidez); los niveles se recuperan gratis',
     'Cloth as on PS4': 'Ropa como en PS4',
     'At higher frame rates capes and coats hang and move as at 30 FPS':
         'Con más FPS, capas y abrigos cuelgan y se mueven como a 30 FPS',
