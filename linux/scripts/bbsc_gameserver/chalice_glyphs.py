@@ -6,7 +6,10 @@ The catalog is the Windows port's (windows/data/local_chalice/catalog.bin, LCCAT
 windows/docs/LOCAL_CHALICE.md). The other server (The Hunter's Dream) is asked only with a
 configuration file, which holds the account its operators agreed to:
 
-    {"enabled": true, "url": "https://host:port", "token": "...", "account": "..."}
+    {"enabled": true, "url": "https://host:port", "token": "...", "account": "...", "sync_hours": 24}
+
+sync_hours > 0 also copies that server's dungeons slowly: one search every sync_hours, each for one
+chalice, level and rites (it answers a search with the same first 200, so the filters are the pages).
 
 Both are off unless bbsc_gameserver.py gets --glyph-catalog / --glyph-upstream.
 """
@@ -64,6 +67,14 @@ def load_catalog(path):
     return found
 
 
+def keep(row):
+    """What a dungeon keeps of the other server's answer: no ids, names or dates."""
+    kind, level = dungeon(row["FormData"])
+    kept = {"HolyGrailTypeId": kind, "RitualLevel": level, "FormData": row["FormData"]}
+    kept.update({key: row[key] for key in FIELDS if type(row.get(key)) is int})
+    return kept
+
+
 class Upstream:
     """Asks another game server for one glyph, as a game signed in there would."""
 
@@ -74,6 +85,8 @@ class Upstream:
         self.url = str(config.get("url") or "").rstrip("/")
         self.token = str(config.get("token") or "")
         self.account = str(config.get("account") or "")
+        hours = config.get("sync_hours") or 0
+        self.sync_hours = float(hours) if type(hours) in (int, float) and hours >= 1 else 0.0
         if self.enabled and not (self.url.startswith("https://") and self.token and self.account):
             raise ValueError("the glyph server needs an https url, a token and an account")
         self.lock = threading.Lock()
@@ -94,9 +107,7 @@ class Upstream:
         return answer
 
     def _search(self, word, body):
-        if self.session is None:
-            answer = self._post("/basic_utils/login", {"PlatformAccountId": self.account})
-            self.session = {"SessionId": answer["SessionId"], "UserId": answer["UserId"]}
+        self._login()
         # The game's own request, without the player: this server's session and no character.
         ask = {key: value for key, value in body.items()
                if key not in ("UserId", "CharaId", "SessionId", "PlatformAccountId")}
@@ -108,6 +119,30 @@ class Upstream:
                     and dungeon(row.get("FormData")):
                 return row
         return None
+
+    def _login(self):
+        if self.session is None:
+            answer = self._post("/basic_utils/login", {"PlatformAccountId": self.account})
+            self.session = {"SessionId": answer["SessionId"], "UserId": answer["UserId"]}
+
+    def page(self, kind, level, rites):
+        """One search: [(glyph, fields)] of one chalice, level and rites. Raises on failure."""
+        with self.lock:
+            try:
+                self._login()
+                answer = self._post("/channel/search", {
+                    "MessageId": "ChannelSearchRequest", "FixedOrGeneralList": [{"FixedOrGeneral": 1}],
+                    "HolyGrailTypeId": kind, "RitualLevel": level, "SubFeatureFlag": rites,
+                    "GetCount": 200, **self.session})
+            except Exception:
+                self.session = None
+                raise
+        found = []
+        for row in answer.get("ChannelList") or []:
+            word = str(row.get("DiscernmentWord") if isinstance(row, dict) else "").lower()
+            if GLYPH.fullmatch(word) and dungeon(row.get("FormData")):
+                found.append((word, keep(row)))
+        return found
 
     def find(self, word, body):
         """The dungeon's fields, or None. Never raises; waits for nobody else's search."""
@@ -131,9 +166,6 @@ class Upstream:
             if row is None:
                 self.misses[word] = now + MISS_SECONDS
                 return None
-            kind, level = dungeon(row["FormData"])
-            kept = {"HolyGrailTypeId": kind, "RitualLevel": level, "FormData": row["FormData"]}
-            kept.update({key: row[key] for key in FIELDS if type(row.get(key)) is int})
-            return kept
+            return keep(row)
         finally:
             self.lock.release()

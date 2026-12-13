@@ -712,16 +712,69 @@ def _outside_glyph(word, body):
     with STORE.lock:
         found = _by_glyph(word)
         if not found:
-            channel_id = STORE.next_id()
-            channel = {"FixedOrGeneral": 1, "FormDataVersion": 0, "SubFeatureFlag": 0, **fields,
-                       "ChannelId": channel_id, "_created": time.time(), "_played": time.time(),
-                       "_source": source, "DiscernmentWord": word, "CreateUserId": 0,
-                       "CreateCharaId": 0, "ShareLevel": 2, "Status": 1, "TurnoutLevel": 0,
-                       "WishMaterialList": []}
-            STORE.data["channels"][str(channel_id)] = channel
+            found = [_channel_entry(_add_outside(word, fields, source))]
             STORE.save()
-            found = [_channel_entry(channel)]
     return found, " ({})".format(source)
+
+
+def _add_outside(word, fields, source):
+    """A shared channel (owner 0, like the fixed dungeons) for a dungeon from outside. With
+    STORE.lock; the caller saves."""
+    channel_id = STORE.next_id()
+    channel = {"FixedOrGeneral": 1, "FormDataVersion": 0, "SubFeatureFlag": 0, **fields,
+               "ChannelId": channel_id, "_created": time.time(), "_played": time.time(),
+               "_source": source, "DiscernmentWord": word, "CreateUserId": 0, "CreateCharaId": 0,
+               "ShareLevel": 2, "Status": 1, "TurnoutLevel": 0, "WishMaterialList": []}
+    STORE.data["channels"][str(channel_id)] = channel
+    return channel
+
+
+def glyph_sync_step():
+    """One search of the slow copy (--glyph-upstream with sync_hours): the next chalice, level and
+    rites; rites values seen in answers are searched later too. Returns the seconds to wait."""
+    with STORE.lock:
+        state = STORE.data.setdefault("glyph_sync", {"next": 0, "last": 0, "rites": [0]})
+        wait = state["last"] + GLYPH_UPSTREAM.sync_hours * 3600 - time.time()
+        pages = [(kind, level, rites) for rites in state["rites"] for kind in range(4)
+                 for level in range(1, 6)]
+        kind, level, rites = pages[state["next"] % len(pages)]
+    if wait > 0:
+        return wait
+    try:
+        rows = GLYPH_UPSTREAM.page(kind, level, rites)
+    except Exception as error:  # that server's trouble never stops this one
+        rows, failed = [], type(error).__name__
+    else:
+        failed = ""
+    with STORE.lock:
+        state["last"] = time.time()
+        added = 0
+        if not failed:
+            state["next"] += 1
+            have = {c.get("DiscernmentWord") for c in STORE.data["channels"].values()}
+            for word, fields in rows:
+                if fields.get("SubFeatureFlag", 0) not in state["rites"]:
+                    state["rites"].append(fields.get("SubFeatureFlag", 0))
+                if word not in have and word not in GLYPH_CATALOG:
+                    have.add(word)
+                    _add_outside(word, fields, "other server copy")
+                    added += 1
+        STORE.save()
+    print("      chalice: copy of chalice {} level {} rites {}: {}".format(
+        kind, level, rites, "failed ({}), next try in {} h".format(failed, GLYPH_UPSTREAM.sync_hours)
+        if failed else "{} found, {} new".format(len(rows), added)), flush=True)
+    return GLYPH_UPSTREAM.sync_hours * 3600
+
+
+def _glyph_sync():
+    time.sleep(120)  # after the start, not with it
+    while True:
+        try:
+            wait = glyph_sync_step()
+        except Exception:
+            traceback.print_exc()
+            wait = 3600
+        time.sleep(min(max(wait, 60), 3600))
 
 
 def channel_word_search(req):
@@ -1595,7 +1648,12 @@ def main():
     try:
         if ARGS.glyph_upstream:
             GLYPH_UPSTREAM = chalice_glyphs.Upstream(ARGS.glyph_upstream)
-            print("chalice glyphs: other server {}".format("on" if GLYPH_UPSTREAM.enabled else "off"))
+            print("chalice glyphs: other server {}{}".format(
+                "on" if GLYPH_UPSTREAM.enabled else "off",
+                ", copy every {} h".format(GLYPH_UPSTREAM.sync_hours)
+                if GLYPH_UPSTREAM.enabled and GLYPH_UPSTREAM.sync_hours else ""))
+            if GLYPH_UPSTREAM.enabled and GLYPH_UPSTREAM.sync_hours:
+                threading.Thread(target=_glyph_sync, daemon=True, name="glyph-copy").start()
     except Exception as error:
         print("  WARNING: the other glyph server is off ({})".format(error))
 

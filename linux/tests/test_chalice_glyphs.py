@@ -98,6 +98,34 @@ class Glyphs(unittest.TestCase):
             self.search('ccccccc2')
         self.assertEqual(len(self.calls), 2)
 
+    def test_slow_copy(self):
+        self.upstream(sync_hours=24)
+        seen = []
+
+        def post(where, body):
+            seen.append(body)
+            if where == '/basic_utils/login':
+                return {'SessionId': 's', 'UserId': 7}
+            return {'ChannelList': [
+                {'DiscernmentWord': 'aaaaaaa2', 'FormData': FORM5, 'SubFeatureFlag': 64},
+                {'DiscernmentWord': 'bad', 'FormData': FORM5},
+                {'DiscernmentWord': '83ss4pyq', 'FormData': FORM5}]}
+        server.GLYPH_UPSTREAM._post = post
+        server.GLYPH_CATALOG = {'83ss4pyq': FORM5}
+        self.assertEqual(server.glyph_sync_step(), 24 * 3600)
+        self.assertGreater(server.glyph_sync_step(), 23 * 3600)  # waits; asks nothing
+        self.assertEqual(len(seen), 2)
+        self.assertEqual({k: seen[1][k] for k in ('HolyGrailTypeId', 'RitualLevel', 'SubFeatureFlag', 'GetCount')},
+                         {'HolyGrailTypeId': 0, 'RitualLevel': 1, 'SubFeatureFlag': 0, 'GetCount': 200})
+        state = server.STORE.data['glyph_sync']
+        self.assertEqual((state['next'], state['rites']), (1, [0, 64]))
+        self.assertEqual([c['DiscernmentWord'] for c in server.STORE.data['channels'].values()], ['aaaaaaa2'])
+        self.assertEqual(self.search('aaaaaaa2')['SubFeatureFlag'], 64)
+        state['last'] = 0
+        server.GLYPH_UPSTREAM._post = mock.Mock(side_effect=OSError('down'))
+        server.glyph_sync_step()
+        self.assertEqual(state['next'], 1)  # the same page next time
+
     def test_configuration(self):
         self.upstream(enabled=False)
         self.search('aaaaaaa2')
