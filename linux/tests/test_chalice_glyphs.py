@@ -121,6 +121,9 @@ class Glyphs(unittest.TestCase):
         self.assertEqual((state['next'], state['rites']), (1, [0, 64]))
         self.assertEqual([c['DiscernmentWord'] for c in server.STORE.data['channels'].values()], ['aaaaaaa2'])
         self.assertEqual(self.search('aaaaaaa2')['SubFeatureFlag'], 64)
+        server._add_outside('ppqz5ah27', {'FormData': FORM5}, 'test')
+        self.assertEqual(self.search('ppqz5ah2')['DiscernmentWord'], 'ppqz5ah2')
+        self.assertEqual(self.search('ppqz5ah2')['ChannelId'], self.search('ppqz5ah27')['ChannelId'])
         state['last'] = 0
         server.GLYPH_UPSTREAM._post = mock.Mock(side_effect=OSError('down'))
         server.glyph_sync_step()

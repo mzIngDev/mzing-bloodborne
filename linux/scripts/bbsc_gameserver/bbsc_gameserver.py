@@ -691,9 +691,14 @@ def channel_get_details(req):
 
 
 def _by_glyph(word):
-    """Call with STORE.lock."""
-    return [_channel_entry(c) for c in STORE.data["channels"].values()
-            if word and c.get("DiscernmentWord") == word]
+    """Call with STORE.lock. The game's glyph box takes 8 letters: a 9-letter glyph copied from
+    another server is found by its first 8, under the glyph the game sent."""
+    found = [_channel_entry(c) for c in STORE.data["channels"].values()
+             if word and c.get("DiscernmentWord") == word]
+    if not found and len(word) == 8:
+        found = [dict(_channel_entry(c), DiscernmentWord=word) for c in STORE.data["channels"].values()
+                 if len(c.get("DiscernmentWord") or "") == 9 and c["DiscernmentWord"].startswith(word)][:1]
+    return found
 
 
 def _outside_glyph(word, body):
