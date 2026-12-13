@@ -39,7 +39,7 @@ class Glyphs(unittest.TestCase):
 
         def post(where, body):
             self.calls.append((where, body))
-            if where == '/login':
+            if where == '/basic_utils/login':
                 return {'SessionId': 's', 'UserId': 7}
             if body['SearchWord'] == 'aaaaaaa2':
                 return {'ChannelList': [{'DiscernmentWord': 'aaaaaaa2', 'FormData': FORM5, 'SubFeatureFlag': 3,

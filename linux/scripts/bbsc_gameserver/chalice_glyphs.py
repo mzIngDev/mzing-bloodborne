@@ -20,7 +20,7 @@ import threading
 import time
 import urllib.request
 
-GLYPH = re.compile(r"[0-9a-z]{8}")
+GLYPH = re.compile(r"[0-9a-z]{8,9}")  # The Hunter's Dream also has 9
 RECORD = 164        # glyph[8], channel u64, FormData v4 (31 u32), then the port's descriptions
 FORM_AT, FORM_SIZE = 16, 124
 TIMEOUT = 4         # seconds: the game is waiting for the search
@@ -95,7 +95,7 @@ class Upstream:
 
     def _search(self, word, body):
         if self.session is None:
-            answer = self._post("/login", {"PlatformAccountId": self.account})
+            answer = self._post("/basic_utils/login", {"PlatformAccountId": self.account})
             self.session = {"SessionId": answer["SessionId"], "UserId": answer["UserId"]}
         # The game's own request, without the player: this server's session and no character.
         ask = {key: value for key, value in body.items()
