@@ -41,6 +41,7 @@ import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import bbhost_service
+import chalice_glyphs
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEMPLATE = os.path.join(HERE, "ss_info_template.xml")
@@ -599,10 +600,14 @@ def _date(when):
     return time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(when))
 
 
+GLYPH_CATALOG = {}     # --glyph-catalog: glyph -> FormData
+GLYPH_UPSTREAM = None  # --glyph-upstream: chalice_glyphs.Upstream
+
+
 def _new_glyph(taken):
     while True:
         word = "".join(GLYPH_LETTERS[b % len(GLYPH_LETTERS)] for b in os.urandom(8))
-        if word not in taken:
+        if word not in taken and word not in GLYPH_CATALOG:
             return word
 
 
@@ -685,13 +690,50 @@ def channel_get_details(req):
     return empty("ChannelGetDetailsInfoResponse", ChannelList=found)
 
 
+def _by_glyph(word):
+    """Call with STORE.lock."""
+    return [_channel_entry(c) for c in STORE.data["channels"].values()
+            if word and c.get("DiscernmentWord") == word]
+
+
+def _outside_glyph(word, body):
+    """A glyph nobody made here, from the catalog or the other server: a shared channel from then
+    on (owner 0, like the fixed dungeons), so each is looked up once."""
+    if not chalice_glyphs.GLYPH.fullmatch(word):
+        return [], ""
+    form_data, fields, source = GLYPH_CATALOG.get(word), None, "catalog"
+    if form_data:
+        kind, level = chalice_glyphs.dungeon(form_data)
+        fields = {"HolyGrailTypeId": kind, "RitualLevel": level, "FormData": form_data}
+    elif GLYPH_UPSTREAM is not None:
+        fields, source = GLYPH_UPSTREAM.find(word, body), "other server"  # without STORE.lock
+    if not fields:
+        return [], ""
+    with STORE.lock:
+        found = _by_glyph(word)
+        if not found:
+            channel_id = STORE.next_id()
+            channel = {"FixedOrGeneral": 1, "FormDataVersion": 0, "SubFeatureFlag": 0, **fields,
+                       "ChannelId": channel_id, "_created": time.time(), "_played": time.time(),
+                       "_source": source, "DiscernmentWord": word, "CreateUserId": 0,
+                       "CreateCharaId": 0, "ShareLevel": 2, "Status": 1, "TurnoutLevel": 0,
+                       "WishMaterialList": []}
+            STORE.data["channels"][str(channel_id)] = channel
+            STORE.save()
+            found = [_channel_entry(channel)]
+    return found, " ({})".format(source)
+
+
 def channel_word_search(req):
     body = _request(req)
     word = str(body.get("SearchWord") or body.get("DiscernmentWord") or "").strip().lower()
+    source = ""
     with STORE.lock:
-        found = [_channel_entry(c) for c in STORE.data["channels"].values()
-                 if word and c.get("DiscernmentWord") == word]
-    print("      chalice: glyph search '{}' -> {} found".format(word, len(found)), flush=True)
+        found = _by_glyph(word)
+    if not found:
+        found, source = _outside_glyph(word, body)
+    print("      chalice: glyph search {!r} -> {} found{}".format(word[:32], len(found), source),
+          flush=True)
     # Both shapes: NoDreamForTheHunterBB answers a glyph search with the dungeon's fields at the top
     # level, this server used a ChannelList; which one the game reads is not checked yet. Unread keys
     # are ignored by the game's parser.
@@ -1516,6 +1558,12 @@ def main():
     data_home = os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else HERE
     parser.add_argument("--data", default=os.path.join(data_home, "online-data.json"),
                         help="where shared messages and bloodstains are kept between runs")
+    parser.add_argument("--glyph-catalog", metavar="FILE",
+                        help="answer glyph searches from this catalog too (the Windows port's "
+                             "data/local_chalice/catalog.bin); default: only this server's dungeons")
+    parser.add_argument("--glyph-upstream", metavar="FILE",
+                        help="ask another server for glyphs found nowhere here: its configuration "
+                             "(chalice_glyphs.py), with an account its operators agreed to")
     ARGS = parser.parse_args()
     if ARGS.tomb_max_response_bytes and not 4096 <= ARGS.tomb_max_response_bytes <= 2*1024*1024:
         parser.error("--tomb-max-response-bytes must be 0 or 4096..2097152")
@@ -1535,6 +1583,21 @@ def main():
     STORE = OnlineStore(ARGS.data)
     print("messages and bloodstains: {} ({} messages, {} bloodstains)".format(
         ARGS.data, len(STORE.data["messages"]), len(STORE.data["tombs"])))
+
+    # A missing or broken file must not keep the server from starting.
+    global GLYPH_CATALOG, GLYPH_UPSTREAM
+    try:
+        if ARGS.glyph_catalog:
+            GLYPH_CATALOG = chalice_glyphs.load_catalog(ARGS.glyph_catalog)
+            print("chalice glyphs: {} from the catalog".format(len(GLYPH_CATALOG)))
+    except Exception as error:
+        print("  WARNING: no glyph catalog ({})".format(error))
+    try:
+        if ARGS.glyph_upstream:
+            GLYPH_UPSTREAM = chalice_glyphs.Upstream(ARGS.glyph_upstream)
+            print("chalice glyphs: other server {}".format("on" if GLYPH_UPSTREAM.enabled else "off"))
+    except Exception as error:
+        print("  WARNING: the other glyph server is off ({})".format(error))
 
     if not os.path.exists(TEMPLATE):
         print("missing {}".format(TEMPLATE))

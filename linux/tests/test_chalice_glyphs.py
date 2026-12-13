@@ -1,0 +1,111 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""The game server's glyph searches: its own dungeons, the catalog, then the other server."""
+import contextlib
+import io
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'scripts' / 'bbsc_gameserver'))
+import bbsc_gameserver as server  # noqa: E402
+import chalice_glyphs as glyphs  # noqa: E402
+
+CATALOG = ROOT.parent / 'windows' / 'data' / 'local_chalice' / 'catalog.bin'
+KNOWN = '83ss4pyq'
+FORM5 = server.FIXED_CHALICES[7][3]  # Loran, level 4
+
+
+class Glyphs(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(contextlib.redirect_stdout(io.StringIO()))
+        self.dir = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(mock.patch.object(server, 'STORE', server.OnlineStore(str(self.dir / 'data.json'))))
+        self.enterContext(mock.patch.object(server, 'GLYPH_CATALOG', {}))
+        self.enterContext(mock.patch.object(server, 'GLYPH_UPSTREAM', None))
+
+    def search(self, word, **body):
+        return server.channel_word_search(json.dumps({'SearchWord': word, **body}))
+
+    def upstream(self, **config):
+        path = self.dir / 'up.json'
+        path.write_text(json.dumps({'enabled': True, 'url': 'https://x.invalid', 'token': 't', 'account': 'a',
+                                    **config}))
+        server.GLYPH_UPSTREAM = glyphs.Upstream(path)
+        self.calls = []
+
+        def post(where, body):
+            self.calls.append((where, body))
+            if where == '/login':
+                return {'SessionId': 's', 'UserId': 7}
+            if body['SearchWord'] == 'aaaaaaa2':
+                return {'ChannelList': [{'DiscernmentWord': 'aaaaaaa2', 'FormData': FORM5, 'SubFeatureFlag': 3,
+                                         'CreateUserId': 99, 'ChannelId': 5, 'CreateCharaName': 'someone'}]}
+            return {'ChannelList': []}
+        server.GLYPH_UPSTREAM._post = post
+
+    def test_fixed_dungeons_agree_with_the_map_id(self):
+        for kind, level, _bit, form in server.FIXED_CHALICES:
+            self.assertEqual(glyphs.dungeon(form), (kind, level))
+        for bad in (None, '', 'zz', 'AAAA', FORM5[:-8], 5):
+            self.assertIsNone(glyphs.dungeon(bad))
+
+    def test_off_by_default(self):
+        self.assertEqual(self.search(KNOWN)['ChannelList'], [])
+        self.assertEqual(server.STORE.data['channels'], {})
+
+    @unittest.skipUnless(CATALOG.is_file(), 'the Windows port is not here')
+    def test_catalog(self):
+        server.GLYPH_CATALOG = glyphs.load_catalog(CATALOG)
+        self.assertEqual(len(server.GLYPH_CATALOG), 2351)
+        first = self.search(KNOWN.upper())
+        self.assertEqual((first['DiscernmentWord'], first['HolyGrailTypeId'], first['RitualLevel']), (KNOWN, 0, 1))
+        self.assertEqual(self.search(KNOWN)['ChannelId'], first['ChannelId'])
+        self.assertEqual(len(server.STORE.data['channels']), 1)
+        again = server.channel_get_details(json.dumps({'ChannelIdList': [first['ChannelId']]}))
+        self.assertEqual(again['ChannelList'][0]['FormData'], first['FormData'])
+        self.assertNotIn('_source', first)
+
+    def test_other_server_once_without_the_player(self):
+        self.upstream()
+        found = self.search('aaaaaaa2', UserId=1234, CharaId=5, SessionId='player')
+        self.assertEqual((found['HolyGrailTypeId'], found['RitualLevel'], found['SubFeatureFlag']), (2, 4, 3))
+        self.assertEqual(found['CreateUserId'], 0)
+        self.assertNotEqual(found['ChannelId'], 5)
+        self.assertNotIn('someone', json.dumps(server.STORE.data))
+        self.assertEqual(self.calls[1], ('/channel/word_search', {'SearchWord': 'aaaaaaa2', 'SessionId': 's',
+                                                                  'UserId': 7}))
+        self.search('aaaaaaa2')
+        self.assertEqual(len(self.calls), 2)
+        self.search('bbbbbbb2')
+        self.search('bbbbbbb2')   # a miss is remembered
+        self.search('not a glyph')
+        self.assertEqual(len(self.calls), 3)
+
+    def test_other_server_down_or_limited(self):
+        self.upstream()
+        calls = mock.Mock(side_effect=OSError('down'))
+        server.GLYPH_UPSTREAM._post = calls
+        self.assertEqual(self.search('aaaaaaa2')['ChannelList'], [])
+        self.search('ccccccc2')
+        self.assertEqual(calls.call_count, 1)
+        self.upstream()
+        with mock.patch.object(glyphs, 'PER_HOUR', 1):
+            self.search('bbbbbbb2')
+            self.search('ccccccc2')
+        self.assertEqual(len(self.calls), 2)
+
+    def test_configuration(self):
+        self.upstream(enabled=False)
+        self.search('aaaaaaa2')
+        self.assertEqual(self.calls, [])
+        for bad in ({'url': 'http://x.invalid'}, {'token': ''}, {'account': ''}):
+            with self.assertRaises(ValueError):
+                self.upstream(**bad)
+
+
+if __name__ == '__main__':
+    unittest.main()

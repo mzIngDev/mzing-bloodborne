@@ -84,3 +84,16 @@ format, the list of services and the shapes of the replies come from
 [NoDreamForHunter](https://github.com/fhody125-web) by fhody125 (MIT, `LICENSE.NoDreamForHunter`);
 `ss_info_template.xml` is his file with the shadNet address left as a placeholder. This server is a
 standalone rewrite of it, with no dependencies.
+
+## Chalice glyphs from outside (off by default)
+
+A glyph search answers with the dungeons made on this server. Two options add more, in this order:
+
+- `--glyph-catalog FILE`: the Windows port's catalog of 2351 community glyphs
+  (`windows/data/local_chalice/catalog.bin`; credits in `windows/docs/LOCAL_CHALICE.md`).
+- `--glyph-upstream FILE`: another game server, asked once per glyph; what it finds is kept here. `FILE` is
+  `{"enabled": true, "url": "https://…", "token": "…", "account": "…"}`. Use it only with the permission of
+  that server's operators and the account they give you. No player's name, id or session is sent. At most 60
+  searches an hour; after a failure it is left alone for five minutes.
+
+A missing or broken file only turns its option off. Altar rituals (materials, echoes) are not touched.
