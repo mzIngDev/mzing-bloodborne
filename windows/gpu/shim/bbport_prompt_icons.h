@@ -57,20 +57,24 @@ bool DrawPad(Icon icon, Pad pad, Pixels& out);
 
 /// The HUD atlas (MENU_Common_00091, 1024x512 BC7): its own Circle, Cross and L3, which the
 /// prompts in the world use ("Pick Up Item"), not the KG_* icons. Each is a 26x26 sprite in a
-/// block-aligned area that holds nothing else.
-inline constexpr int HudAtlasWidth = 1024, HudAtlasHeight = 512;
-enum HudSprite : int { HudCircle, HudCross, HudL3, HudCount };
+/// block-aligned area that holds nothing else. Mz UI 2K's atlas is 1364x684, its sprites 36x36.
+enum HudSprite : int { HudCircle, HudCross, HudL3, Hud2kCircle, Hud2kCross, Hud2kL3, HudCount };
 struct Area { int x, y, w, h; };
+struct AtlasSize { int width, height; };
+/// The atlas a sprite is in.
+constexpr AtlasSize HudAtlas(int sprite) {
+    return sprite < Hud2kCircle ? AtlasSize{1024, 512} : AtlasSize{1364, 684};
+}
 extern const Area HudAreas[HudCount];
 /// The key-guide icon whose button each sprite shows (its keyboard picture is the same).
 extern const Icon HudIcon[HudCount];
-/// XXH3-64 of each area's blocks as game 1.09 stores them, read row by row (HudBlocks).
+/// XXH3-64 of each area's blocks as game 1.09 and Mz UI 2K (v1) store them, read row by row.
 extern const uint64_t HudPlayStationHash[HudCount];
 
 /// Offset of BC7 block (bx, by) in a texture `width` pixels wide in the game's tiled layout:
 /// 8x8-block micro tiles in rows, Morton order inside.
 size_t TiledBlockOffset(int bx, int by, int width);
-/// The sprite for `inputs` sized to `area` (the icon at 26x26, centred), as BC7 blocks row by row.
+/// The sprite for `inputs` sized to `area` (the icon at 26/32 of its height, centred), as BC7 blocks row by row.
 std::vector<uint8_t> RenderArea(const Inputs& inputs, const Area& area);
 /// The same for an icon already drawn (DrawPad).
 std::vector<uint8_t> RenderIconArea(const Pixels& icon, const Area& area);

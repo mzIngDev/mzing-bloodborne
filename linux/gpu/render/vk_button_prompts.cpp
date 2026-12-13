@@ -35,6 +35,32 @@ bool IsSrgb(vk::Format format) {
     }
 }
 
+/// `icon` (IconSize pixels wide, premultiplied) shrunk to `size` at the end of `out`: each texel the
+/// mean of those it covers.
+void Shrink(const u32* icon, u32 size, std::vector<u32>& out) {
+    constexpr u32 Full = BbPrompts::IconSize;
+    for (u32 y = 0; y < size; ++y) {
+        for (u32 x = 0; x < size; ++x) {
+            const u32 x0 = x * Full / size, x1 = (x + 1) * Full / size;
+            const u32 y0 = y * Full / size, y1 = (y + 1) * Full / size;
+            const u32 count = (x1 - x0) * (y1 - y0);
+            u32 sum[4]{};
+            for (u32 v = y0; v < y1; ++v) {
+                for (u32 u = x0; u < x1; ++u) {
+                    for (u32 c = 0; c < 4; ++c) {
+                        sum[c] += (icon[v * Full + u] >> (8 * c)) & 0xff;
+                    }
+                }
+            }
+            u32 texel = 0;
+            for (u32 c = 0; c < 4; ++c) {
+                texel |= (sum[c] + count / 2) / count << (8 * c);
+            }
+            out.push_back(texel);
+        }
+    }
+}
+
 } // namespace
 
 ButtonPrompts::ButtonPrompts(const Instance& instance_, Scheduler& scheduler_,
@@ -77,33 +103,10 @@ void ButtonPrompts::Update() {
         active = false;
         return;
     }
-    // The icons at the game's size for the atlases' cells: means of premultiplied texels.
-    constexpr u32 Small = BbPrompts::GameIconSize, Factor = BbPrompts::IconSize / Small;
-    small.assign(std::size_t(layers) * Small * Small, 0);
-    for (u32 layer = 0; layer < layers; ++layer) {
-        const u32* icon = set.pixels.data() + std::size_t(layer) * BbPrompts::IconSize * BbPrompts::IconSize;
-        for (u32 y = 0; y < Small; ++y) {
-            for (u32 x = 0; x < Small; ++x) {
-                u32 sum[4]{};
-                for (u32 dy = 0; dy < Factor; ++dy) {
-                    for (u32 dx = 0; dx < Factor; ++dx) {
-                        const u32 texel = icon[(y * Factor + dy) * BbPrompts::IconSize + x * Factor + dx];
-                        for (u32 c = 0; c < 4; ++c) {
-                            sum[c] += (texel >> (8 * c)) & 0xff;
-                        }
-                    }
-                }
-                u32 out = 0;
-                for (u32 c = 0; c < 4; ++c) {
-                    out |= (sum[c] + Factor * Factor / 2) / (Factor * Factor) << (8 * c);
-                }
-                small[(std::size_t(layer) * Small + y) * Small + x] = out;
-            }
-        }
-    }
     const u64 bytes = u64(set.pixels.size()) * sizeof(u32);
     auto& stream = buffer_cache.GetStreamBuffer();
     const u64 offset = stream.Copy(set.pixels.data(), bytes, 16);
+    pixels = std::move(set.pixels); // for the atlases' cells
     // In stream order, ahead of the draws that sample it; the draws before it are done reading it
     // (the barrier's source stages).
     scheduler.EndRendering();
@@ -248,24 +251,24 @@ vk::ImageView ButtonPrompts::AtlasView(Runtime& runtime, VideoCore::Image& image
     if (atlas.upload != image.prompt_upload || atlas.generation != generation) {
         atlas.upload = image.prompt_upload;
         atlas.generation = generation;
-        constexpr u32 Small = BbPrompts::GameIconSize;
+        constexpr std::size_t IconTexels = BbPrompts::IconSize * BbPrompts::IconSize;
         std::vector<vk::BufferImageCopy> copies;
-        std::vector<u32> pixels;
+        std::vector<u32> shrunk;
         for (const auto& cell : cells) {
-            if (!is_drawn(cell) || cell.x + Small > width || cell.y + Small > height) {
+            if (!is_drawn(cell) || cell.size > BbPrompts::IconSize || cell.x + cell.size > width ||
+                cell.y + cell.size > height) {
                 continue;
             }
             copies.push_back(vk::BufferImageCopy{
-                .bufferOffset = pixels.size() * sizeof(u32),
+                .bufferOffset = shrunk.size() * sizeof(u32),
                 .imageSubresource = {vk::ImageAspectFlagBits::eColor, 0, 0, 1},
                 .imageOffset = {s32(cell.x), s32(cell.y), 0},
-                .imageExtent = {Small, Small, 1},
+                .imageExtent = {cell.size, cell.size, 1},
             });
-            const u32* icon = small.data() + std::size_t(cell.icon - 1) * Small * Small;
-            pixels.insert(pixels.end(), icon, icon + Small * Small);
+            Shrink(pixels.data() + std::size_t(cell.icon - 1) * IconTexels, cell.size, shrunk);
         }
         auto& stream = buffer_cache.GetStreamBuffer();
-        const u64 offset = stream.Copy(pixels.data(), pixels.size() * sizeof(u32), 16);
+        const u64 offset = stream.Copy(shrunk.data(), shrunk.size() * sizeof(u32), 16);
         for (auto& copy : copies) {
             copy.bufferOffset += offset;
         }

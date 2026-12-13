@@ -98,7 +98,7 @@ std::vector<size_t> Pieces(int sprite) {
     const auto& area = BbPromptIcons::HudAreas[sprite];
     for (int by = area.y / 4; by < (area.y + area.h) / 4; ++by) {
         for (int bx = area.x / 4; bx < (area.x + area.w) / 4; ++bx) {
-            out.push_back(BbPromptIcons::TiledBlockOffset(bx, by, BbPromptIcons::HudAtlasWidth));
+            out.push_back(BbPromptIcons::TiledBlockOffset(bx, by, BbPromptIcons::HudAtlas(sprite).width));
         }
     }
     return out;
@@ -232,13 +232,18 @@ void OnUpload(uintptr_t address, size_t size, uint32_t width, uint32_t height, u
         }
         return;
     }
-    if (width == uint32_t(BbPromptIcons::HudAtlasWidth) && height == uint32_t(BbPromptIcons::HudAtlasHeight)) {
+    const auto in_atlas = [&](int sprite) {
+        const auto atlas = BbPromptIcons::HudAtlas(sprite);
+        return width == uint32_t(atlas.width) && height == uint32_t(atlas.height);
+    };
+    if (in_atlas(BbPromptIcons::HudCircle) || in_atlas(BbPromptIcons::Hud2kCircle)) {
         // The HUD atlas: the prompts in the world draw its Circle, Cross and L3.
         {
             std::scoped_lock lock{mutex};
             if (!searched.insert(address).second) return;
         }
         for (int s = 0; s < HudCount; ++s) {
+            if (!in_atlas(s)) continue;
             Bytes bytes = Gather(address, s);
             if (Hash(bytes) == BbPromptIcons::HudPlayStationHash[s]) Add(address, -1, s, std::move(bytes));
         }
@@ -270,9 +275,11 @@ void Apply() {
                 }
                 return {};
             };
-            auto original_sprite = [&](int icon) -> Bytes {
+            auto original_sprite = [&](int icon, int like) -> Bytes {
                 for (const Entry& e : entries) {
-                    if (e.sprite >= 0 && BbPromptIcons::HudIcon[e.sprite] == icon) return e.original;
+                    if (e.sprite >= 0 && BbPromptIcons::HudIcon[e.sprite] == icon &&
+                        BbPromptIcons::HudAtlas(e.sprite).width == BbPromptIcons::HudAtlas(like).width)
+                        return e.original;
                 }
                 return {};
             };
@@ -295,7 +302,7 @@ void Apply() {
                     else if (BbPromptIcons::DrawPad(BbPromptIcons::Icon(from), BbPromptIcons::Pad(pad), pixels))
                         sprites[s] = BbPromptIcons::RenderIconArea(pixels, BbPromptIcons::HudAreas[s]);
                 } else if (from != own) {
-                    sprites[s] = original_sprite(from); // the atlas has only Circle, Cross and L3
+                    sprites[s] = original_sprite(from, s); // the atlas has only Circle, Cross and L3
                     BbPromptIcons::Pixels pixels;
                     if (sprites[s].empty() &&
                         BbPromptIcons::DrawPad(BbPromptIcons::Icon(from), BbPromptIcons::PadPlayStation, pixels))

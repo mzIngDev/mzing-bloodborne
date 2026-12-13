@@ -143,10 +143,15 @@ int main(int argc, char** argv) {
         for (int bx = 0; bx < 8; ++bx) assert(TiledBlockOffset(bx, by, 32) == size_t(Tiled(bx, by)) * 16);
     }
     assert(TiledBlockOffset(8, 0, 1024) == 64 * 16 && TiledBlockOffset(0, 8, 1024) == 32 * 64 * 16);
+    assert(TiledBlockOffset(0, 8, 1364) == 43 * 64 * 16);  // the last micro tile of a row is padded
 
-    // The HUD atlas sprites: 26x26 in their area, transparent around it.
+    // The HUD atlas sprites: 26x26 (36x36 in Mz UI 2K's) in their area, transparent around it; the
+    // areas of one atlas are alike, so a rebound button's picture fits in another's place.
     for (int s = 0; s < HudCount; ++s) {
         const Area& area = HudAreas[s];
+        const Area& first = HudAreas[s < Hud2kCircle ? HudCircle : Hud2kCircle];
+        assert(area.w == first.w && area.h == first.h && area.x % 4 == 0 && area.y % 4 == 0);
+        assert(area.x + area.w <= HudAtlas(s).width && area.y + area.h <= HudAtlas(s).height);
         const auto blocks = RenderArea({"space"}, area);
         const int bw = area.w / 4;
         assert(blocks.size() == size_t(bw) * (area.h / 4) * 16);

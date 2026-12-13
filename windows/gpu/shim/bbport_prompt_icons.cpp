@@ -29,10 +29,12 @@ const uint64_t PlayStationHash[Count] = {
     0xc80ea56ca1f84870ull, 0x568eba23a284c2a8ull, 0x0c1d8189222d57a6ull, 0xd8b19c9041c32644ull,
     0x18ba522de454258dull, 0xbbf2bc267e780389ull, 0xe6e94727c7bcf1bbull, 0xdae39773f2aadd03ull,
 };
-const Area HudAreas[HudCount] = {{660, 120, 28, 32}, {692, 120, 28, 32}, {724, 120, 28, 32}};
-const Icon HudIcon[HudCount] = {OK, Cancel, L3};
+const Area HudAreas[HudCount] = {{660, 120, 28, 32}, {692, 120, 28, 32}, {724, 120, 28, 32},
+                                 {876, 160, 44, 44}, {920, 160, 44, 44}, {964, 160, 44, 44}};
+const Icon HudIcon[HudCount] = {OK, Cancel, L3, OK, Cancel, L3};
 const uint64_t HudPlayStationHash[HudCount] = {
     0xf5681001af8a6d1full, 0xd5d7e8ebf85a63f6ull, 0x75f17fcc6aff2036ull,
+    0xd1d55c417e0fbbe2ull, 0x778b5ac1ef96f5c9ull, 0x84d55ef1abc0d08full,
 };
 
 namespace {
@@ -597,7 +599,7 @@ std::array<uint8_t, Bytes> Encode(const Pixels& pixels) {
 }
 
 size_t TiledBlockOffset(int bx, int by, int width) {
-    const int tiles_x = width / 32;  // 8 blocks of 4 pixels per micro tile
+    const int tiles_x = (width + 31) / 32;  // 8 blocks of 4 pixels per micro tile
     return (size_t(by / 8 * tiles_x + bx / 8) * 64 + size_t(TiledBlock(bx % 8, by % 8))) * 16;
 }
 
@@ -606,9 +608,9 @@ std::vector<uint8_t> RenderArea(const Inputs& inputs, const Area& area) {
 }
 
 std::vector<uint8_t> RenderIconArea(const Pixels& icon, const Area& area) {
-    // The 32x32 icon scaled to the game's 26x26 sprite (each output pixel the alpha-weighted
+    // The 32x32 icon scaled to the game's sprite (26x26 in 32 rows) (each output pixel the alpha-weighted
     // average of what it covers), centred in an otherwise transparent area.
-    constexpr int kSprite = 26;
+    const int kSprite = (area.h * 26 + 16) / 32;
     std::vector<uint8_t> rgba(size_t(area.w) * area.h * 4, 0);
     const int ox = (area.w - kSprite) / 2, oy = (area.h - kSprite) / 2;
     const float step = float(Size) / kSprite;

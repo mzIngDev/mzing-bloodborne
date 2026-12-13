@@ -88,21 +88,26 @@ constexpr std::size_t GameIconBytes = 1024; // 32x32 BC7, one level
 
 // Atlases of the HUD (ingametop.gfx) with icons in them, the same as the icons' textures (the
 // drawing 3 pixels in from the cell's edges): MENU_Common_00091 has the circle, the cross and L3
-// in a row (the lamps', gravestones' and items' "Examine" and "Pick up" prompts).
+// in a row (the lamps', gravestones' and items' "Examine" and "Pick up" prompts). A mod's file may
+// hold it larger (Mz UI 2K: 1364x684), everything in it scaled alike.
 struct AtlasDef {
     const char* name;
-    u32 width, height, bytes; ///< BC7, one level
+    u32 width, height; ///< the game's own; BC7, one level
     std::array<std::pair<u32, u32>, 3> cells;
     std::array<const char*, 3> icons;
 };
 constexpr AtlasDef Atlases[] = {
-    {"MENU_Common_00091", 1024, 512, 1024 * 512, {{{658, 120}, {691, 120}, {723, 120}}},
+    {"MENU_Common_00091", 1024, 512, {{{658, 120}, {691, 120}, {723, 120}}},
      {"KG_OK", "KG_Cancel", "KG_L3"}},
 };
 constexpr std::size_t AtlasCount = std::size(Atlases);
 
 std::array<u64, IconCount> icon_hashes{}; // 0: not in the game's file
-std::array<u64, AtlasCount> atlas_hashes{}; // 0: not in the game's file
+struct AtlasFile {
+    u32 width, height, bytes;
+    u64 hash; ///< 0: not in the game's file
+};
+std::array<AtlasFile, AtlasCount> atlas_files{};
 std::array<std::vector<AtlasCell>, AtlasCount> atlas_cells{};
 std::array<std::array<u8, GameIconBytes>, IconCount> icon_bytes{}; // for BB_PROMPT_TRACE
 std::once_flag loader_started;
@@ -182,9 +187,10 @@ void LoadTable() {
             name.push_back(c < 0x80 ? char(c) : '?');
         }
         for (std::size_t k = 0; k < AtlasCount; ++k) {
-            if (name == Atlases[k].name && size == Atlases[k].bytes &&
-                u64(offset) + size <= tpf.size()) {
-                atlas_hashes[k] = XXH3_64bits(tpf.data() + offset, size);
+            const u32 width = u32(e[12]) | u32(e[13]) << 8, height = u32(e[14]) | u32(e[15]) << 8;
+            if (name == Atlases[k].name && width >= Atlases[k].width && height >= Atlases[k].height &&
+                size >= width * height && u64(offset) + size <= tpf.size()) {
+                atlas_files[k] = {width, height, size, XXH3_64bits(tpf.data() + offset, size)};
             }
         }
         for (std::size_t k = 0; k < IconCount; ++k) {
@@ -203,11 +209,14 @@ void LoadTable() {
     // The atlases' cells whose icons are known.
     u32 atlases = 0;
     for (std::size_t k = 0; k < AtlasCount; ++k) {
-        for (std::size_t c = 0; atlas_hashes[k] && c < Atlases[k].cells.size(); ++c) {
+        for (std::size_t c = 0; atlas_files[k].hash && c < Atlases[k].cells.size(); ++c) {
             for (std::size_t i = 0; i < IconCount; ++i) {
                 if (icon_hashes[i] && std::string_view{Icons[i].name} == Atlases[k].icons[c]) {
-                    atlas_cells[k].push_back(
-                        {Atlases[k].cells[c].first, Atlases[k].cells[c].second, u32(i + 1)});
+                    const auto scaled = [&](u32 v, u32 file, u32 game) { return (v * file + game / 2) / game; };
+                    const AtlasFile& file = atlas_files[k];
+                    atlas_cells[k].push_back({scaled(Atlases[k].cells[c].first, file.width, Atlases[k].width),
+                                              scaled(Atlases[k].cells[c].second, file.height, Atlases[k].height),
+                                              scaled(GameIconSize, file.width, Atlases[k].width), u32(i + 1)});
                 }
             }
         }
@@ -672,12 +681,13 @@ u32 AtlasOf(const void* data, std::size_t size, u32 width, u32 height) {
         return 0;
     }
     for (std::size_t k = 0; k < AtlasCount; ++k) {
-        if (Atlases[k].width != width || Atlases[k].height != height || size < Atlases[k].bytes) {
+        if (width < Atlases[k].width || height < Atlases[k].height) {
             continue;
         }
         WaitTable();
-        if (atlas_hashes[k] && !atlas_cells[k].empty() &&
-            XXH3_64bits(data, Atlases[k].bytes) == atlas_hashes[k]) {
+        const AtlasFile& file = atlas_files[k];
+        if (file.hash && file.width == width && file.height == height && size >= file.bytes &&
+            !atlas_cells[k].empty() && XXH3_64bits(data, file.bytes) == file.hash) {
             return u32(k + 1);
         }
     }

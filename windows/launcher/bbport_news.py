@@ -532,6 +532,12 @@ NOTES['1.9.9'] = (
         'could hide the NVIDIA card ("no graphics card found").',
      ])])
 
+NOTES['0.1.7-windows.4'] = (
+    None,
+    [('Controller', [
+        'With Mz UI 2K, the prompts in the world (open a door, search a body, pick up an item) show the buttons of '
+        'your controller, or your keys, not always the PlayStation ones.',
+     ])])
 NOTES['0.1.7-windows.3'] = (
     None,
     [('In Spanish', [

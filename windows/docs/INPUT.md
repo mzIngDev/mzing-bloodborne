@@ -129,7 +129,7 @@ Controls page or the in-game menu.
 
 How: the menus' icons are the game's `KG_*` textures in `menu/common.tpf.dcx` (32x32 BC7, in the
 PS4's tiled layout); the prompts in the world draw their own Circle, Cross and L3 from the HUD
-atlas `MENU_Common_00091` (1024x512, each a 26x26 sprite in a block-aligned area). The texture
+atlas `MENU_Common_00091` (1024x512, each a 26x26 sprite in a block-aligned area; 1364x684 and 36x36 in Mz UI 2K's). The texture
 cache recognises both by hash when the game uploads them (`gpu/shim/bbport_prompts.cpp`), and the
 window thread writes the other set of pixels into guest memory when the device changes
 (`gpu/shim/bbport_prompt_icons.cpp` draws and encodes them). `BB_PROMPT_TRACE=1` logs every

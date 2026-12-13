@@ -36,10 +36,11 @@ const std::uint8_t* IconBytes(std::uint32_t icon);
 constexpr std::uint32_t GameIconSize = 32;
 
 /// Where an atlas of the game's (a texture its HUD packs several key guide icons into, e.g. the
-/// cross of "Examine" at a lamp) holds one: the 32x32 cell at (x, y) shows icon `icon` (IconOf's
-/// numbering) as the icon's own texture does.
+/// cross of "Examine" at a lamp) holds one: the `size` x `size` cell at (x, y) shows icon `icon`
+/// (IconOf's numbering) as the icon's own texture does. 32 in the game's own file, more in a mod's
+/// larger one (Mz UI 2K).
 struct AtlasCell {
-    std::uint32_t x, y, icon;
+    std::uint32_t x, y, size, icon;
 };
 /// The atlas a texture of the game is: its index + 1, 0 when none. Known by its bytes (hashed
 /// from the game's file); only textures of an atlas's size are hashed.
