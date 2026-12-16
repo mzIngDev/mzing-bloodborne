@@ -281,6 +281,8 @@ ES.update({
     'Stick dead zone (%)': 'Zona muerta de los sticks (%)',
     'How far a stick moves before it counts': 'Cuánto hay que mover un stick para que cuente',
     'Gestures menu without motion-control icons': 'Menú de gestos sin iconos de control por movimiento',
+    '"Stripped down gesture menu" by Dommo (nexusmods.com/bloodborne/mods/30); applies when the game starts':
+        '«Stripped down gesture menu» de Dommo (nexusmods.com/bloodborne/mods/30); se aplica al iniciar el juego',
     'Port menu with L3 + R3': 'Menú del port con L3 + R3',
     "How long both sticks are held to open the port's menu; Insert always opens it":
         'Cuánto mantener ambos sticks para abrir el menú del port; Insert siempre lo abre',
@@ -823,10 +825,6 @@ ES.update({
     "The game's own anti-aliasing": 'El suavizado de bordes del juego',
 })
 
-ES.update({'Benchmark for bug reports': 'Benchmark para reportar errores',
-           'A fixed route in Cathedral Ward with your settings (about 3 minutes): one zip to send':
-               'Una ruta fija en el Distrito de la Catedral con tus ajustes (unos 3 minutos): un zip para enviar',
-           'Start': 'Iniciar'})
 
 ES.update({
     'Where you are or the boss, and co-op': 'Dónde estás o el jefe, y cooperativo',

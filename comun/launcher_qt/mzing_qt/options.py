@@ -455,6 +455,9 @@ MODS = [
         app_switch('jump_on_l3', 'Jump on L3 (mod)', 'L3 jumps, R1 in the air attacks, and you can let go of '
                    'ladders. "Jump on L3 - Modern" by its author on Nexus Mods (nexusmods.com/bloodborne/mods/156); support '
                    'them at ko-fi.com/n3r4_'),
+        app_switch('gestures_no_motion', 'Gestures menu without motion-control icons',
+                   '"Stripped down gesture menu" by Dommo (nexusmods.com/bloodborne/mods/30); applies when the game '
+                   'starts'),
     ]),
 ]
 

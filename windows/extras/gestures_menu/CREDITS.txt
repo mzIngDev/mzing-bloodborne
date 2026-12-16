@@ -1,0 +1,8 @@
+Gestures menu without the motion-control icons
+
+By Dommo, from Nexus Mods: Bloodborne, mod 30 (https://www.nexusmods.com/bloodborne/mods/30),
+uploaded by goomab: "Stripped down gesture menu". The mod page allows using its assets and
+uploading them elsewhere with credit to the author, but not in anything sold.
+
+gesturetop.json holds only the edits that turn the game's own menu/gesturetop.gfx into the mod's;
+scripts/gestures_menu.py applies them to the player's file when the launcher's option is on.

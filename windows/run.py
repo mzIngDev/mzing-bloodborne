@@ -865,6 +865,13 @@ def main():
     jump_layer = PORT / 'extras' / 'jump_on_l3'
     if env.get('BB_JUMP_ON_L3') == '1' and jump_layer.is_dir():
         mod_args += ['--layer', jump_layer]
+    # Dommo's gestures menu without the motion-control icons (extras/gestures_menu/CREDITS.txt): a layer under
+    # the mods while the launcher's switch is on (BB_GESTURES_NO_MOTION=1); without it the game keeps its own.
+    if env.get('BB_GESTURES_NO_MOTION') == '1':
+        gestures = run_script('gestures_menu.py', game, '--out', out / 'gestures', '--on', '1', capture=True,
+                              optional=True, timeout=30)
+        if gestures and gestures.strip():
+            mod_args += ['--layer', gestures.strip()]
     # Mz UI 2K: its textures (downloaded by the launcher into the data folder's extras\ui_2k) while bbport.ini
     # ui_2k=1, which also applies its icon atlas patch (patches.py).
     ui_2k_layer = Path(data) / 'extras' / 'ui_2k'

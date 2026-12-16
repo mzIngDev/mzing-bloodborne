@@ -822,7 +822,7 @@ def game_environment(s):
     # On, the packaged entry's BB_STEAM_OVERLAY (Steam's preload, kept for the game) stays.
     if not s.get("steam_overlay", True):
         env["BB_STEAM_OVERLAY"] = "0"
-    env["BB_GESTURES_NO_MOTION"] = "0"  # mzing: no option for it, whatever settings.json still says
+    env["BB_GESTURES_NO_MOTION"] = "1" if s.get("gestures_no_motion") else "0"
     if s.get("trophy_key", "").strip():
         env["BB_TROPHY_KEY"] = s["trophy_key"].strip()
     if s.get("rca_achievements"):

@@ -441,7 +441,7 @@ INI_DEFAULTS = {'upscaler': 'fsr3', 'preset': '1', 'sharpen': '1', 'sharpness': 
 APP_DEFAULTS = {'ui_language': '', 'game_dir': str(PORT_DIR.parent / 'CUSA03173'), 'user_dir': '', 'cache_dir': '',
                 'dlc_dir': '',
                 'mods_dir': '', 'mods_enabled': True, 'patches_dir': '', 'language': '1',
-                'voice_language': 'auto', 'jump_on_l3': False,
+                'voice_language': 'auto', 'jump_on_l3': False, 'gestures_no_motion': False,
                 'player_name': '', 'fullscreen': False, 'exclusive_fullscreen': False,
                 'borderless_fullscreen': False,  # a window without a frame over the monitor (bbport_display)
                 'hdr': False, 'present_mode': 'Mailbox',
@@ -1498,6 +1498,7 @@ def game_environment(s, graphics=None):
     env['BB_EXIT_BACKUP'] = '1' if s.get('exit_backup', False) else '0'
     env['BB_VOICE_LANGUAGE'] = s['voice_language']
     env['BB_JUMP_ON_L3'] = '1' if s.get('jump_on_l3') else '0'  # Nexus Mods 156 (extras/jump_on_l3)
+    env['BB_GESTURES_NO_MOTION'] = '1' if s.get('gestures_no_motion') else '0'  # Nexus Mods 30 (extras/gestures_menu)
     if str(s['player_name']).strip():
         env['BB_USER_NAME'] = str(s['player_name']).strip()
     env['BB_FULLSCREEN'] = '1' if s['fullscreen'] else '0'
@@ -5280,16 +5281,6 @@ class Launcher(bbport_setup.SetupMixin, bbport_help.HelpMixin, bbport_search.Sea
                                                 'Слои валидации Vulkan (нужен Vulkan SDK; сильно замедляет)'))
         self.row(f, _('Extra variables', 'Доп. переменные'), ttk.Entry(f, textvariable=self.var('extra_env', 'app'), width=58),
                  _('NAME=value pairs separated by spaces (README lists them).', 'Пары ИМЯ=значение через пробел (список в README).'))
-        # The Cathedral Ward benchmark for testers: with the game tests off (GAME_TESTS) it runs by
-        # itself with the player's settings and gives one zip to send.
-        holder = ttk.Frame(f)
-        holder.grid(row=self.next_row(f), column=0, columnspan=2, sticky='we', pady=(10, 0))
-        ttk.Button(holder, text=_('Benchmark for bug reports…'), command=self.open_bug_benchmark).pack(side='left')
-        self.wrap_within(ttk.Label(holder, text=_('A fixed route in Cathedral Ward for testers: one zip to send.'),
-                                   style='Muted.TLabel', justify='left', anchor='w'), 560).pack(
-            side='left', fill='x', expand=True, padx=10)
-        self.index_entry(holder, _('Benchmark for bug reports…'),
-                         _('A fixed route in Cathedral Ward for testers: one zip to send.'), 'button:benchmark')
 
     def open_bug_benchmark(self):
         """The game tests (System) with the Cathedral Ward scenario chosen; with the game tests off,

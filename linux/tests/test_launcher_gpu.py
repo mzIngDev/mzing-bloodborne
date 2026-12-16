@@ -48,12 +48,16 @@ class LauncherGpuTests(unittest.TestCase):
 
     def test_removed_options_have_no_effect(self):
         """mzing: what an older settings.json still has on does nothing."""
-        self.settings.update(atlas=True, skip_network_choice=True, gestures_no_motion=True)
+        self.settings.update(atlas=True, skip_network_choice=True)
         with mock.patch.object(launcher, "atlas_dir", return_value=ROOT):
             env = launcher.game_environment(self.settings)
         self.assertNotIn("BB_ATLAS_ENABLED", env)
-        self.assertEqual((env["BB_SKIP_NETWORK_CHOICE"], env["BB_GESTURES_NO_MOTION"], env["BB_DISCORD_STATS"]),
-                         ("0", "0", "0"))
+        self.assertEqual((env["BB_SKIP_NETWORK_CHOICE"], env["BB_DISCORD_STATS"]), ("0", "0"))
+
+    def test_gestures_menu_switch(self):
+        self.assertEqual(launcher.game_environment(self.settings)["BB_GESTURES_NO_MOTION"], "0")
+        self.settings["gestures_no_motion"] = True
+        self.assertEqual(launcher.game_environment(self.settings)["BB_GESTURES_NO_MOTION"], "1")
 
     def test_shared_launcher_options_reach_the_game(self):
         names = ("BB_ASYNC_PIPELINES", "BB_FRAMES_AHEAD", "BB_USER_NAME")
