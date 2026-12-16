@@ -532,6 +532,12 @@ NOTES['1.9.9'] = (
         'could hide the NVIDIA card ("no graphics card found").',
      ])])
 
+NOTES['0.1.8-windows.1'] = (
+    None,
+    [('Controller', [
+        'New option: the gestures menu without the motion-control icons ("Stripped down gesture menu" by Dommo, '
+        'Nexus Mods). Off unless you turn it on; it works with Mz UI 2K too.',
+     ])])
 NOTES['0.1.7-windows.4'] = (
     None,
     [('Controller', [
