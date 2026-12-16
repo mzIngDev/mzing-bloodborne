@@ -30,6 +30,7 @@ TIMEOUT = 4         # seconds: the game is waiting for the search
 REPLY_LIMIT = 64 * 1024
 PER_HOUR = 60       # searches passed on, for everyone together
 MISS_SECONDS = 3600
+SESSION_SECONDS = 600  # that server's sessions end quietly: later searches answer empty, no error
 DOWN_SECONDS = 300  # after a failure nobody waits for that server for a while
 # What a dungeon keeps of the other server's answer; ids, names and dates are not copied.
 FIELDS = ("FormDataVersion", "HolyGrailTypeId", "RitualLevel", "FixedOrGeneral", "SubFeatureFlag")
@@ -121,9 +122,10 @@ class Upstream:
         return None
 
     def _login(self):
-        if self.session is None:
+        if self.session is None or time.monotonic() - self.session_time > SESSION_SECONDS:
             answer = self._post("/basic_utils/login", {"PlatformAccountId": self.account})
             self.session = {"SessionId": answer["SessionId"], "UserId": answer["UserId"]}
+            self.session_time = time.monotonic()
 
     def page(self, kind, level, rites):
         """One search: [(glyph, fields)] of one chalice, level and rites. Raises on failure."""

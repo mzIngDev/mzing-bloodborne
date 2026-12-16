@@ -125,9 +125,14 @@ class Glyphs(unittest.TestCase):
         self.assertEqual(self.search('ppqz5ah2')['DiscernmentWord'], 'ppqz5ah2')
         self.assertEqual(self.search('ppqz5ah2')['ChannelId'], self.search('ppqz5ah27')['ChannelId'])
         state['last'] = 0
+        later = glyphs.time.monotonic() + glyphs.SESSION_SECONDS + 1
+        with mock.patch.object(glyphs.time, 'monotonic', return_value=later):
+            server.glyph_sync_step()
+        self.assertEqual([len(b) for b in seen[2:]], [1, len(seen[1])])  # a new login, then the search
+        state['last'] = 0
         server.GLYPH_UPSTREAM._post = mock.Mock(side_effect=OSError('down'))
         server.glyph_sync_step()
-        self.assertEqual(state['next'], 1)  # the same page next time
+        self.assertEqual(state['next'], 2)  # the same page next time
 
     def test_requirements(self):
         server.GLYPH_CATALOG = {'83ss4pyq': FORM5}
