@@ -865,18 +865,21 @@ def main():
     jump_layer = PORT / 'extras' / 'jump_on_l3'
     if env.get('BB_JUMP_ON_L3') == '1' and jump_layer.is_dir():
         mod_args += ['--layer', jump_layer]
-    # Dommo's gestures menu without the motion-control icons (extras/gestures_menu/CREDITS.txt): a layer under
-    # the mods while the launcher's switch is on (BB_GESTURES_NO_MOTION=1); without it the game keeps its own.
-    if env.get('BB_GESTURES_NO_MOTION') == '1':
-        gestures = run_script('gestures_menu.py', game, '--out', out / 'gestures', '--on', '1', capture=True,
-                              optional=True, timeout=30)
-        if gestures and gestures.strip():
-            mod_args += ['--layer', gestures.strip()]
     # Mz UI 2K: its textures (downloaded by the launcher into the data folder's extras\ui_2k) while bbport.ini
     # ui_2k=1, which also applies its icon atlas patch (patches.py).
     ui_2k_layer = Path(data) / 'extras' / 'ui_2k'
     if ini_value(config, 'ui_2k') == '1' and ui_2k_layer.is_dir():
         mod_args += ['--layer', ui_2k_layer]
+    # Dommo's gestures menu without the motion-control icons (extras/gestures_menu/CREDITS.txt): a layer under
+    # the mods while the launcher's switch is on (BB_GESTURES_NO_MOTION=1); without it the game keeps its own.
+    # After Mz UI 2K, whose own gesturetop.gfx it is merged into.
+    if env.get('BB_GESTURES_NO_MOTION') == '1':
+        over = ui_2k_layer / 'dvdroot_ps4' / 'menu' / 'gesturetop.gfx'
+        gestures = run_script('gestures_menu.py', game, '--out', out / 'gestures', '--on', '1',
+                              *(['--over', over] if ui_2k_layer in mod_args and over.is_file() else []),
+                              capture=True, optional=True, timeout=30)
+        if gestures and gestures.strip():
+            mod_args += ['--layer', gestures.strip()]
     view = run_script('mods.py', *mod_args, '--layer', text_layer, '--layer', rebirth_layer, '--layer', items_layer,
                       '--layer', texts_layer, '--layer', hud_layer,
                       '--layer', fov_layer, capture=True, optional=True, timeout=60)

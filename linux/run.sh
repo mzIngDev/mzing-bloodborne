@@ -103,11 +103,6 @@ ui_mods=
 bbsc_on=0; [[ ${BB_BBSC:-0} == 1 && ${BB_ONLINE:-0} == 1 && ${BB_NET_BACKEND:-} != thd ]] && bbsc_on=1
 kit_layer=$("$PYTHON" scripts/bbsc_kit_texts.py "$game" --out "$out/bbsc-kit" --bbsc "$bbsc_on") || kit_layer=
 if [[ -n $kit_layer ]]; then ui_mods=${ui_mods:+$ui_mods:}$kit_layer; fi
-# The gestures menu without the motion-control icons (the launcher's switch, Dommo's mod):
-# BB_GESTURES_NO_MOTION=1, a layer under the mods (scripts/gestures_menu.py). Optional.
-gestures_layer=$("$PYTHON" scripts/gestures_menu.py "$game" --out "$out/gestures" \
-    --on "${BB_GESTURES_NO_MOTION:-0}") || gestures_layer=
-if [[ -n $gestures_layer ]]; then ui_mods=${ui_mods:+$ui_mods:}$gestures_layer; fi
 # Jump on L3 - Modern (Enhanced), Nexus Mods 156 (extras/jump_on_l3/CREDITS.txt): the player's
 # action script, a layer under the mods while the launcher's switch is on (BB_JUMP_ON_L3=1).
 if [[ ${BB_JUMP_ON_L3:-0} == 1 && -d extras/jump_on_l3 ]]; then ui_mods=${ui_mods:+$ui_mods:}$PWD/extras/jump_on_l3; fi
@@ -120,7 +115,14 @@ if [[ -f $BB_CONFIG ]]; then
         [[ $line =~ ^rebirth=(.*)$ ]] && rebirth=${BASH_REMATCH[1]}
     done < "$BB_CONFIG"
 fi
-if [[ $ui_2k == 1 && -d $data/extras/ui_2k ]]; then ui_mods=${ui_mods:+$ui_mods:}$(cd "$data/extras/ui_2k" && pwd); fi
+ui_2k_dir=
+if [[ $ui_2k == 1 && -d $data/extras/ui_2k ]]; then ui_2k_dir=$(cd "$data/extras/ui_2k" && pwd); ui_mods=${ui_mods:+$ui_mods:}$ui_2k_dir; fi
+# The gestures menu without the motion-control icons (the launcher's switch, Dommo's mod):
+# BB_GESTURES_NO_MOTION=1, a layer under the mods (scripts/gestures_menu.py). Optional. After Mz UI
+# 2K, whose own gesturetop.gfx it is merged into.
+gestures_layer=$("$PYTHON" scripts/gestures_menu.py "$game" --out "$out/gestures" \
+    --on "${BB_GESTURES_NO_MOTION:-0}" ${ui_2k_dir:+--over "$ui_2k_dir/dvdroot_ps4/menu/gesturetop.gfx"}) || gestures_layer=
+if [[ -n $gestures_layer ]]; then ui_mods=${ui_mods:+$ui_mods:}$gestures_layer; fi
 # Rebirth at the Doll (bbport.ini rebirth=1; scripts/doll_rebirth.py): the Doll's talk scripts and
 # texts, on top of the corrected texts above. BB_REBIRTH=1 tells patches.py the layer is there.
 export BB_REBIRTH=0

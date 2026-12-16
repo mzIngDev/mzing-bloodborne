@@ -27,6 +27,21 @@ class GesturesMenuTests(unittest.TestCase):
         self.assertEqual(len(patch['original_sha256']), 64)
         self.assertTrue(patch['edits'])
 
+    def test_merge_takes_each_part_from_whoever_changed_it(self):
+        import struct
+
+        def gfx(*bodies):
+            tags = b''.join(struct.pack('<H', 9 << 6 | len(b)) + b for b in bodies)
+            head = b'\x00' + b'\x00\x18\x01\x00'  # a RECT of 0 bits, frame rate, frame count
+            return b'GFX\x0b' + struct.pack('<I', 8 + len(head) + len(tags)) + head + tags
+        original, ours, theirs = gfx(b'a', b'b', b'c'), gfx(b'a', b'BB', b'c'), gfx(b'a', b'b', b'CCC')
+        merged = gestures_menu.merge(original, ours, theirs)
+        self.assertEqual(merged, gfx(b'a', b'BB', b'CCC'))
+        with self.assertRaises(ValueError):
+            gestures_menu.merge(original, ours, gfx(b'a', b'XX', b'c'))
+        with self.assertRaises(ValueError):
+            gestures_menu.merge(original, ours, gfx(b'a', b'b'))
+
     def test_off_or_missing_gives_no_layer(self):
         with tempfile.TemporaryDirectory() as tmp, self.assertRaises(FileNotFoundError):
             gestures_menu.layer(Path(tmp) / 'no-game', Path(tmp) / 'out')
