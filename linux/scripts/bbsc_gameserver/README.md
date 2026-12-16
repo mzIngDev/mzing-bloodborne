@@ -91,6 +91,8 @@ A glyph search answers with the dungeons made on this server. Two options add mo
 
 - `--glyph-catalog FILE`: the Windows port's catalog of 2351 community glyphs
   (`windows/data/local_chalice/catalog.bin`; credits in `windows/docs/LOCAL_CHALICE.md`).
+- `--chalice-requirements`: a glyph's dungeon only for a player whose `UnlockedFlagList` (sent by the game with
+  every glyph search) has that chalice and level. Off by default; whether the old servers did this is not checked.
 - `--glyph-upstream FILE`: another game server, asked once per glyph; what it finds is kept here. `FILE` is
   `{"enabled": true, "url": "https://…", "token": "…", "account": "…"}`. Use it only with the permission of
   that server's operators and the account they give you. No player's name, id or session is sent. At most 60

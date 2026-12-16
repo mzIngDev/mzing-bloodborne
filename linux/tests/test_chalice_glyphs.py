@@ -129,6 +129,19 @@ class Glyphs(unittest.TestCase):
         server.glyph_sync_step()
         self.assertEqual(state['next'], 1)  # the same page next time
 
+    def test_requirements(self):
+        server.GLYPH_CATALOG = {'83ss4pyq': FORM5}
+        kind, level = glyphs.dungeon(FORM5)
+        bit = 1 << (7 * (level - 1) + kind)
+        flags = lambda f: {'UnlockedFlagList': [{'UnlockedFlag': 0}, {'UnlockedFlag': f}, {'UnlockedFlag': 0}]}
+        self.assertEqual(self.search('83ss4pyq', **flags(0))['DiscernmentWord'], '83ss4pyq')  # off: as before
+        with mock.patch.object(server, 'CHALICE_REQUIREMENTS', True):
+            self.assertNotIn('DiscernmentWord', self.search('83ss4pyq', **flags(0)))
+            self.assertNotIn('DiscernmentWord', self.search('83ss4pyq'))
+            self.assertEqual(self.search('83ss4pyq', **flags(bit))['DiscernmentWord'], '83ss4pyq')
+        self.assertTrue(server.unlocked(flags(2147483648), 3, 5))  # Isz 5, the fixed table's bit
+        self.assertTrue(server.unlocked(flags(256), 1, 2))  # Hintertomb 2
+
     def test_configuration(self):
         self.upstream(enabled=False)
         self.search('aaaaaaa2')

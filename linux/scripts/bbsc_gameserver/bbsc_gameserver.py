@@ -602,6 +602,18 @@ def _date(when):
 
 GLYPH_CATALOG = {}     # --glyph-catalog: glyph -> FormData
 GLYPH_UPSTREAM = None  # --glyph-upstream: chalice_glyphs.Upstream
+CHALICE_REQUIREMENTS = False  # --chalice-requirements
+
+
+def unlocked(body, kind, level):
+    """Whether the player's UnlockedFlagList has the chalice and level. The game sends it with every
+    glyph search; the second value holds one bit per chalice and level, 1 << (7 * (level - 1) + kind),
+    as the fixed dungeons' bits below show (Pthumeru 0 .. Isz 3). HYPOTHESIS: the old servers only
+    gave a glyph's dungeon to players with that bit; not checked."""
+    flags = body.get("UnlockedFlagList")
+    flag = flags[1].get("UnlockedFlag") if isinstance(flags, list) and len(flags) > 1 and isinstance(flags[1], dict) else 0
+    return type(kind) is int and type(level) is int and 0 <= kind < 7 and 1 <= level <= 5 \
+        and bool(_as_int(flag, 0) >> (7 * (level - 1) + kind) & 1)
 
 
 def _new_glyph(taken):
@@ -790,6 +802,9 @@ def channel_word_search(req):
         found = _by_glyph(word)
     if not found:
         found, source = _outside_glyph(word, body)
+    if CHALICE_REQUIREMENTS and found and not unlocked(body, found[0].get("HolyGrailTypeId"),
+                                                     found[0].get("RitualLevel")):
+        found, source = [], " (chalice not unlocked)"
     print("      chalice: glyph search {!r} -> {} found{}".format(word[:32], len(found), source),
           flush=True)
     # Both shapes: NoDreamForTheHunterBB answers a glyph search with the dungeon's fields at the top
@@ -1619,6 +1634,8 @@ def main():
     parser.add_argument("--glyph-catalog", metavar="FILE",
                         help="answer glyph searches from this catalog too (the Windows port's "
                              "data/local_chalice/catalog.bin); default: only this server's dungeons")
+    parser.add_argument("--chalice-requirements", action="store_true",
+                        help="a glyph's dungeon only for players who unlocked that chalice and level")
     parser.add_argument("--glyph-upstream", metavar="FILE",
                         help="ask another server for glyphs found nowhere here: its configuration "
                              "(chalice_glyphs.py), with an account its operators agreed to")
@@ -1643,7 +1660,8 @@ def main():
         ARGS.data, len(STORE.data["messages"]), len(STORE.data["tombs"])))
 
     # A missing or broken file must not keep the server from starting.
-    global GLYPH_CATALOG, GLYPH_UPSTREAM
+    global GLYPH_CATALOG, GLYPH_UPSTREAM, CHALICE_REQUIREMENTS
+    CHALICE_REQUIREMENTS = ARGS.chalice_requirements
     try:
         if ARGS.glyph_catalog:
             GLYPH_CATALOG = chalice_glyphs.load_catalog(ARGS.glyph_catalog)
