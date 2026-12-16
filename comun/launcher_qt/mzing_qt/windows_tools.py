@@ -144,70 +144,6 @@ class WindowsTools:
             threading.Thread(target=work, daemon=True).start()
         return self.download_row(o, status, download)
 
-    # ---- the benchmark for bug reports (the Tk launcher's run_bug_benchmark) ---------------------------
-    def benchmark_row(self, o):
-        return self.button_row(o, 'Start', self.bug_benchmark)
-
-    def bug_benchmark(self, button, note):
-        """Cathedral Ward with the player's settings: one run on the scenario's own save, offline and in fullscreen;
-        at the end its report as a zip, shown in Explorer. Its pieces are the Tk launcher's (bbport_benchmark)."""
-        import bbport_benchmark as bench
-        import bbport_saves
-        _, port, pc = bbport_setup._, self.port, self.pc
-        game = self.backend.get('app', 'game_dir')
-        if self.window.process or bench.game_pids():
-            return note.configure(text=_('Close the game first.'))
-        if pc.test_running():
-            return note.configure(text=_('A game test is running already.'))
-        scenario = next((s for s in bench.scenarios(pc.tests_dir() / 'scenarios') if s.id == 'cathedral-ward'), None)
-        if not scenario or not port.game_info(game):
-            return note.configure(text=_('Choose the game folder first.'))
-        if not self.ask(_('The benchmark plays a fixed route in Cathedral Ward on a save of its own, with your graphics '
-                          'settings, in fullscreen (about 3 minutes). Your saves and settings stay as they are.\n\n'
-                          'Leave the mouse, keyboard and controller alone until it ends. Then a zip to send opens in '
-                          'Explorer.')):
-            return
-        import platform
-        import time
-        w, h = pc.game_monitor_size()
-        cpu = getattr(pc, 'cpu', None)
-        info = {'Launcher': f'v{port.VERSION_TEXT}', 'Graphics card': getattr(pc, 'gpu_line', '') or '?',
-                'Processor': cpu.name if cpu else '?', 'Memory': f"{getattr(pc, 'ram', '?')} GB", 'Display': f'{w} × {h}',
-                'Windows': platform.version(), 'Game': ' '.join(port.game_info(game) or ())}
-        folder = pc.tests_dir() / (time.strftime('%Y-%m-%d_%H%M%S') + '_benchmark')
-        settings = {**self.backend.app, 'online': False, 'fullscreen': True}
-        ini = port.ini_path()
-        user = pc.normal_user_dir()
-
-        def event(kind, data):
-            if kind in ('done', 'error'):
-                self.later(lambda: self.bug_benchmark_end(button, note, kind, data))
-        pc.bench = bench.Test(port.PORT_DIR, port.run_command(), port.game_environment(settings), user, game,
-                              ini.read_text(encoding='utf-8') if ini.is_file() else '', scenario,
-                              bench.Variants({}, [('benchmark', {})]), folder, event, kind='compare', info=info)
-        button.setEnabled(False)
-        note.configure(text=_('Game test running: the game opens and closes by itself.'))
-        pc.bench.start(bbport_saves.target_dir(user, game))
-
-    def bug_benchmark_end(self, button, note, kind, data):
-        _, pc = bbport_setup._, self.pc
-        if pc.bench:
-            pc.bench.finished = True
-        pc.bench = None
-        button.setEnabled(True)
-        run = (data[1] or [None])[0] if kind == 'done' else None
-        if kind == 'error' or not run or run.get('status') != 'ok':
-            reason = data if kind == 'error' else (run or {}).get('message') or (run or {}).get('status') or '?'
-            return note.configure(text=_('The benchmark stopped: {}').format(reason))
-        import bbport_report
-        import subprocess
-        try:
-            archive = bbport_report.export(data[2])
-        except OSError as error:
-            return note.configure(text=_('The benchmark stopped: {}').format(error))
-        subprocess.Popen(['explorer', '/select,', str(archive)])
-        note.configure(text=_('Benchmark finished. Send this file: {}').format(archive))
-
     # ---- achievements from another installation (the Tk launcher's import_trophies) -------------------
     def ask(self, body):
         alert = Alert(self.window, 'Bloodborne', body, [('no', 'No', False), ('yes', 'Yes', True)])
@@ -361,7 +297,6 @@ class WindowsTools:
             'ds3_layout': lambda self, o: self.input().layout_row(o),
             'pc_settings': lambda self, o: self.pc.group(),
             'pad_test': lambda self, o: self.input().pad_test_row(o),
-            'benchmark': benchmark_row,
             'ab_swap': lambda self, o: self.input().ab_swap_row(o),
             'lightbar': lightbar_row,
             'key_bindings': lambda self, o: self.input().editor_row(o),

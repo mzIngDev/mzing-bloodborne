@@ -428,9 +428,6 @@ ADVANCED.insert(0, GroupSpec('This PC', options=[
            [('cache_clear', 'Clear')]),
     Option('check_files', 'Check the game files', 'Compares every file with the clean 1.09 (a few minutes).', 'tool',
            platforms=WINDOWS),
-    Option('benchmark', 'Benchmark for bug reports',
-           'A fixed route in Cathedral Ward with your settings (about 3 minutes): one zip to send', 'tool',
-           platforms=WINDOWS),
     Option('save_report', 'Save a report', "For asking for help: the log, your settings and this PC's details (no "
            'passwords)', 'tool', platforms=WINDOWS),
 ]))
