@@ -20,11 +20,35 @@ gains is carried to the other by hand. Their READMEs say what each does and who 
 > **No game files are included.** You need your own decrypted dump of Bloodborne. This project is
 > not affiliated with Sony Interactive Entertainment or FromSoftware.
 
-Online play uses the Mz Server (bb.mzing.dev) by default.
+## What mzing adds
+
+- **Mz Server by default:** online play and Seamless Co-op (BBSC) use the Mz Server (bb.mzing.dev), and
+  you can choose another server on the launcher's Multiplayer page.
+- **Chalice glyphs on the Mz Server:** search a glyph at the Ritual Altar while playing Seamless Co-op, with a catalog of
+  2351 community glyphs ([credits](windows/docs/LOCAL_CHALICE.md)).
+- **One launcher for Linux and Windows:** the same look and pages on both, adapted to what each system offers.
+- **Updates from the launcher** on both systems: it tells you when a new version is out and installs it.
+- **Mz UI 2K:** mzing's own sharper menus and HUD. One switch downloads and turns it on.
+- **Jump on L3** and the **gestures menu without the motion-control (gyro) icons**, built in as launcher options
+  (see [Included mods](#included-mods)).
+- **Seamless Co-op fixes brought from
+  [Yharnam Together](https://github.com/Amanises-Yharnam-Together/BBSC-Yharnam-Together):** the Bath
+  Messengers sell your own character's weapons and stock again, guests keep their own Hunter's Dream progress,
+  and NPCs give their gestures again.
 
 ## Included mods
 
-- **[Jump on L3 - Modern](https://www.nexusmods.com/bloodborne/mods/156)** (Enhanced), by its author on Nexus Mods
-  ([Ko-fi](https://ko-fi.com/n3r4_)): L3 jumps, R1 in the air attacks, and you can let go of ladders. Off by
-  default; the launcher's "Jump on L3 (mod)" switch lays its action script (`extras/jump_on_l3`) over the
-  game. It is the only file of the game's own (an edited one) that mzing ships.
+All of them are off by default and leave your game files unchanged.
+
+| Mod | By | What it does |
+|---|---|---|
+| Mz UI 2K | mzing | Sharper menus and HUD. Downloaded by the launcher. |
+| [Jump on L3 - Modern](https://www.nexusmods.com/bloodborne/mods/156) (Enhanced) | its author on Nexus Mods ([n3r4_ on Ko-fi](https://ko-fi.com/n3r4_)) | L3 jumps, R1 in the air attacks, and you can let go of ladders. Its action script ships unchanged (`extras/jump_on_l3`), the only edited game file mzing includes. |
+| [Stripped down gesture menu](https://www.nexusmods.com/bloodborne/mods/30) | Dommo, uploaded to Nexus Mods by goomab | The gestures menu without the motion-control icons. Works with Mz UI 2K too. |
+
+Everyone else whose work is in the ports: [Linux credits](linux/docs/CREDITS.md),
+[Windows credits](windows/README.md#credits).
+
+## To do
+
+- Online play in Chalice Dungeons.
