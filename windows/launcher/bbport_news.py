@@ -722,6 +722,14 @@ class NewsPanel:
         self.app.collect()  # the seen version saved now, not only when the launcher closes
         self.app.refresh_status()
 
+NOTES['0.1.10-windows.1'] = (
+    None,
+    [('Seamless Co-op', [
+        "In testing: Chalice Dungeons with a friend. The guest now loads the host's own dungeon instead of falling and "
+        "dying again and again; the guest's own dungeons come back at home. Both players need this version.",
+        'Fixed: a very fast answer from the online server could arrive before the game knew its own request.',
+    ])])
+
 NOTES['0.1.9-windows.1'] = (
     None,
     [('Game', [
