@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "core/bloodborne_re.h"
+#include "core/bbsc_chalice.h"
 
 #include <algorithm>
 #include <array>
@@ -3331,6 +3332,14 @@ void EndBbscLoadCover(std::string_view how);
 bool BbscHostWorldFlagsReady(u32 packed_map);
 bool ApplyBbscHostWorldFlags(u32 packed_map, std::string_view why);
 void LogBbscHostWorldFlagsDiff(u32 packed_map, std::string_view why);
+// The host's Chalice Dungeon on the guest's altar, see "The host's Chalice Dungeon".
+constexpr bool IsBbscChaliceMap(u32 packed_map) {
+    return (packed_map >> 24) == Chalice::Area;
+}
+bool BbscHostChaliceReady(u32 packed_map);
+bool BbscHostChaliceInstalled(u32 packed_map);
+bool InstallBbscHostChalice(u32 packed_map, std::string_view why);
+void RestoreBbscOwnChalice(std::string_view why);
 void ApplyBbscGuestLootView(u32 packed_map, std::string_view why); // see "Guest loot view"
 void KeepBbscOwnWorldGroup(u32 key, const u8* live); // see "Own world journal"
 void KeepBbscOwnTimeBits();                           // see "Time of night in the host's world"
@@ -4562,15 +4571,13 @@ bool RequestBbscSessionWarp(u64 global, const SummonPlacementDescriptor& to, std
     if (!ReadablePointer(global, 0x1598) || !IsUsablePackedMap(to.packed_region)) {
         return false;
     }
-    // 2026-11-22 (user: a guest invited into a chalice dungeon falls under the floor, dies and
-    // falls again, without end): every Chalice Dungeon shares the area 29 map ids and a load builds
-    // the dungeon of the LOCAL player's altar, not the host's (this BBSC does not sync altars), so
-    // our own reload put the guest at the host's spot in another layout - in the void. The game's
-    // own summon load is left alone; ours is not done there. HYPOTHESIS until a guest's log.
-    if ((to.packed_region >> 24) == 29) {
+    // A load into a Chalice Dungeon builds the dungeon of OUR current altar. With another one than the
+    // host's there, the host's spot is in the void: the guest fell, died and fell again without end
+    // (2026-11-22). So only with the host's dungeon on our altar.
+    if (IsBbscChaliceMap(to.packed_region) && !BbscHostChaliceInstalled(to.packed_region)) {
         LOG_WARNING(Debug,
-                    "BBSC {} warp: map {:#x} is a Chalice Dungeon - no reload there (the load would "
-                    "build our own altar's dungeon, not the host's)",
+                    "BBSC {} warp: map {:#x} is a Chalice Dungeon and the host's dungeon is not on our "
+                    "altar - no reload there",
                     why, to.packed_region);
         return false;
     }
@@ -4610,6 +4617,8 @@ bool RequestBbscSessionWarp(u64 global, const SummonPlacementDescriptor& to, std
     return true;
 }
 
+bool ReloadBbscGuestIntoHostChalice(u64 global); // see "The host's Chalice Dungeon"
+
 void TickBbscJoinTeleport() {
     static bool done = false;
     static bool warp_requested = false;
@@ -4636,6 +4645,15 @@ void TickBbscJoinTeleport() {
     }
     if (done || !ReadablePointer(global, 0x1598) || ReadValue<u8>(global, 0x08) != 0 ||
         ReadValue<u8>(global, 0x1592) != 0) {
+        stable_since_ms = 0;
+        return;
+    }
+    // The summon load into a Chalice Dungeon built our own altar's dungeon. As soon as the host's record is
+    // here (not once the host's character stands still: we may be falling) load again with the host's.
+    if (IsBbscChaliceMap(GetCurrentPackedMap()) && !warp_requested && GetLocalPlayerType() != 2 &&
+        ReloadBbscGuestIntoHostChalice(global)) {
+        warp_requested = true;
+        warp_requested_ms = now;
         stable_since_ms = 0;
         return;
     }
@@ -4677,14 +4695,22 @@ void TickBbscJoinTeleport() {
         return;
     }
 
-    // A Chalice Dungeon: where the game's summon put us; a reload or a teleport to the host's
-    // spot would use our own altar's layout (see RequestBbscSessionWarp).
-    if ((GetCurrentPackedMap() >> 24) == 29) {
+    // Still our own altar's dungeon (a host whose BBSC does not send its record): the host's spot means
+    // nothing in it.
+    if (IsBbscChaliceMap(GetCurrentPackedMap()) && !warp_requested) {
+        static s64 wait_since_ms = 0;
+        if (wait_since_ms == 0 || now - wait_since_ms > 60'000) {
+            wait_since_ms = now;
+        }
+        if (now - wait_since_ms < 8'000) {
+            return;
+        }
+        wait_since_ms = 0;
         done = true;
         bbsc_join_teleport_done = true;
-        LOG_INFO(Debug, "BBSC join teleport: Chalice Dungeon {:#x} - the guest stays where the "
-                        "game's summon placed it",
-                 GetCurrentPackedMap());
+        LOG_WARNING(Debug, "BBSC join teleport: no Chalice Dungeon record from the host for {:#x} (older "
+                           "build?) - the guest stays where the game's summon placed it",
+                    GetCurrentPackedMap());
         EndBbscLoadCover("joined in a Chalice Dungeon");
         return;
     }
@@ -5115,17 +5141,6 @@ void TickBbscFollowHost() {
     if (!settled || GetCharacterHp(GetLocalPlayerCharacter()) <= 0) {
         return; // just out of a load, or dead: the follow waits (the wipe/respawn logic owns this)
     }
-    if ((host.packed_map >> 24) == 29) {
-        // A Chalice Dungeon: our load would build our own altar's dungeon (RequestBbscSessionWarp).
-        static u32 chalice_logged = 0;
-        if (chalice_logged != host.packed_map) {
-            chalice_logged = host.packed_map;
-            LOG_INFO(Debug, "BBSC warp together: the host went into Chalice Dungeon {:#x} - not "
-                            "followed (this co-op does not sync chalice dungeons)",
-                     host.packed_map);
-        }
-        return;
-    }
     if (attempts_map != host.packed_map) {
         attempts_map = host.packed_map;
         attempts = 0;
@@ -5146,6 +5161,22 @@ void TickBbscFollowHost() {
     if (dream_wait) {
         return; // the host's Dream state comes with its flags, a moment more
     }
+    if (IsBbscChaliceMap(host.packed_map) && !BbscHostChaliceReady(host.packed_map)) {
+        static u32 chalice_logged = 0;
+        if (now - world_wait_since_ms >= BbscWorldFlagsWaitMs && chalice_logged != host.packed_map) {
+            chalice_logged = host.packed_map;
+            LOG_WARNING(Debug, "BBSC warp together: the host went into Chalice Dungeon {:#x} without sending "
+                               "its record (older build?) - not followed",
+                        host.packed_map);
+        }
+        return;
+    }
+    if (IsBbscChaliceMap(host.packed_map)) {
+        // The Dream's groups hold parts of the altars' records: ours first, then the host's dungeon.
+        RestoreBbscOwnDreamState("following the host into a Chalice Dungeon");
+    } else {
+        RestoreBbscOwnChalice("following the host out of the Chalice Dungeon");
+    }
     if (!BbscHostWorldFlagsReady(host.packed_map)) {
         if (now - world_wait_since_ms < BbscWorldFlagsWaitMs) {
             return; // give the host's next snapshot a moment to arrive
@@ -5157,6 +5188,9 @@ void TickBbscFollowHost() {
         BBSC_TIMELINE("WORLD", "world state: no flags from the host for map {:#x} after {} s (older "
                     "build?) - following with our own",
                     host.packed_map, BbscWorldFlagsWaitMs / 1000);
+        if (IsBbscChaliceMap(host.packed_map)) {
+            InstallBbscHostChalice(host.packed_map, "before the follow load");
+        }
     } else {
         ApplyBbscHostWorldFlags(host.packed_map, "before the follow load");
     }
@@ -5294,7 +5328,7 @@ bool BbscWorldSyncAllEnabled() {
 constexpr u32 BbscMapArea(u32 packed_map) {
     return (packed_map >> 24) & 0xFF;
 }
-constexpr u32 BbscChaliceArea = 29;
+constexpr u32 BbscChaliceArea = Chalice::Area;
 
 // Flag group key of entry `index` of map `packed_map`'s snapshot; 0 for maps outside the scheme.
 u32 BbscWorldGroupKey(u32 packed_map, size_t index) {
@@ -5377,6 +5411,7 @@ std::map<u32, BbscWorldSnapshot> bbsc_world_blocks;
 constexpr s64 BbscWorldBlockFreshMs = 120'000; // other blocks: a turn takes a few seconds
 BbscWorldSnapshot bbsc_dream_assembling; // guest: the host's Dream state being received
 BbscWorldSnapshot bbsc_dream_ready;      // guest: the newest complete one
+BbscWorldSnapshot bbsc_chalice_ready;    // guest: the host's altar record (version 3, one chunk)
 
 void ClearBbscHostWorldSnapshots() {
     std::scoped_lock lock{bbsc_world_mutex};
@@ -5385,6 +5420,7 @@ void ClearBbscHostWorldSnapshots() {
     bbsc_world_blocks.clear();
     bbsc_dream_assembling = {};
     bbsc_dream_ready = {};
+    bbsc_chalice_ready = {};
 }
 
 // Host side: one snapshot of `count` groups (group n = key_of(map, n)) in chunks of 8. Returns the
@@ -5421,6 +5457,15 @@ u32 SendBbscFlagSnapshot(u8 version, u32 map, u32 snapshot, size_t count,
 
 u32 BbscDreamGroupKey(u32 /*map*/, size_t index) {
     return index < BbscDreamGroupCount ? BbscDreamStateKeys[index] : 0;
+}
+
+// Version 3, while the host is in a Chalice Dungeon: the current altar's record, then the group that says
+// which altar it is.
+constexpr size_t BbscChaliceGroupCount = Chalice::RecordGroups + 1;
+static_assert(BbscChaliceGroupCount <= BbscWorldChunkGroups);
+u32 BbscChaliceGroupKey(u32 /*map*/, size_t index) {
+    return index < Chalice::RecordGroups ? Chalice::RecordViewKey + static_cast<u32>(index)
+                                         : Chalice::PickGroupKey;
 }
 
 // Host side: send the flags of the block we stand in to the guest(s), once a second.
@@ -5470,9 +5515,11 @@ void TickBbscWorldFlagsBroadcast() {
                 }
             }
         };
-        add_area(BbscMapArea(map));
+        if (!IsBbscChaliceMap(map)) { // one dungeon at a time: it has no other blocks
+            add_area(BbscMapArea(map));
+        }
         if (all_areas) {
-            for (u32 area = 20; area <= 40; ++area) {
+            for (u32 area = 20; area < 40; ++area) { // 40-46: the altars' own copies
                 if (area != BbscMapArea(map) && area != BbscChaliceArea) {
                     add_area(area);
                 }
@@ -5516,6 +5563,10 @@ void TickBbscWorldFlagsBroadcast() {
         SendBbscFlagSnapshot(2, map, snapshot, BbscDreamGroupCount, BbscDreamGroupKey,
                              dream_present);
     }
+    if (IsBbscChaliceMap(map)) {
+        u64 chalice_present = 0;
+        SendBbscFlagSnapshot(3, map, snapshot, BbscChaliceGroupCount, BbscChaliceGroupKey, chalice_present);
+    }
     if (map != logged_map && sent != 0) {
         logged_map = map;
         LOG_INFO(Debug,
@@ -5550,6 +5601,8 @@ bool BbscHostBlockSnapshot(u32 packed_map, BbscWorldSnapshot& out) {
     return true;
 }
 
+s32 bbsc_chalice_altar = -1; // guest: the altar of ours that holds the host's dungeon, game thread only
+
 // Guest side: puts the host's flags for that map into our live table. Game thread.
 bool ApplyBbscHostWorldFlags(u32 packed_map, std::string_view why) {
     if (!BbscWorldSyncEnabled() || image_base == 0) {
@@ -5560,6 +5613,9 @@ bool ApplyBbscHostWorldFlags(u32 packed_map, std::string_view why) {
         LOG_WARNING(Debug, "BBSC world state ({}): no host flags for map {:#x}", why, packed_map);
         BBSC_TIMELINE("WORLD", "world state ({}): no host flags for map {:#x}", why, packed_map);
         return false;
+    }
+    if (IsBbscChaliceMap(packed_map) && !InstallBbscHostChalice(packed_map, why)) {
+        return false; // the flags would go into our own dungeon
     }
     // The Dream's messengers (2026-10-08, 3-player test in kalee's Dream: "the guest cannot take
     // the weapons if the host did"). Events 12101020-12101028 hold out the starter trick weapon /
@@ -5588,7 +5644,11 @@ bool ApplyBbscHostWorldFlags(u32 packed_map, std::string_view why) {
             if ((snap.present & (u64{1} << i)) == 0) {
                 continue;
             }
-            const u32 key = BbscWorldGroupKey(snap.map, i);
+            u32 key = BbscWorldGroupKey(snap.map, i);
+            if (IsBbscChaliceMap(snap.map)) {
+                // Until the load, the view is still another altar's: straight into the host's.
+                key = Chalice::AltarKey(key, bbsc_chalice_altar);
+            }
             const u64 storage = BbscFlagGroupStorage(key);
             if (storage == 0) {
                 ++missing;
@@ -5630,7 +5690,8 @@ bool ApplyBbscHostWorldFlags(u32 packed_map, std::string_view why) {
         std::scoped_lock lock{bbsc_world_mutex};
         const s64 now = SteadyNowMs();
         for (const auto& [map, snap] : bbsc_world_blocks) {
-            const bool same_area = BbscMapArea(map) == BbscMapArea(packed_map);
+            const bool same_area = BbscMapArea(map) == BbscMapArea(packed_map) &&
+                                   !IsBbscChaliceMap(map);
             const bool other_area = all_areas && !same_area &&
                                     BbscMapArea(map) != BbscMapArea(BbscDreamStateMap) &&
                                     BbscMapArea(map) != BbscChaliceArea;
@@ -6124,7 +6185,24 @@ bool BbscIsMapFlagGroup(u32 key) {
     return (kind == 1 || kind == 5 || kind == 6 || kind == 7) && area >= 21 && area <= 99;
 }
 
+// The current altar's view (1290x...) under the key of the altar behind it: once the host's dungeon is
+// picked the same view key would be another altar's. 0 when there is none.
+u32 BbscOwnGroupKey(u32 key) {
+    if (!Chalice::IsViewKey(key)) {
+        return key;
+    }
+    const u64 view = BbscFlagGroupStorage(key);
+    for (s32 altar = 0; view != 0 && altar < Chalice::AltarCount; ++altar) {
+        const u32 own = Chalice::AltarKey(key, altar);
+        if (BbscFlagGroupStorage(own) == view) {
+            return own;
+        }
+    }
+    return 0;
+}
+
 void KeepBbscOwnWorldGroup(u32 key, const u8* live) {
+    key = BbscOwnGroupKey(key);
     if (key == 0 || live == nullptr || bbsc_own_world.contains(key)) {
         return;
     }
@@ -6257,6 +6335,7 @@ void CaptureBbscOwnWorldBeforeJoin() {
 }
 
 void NoteBbscOwnDreamRestored(u32 key, const u8* live) {
+    key = BbscOwnGroupKey(key);
     if (BbscIsMapFlagGroup(key)) {
         return; // a map group: its first kept copy is the right one
     }
@@ -6337,6 +6416,209 @@ bool BbscHomeForOwnWorld() {
            ReadValue<u64>(image_base + WorldFlagManPointerOffset, 0) != 0;
 }
 
+// ---- The host's Chalice Dungeon ---------------------------------------------------------------
+// Report 2026-11-22: a guest summoned into the host's Chalice Dungeon fell under the floor, died and fell
+// again, without end. A load into area 29 builds the dungeon whose record is on OUR current altar
+// (bbsc_chalice.h), so the guest stood at the host's spot in its own dungeon's map - in the void.
+// The host now sends its altar's record every second while in a dungeon. Before a load that goes there the
+// guest puts it on the same altar of its own and makes that altar the current one, and the game builds the
+// host's dungeon. What was there goes into the own world journal first and comes back when the guest leaves
+// the dungeon or the session (or after a crash), so the guest's own dungeons are not lost.
+constexpr u32 BbscOwnPickKey = 0xFFFF9020; // pseudo group: our current altar, then 1
+// The game's own switch of the current altar, called by the altar's talk: (flag manager, altar) sets
+// 9020-9026 and points the view's groups at that altar's. Writing the flags alone leaves the view behind.
+constexpr u64 SetCurrentAltarOffset = 0x013B89B0;
+constexpr std::array<u8, 18> SetCurrentAltarBytes{0x55, 0x48, 0x89, 0xE5, 0x41, 0x57, 0x41, 0x56, 0x41,
+                                                  0x54, 0x53, 0x48, 0x81, 0xEC, 0x90, 0x03, 0x00, 0x00};
+using BbscGroupBytes = std::array<u8, BbscWorldGroupBytes>;
+// The items taken in each host's dungeon, by the record's first 8 bytes (dungeon and server id).
+// shortcut: this run only, so a guest that restarts sees them again; save them if that is reported.
+std::map<std::array<u8, 8>, std::array<BbscGroupBytes, 10>> bbsc_chalice_items;
+std::array<u8, 8> bbsc_chalice_head{};
+
+bool SetBbscCurrentAltar(s32 altar, bool check_only = false) {
+    const u64 man = ReadValue<u64>(image_base + WorldFlagManPointerOffset, 0);
+    if (altar < 0 || altar >= Chalice::AltarCount || !ReadablePointer(man, 0x40) ||
+        std::memcmp(reinterpret_cast<const void*>(image_base + SetCurrentAltarOffset),
+                    SetCurrentAltarBytes.data(), SetCurrentAltarBytes.size()) != 0) {
+        return false;
+    }
+    if (!check_only) {
+        using SetCurrentAltar = void PS4_SYSV_ABI (*)(u64 flag_man, u32 altar);
+        reinterpret_cast<SetCurrentAltar>(image_base + SetCurrentAltarOffset)(man, static_cast<u32>(altar));
+    }
+    return true;
+}
+
+bool BbscHostChaliceSnapshot(u32 packed_map, BbscWorldSnapshot& out) {
+    std::scoped_lock lock{bbsc_world_mutex};
+    if (bbsc_chalice_ready.map != packed_map || bbsc_chalice_ready.complete_ms == 0 ||
+        SteadyNowMs() - bbsc_chalice_ready.complete_ms > BbscFollowArriveTimeoutMs) {
+        return false;
+    }
+    out = bbsc_chalice_ready;
+    return true;
+}
+
+bool BbscHostChaliceReady(u32 packed_map) {
+    BbscWorldSnapshot host;
+    return BbscHostChaliceSnapshot(packed_map, host);
+}
+
+bool BbscHostChaliceInstalled(u32 packed_map) {
+    BbscWorldSnapshot host;
+    return bbsc_chalice_altar >= 0 && BbscHostChaliceSnapshot(packed_map, host) &&
+           std::equal(bbsc_chalice_head.begin(), bbsc_chalice_head.end(), host.groups[0].begin());
+}
+
+void KeepBbscChaliceItems() {
+    if (bbsc_chalice_altar < 0) {
+        return;
+    }
+    auto& items = bbsc_chalice_items[bbsc_chalice_head];
+    for (u32 i = 0; i < items.size(); ++i) {
+        if (const u64 live = BbscFlagGroupStorage(Chalice::AltarKey(52'900 + i, bbsc_chalice_altar)); live != 0) {
+            std::memcpy(items[i].data(), reinterpret_cast<const void*>(live), BbscWorldGroupBytes);
+        }
+    }
+}
+
+// Guest side, game thread, before a load into the host's dungeon (and again as it creates our character).
+bool InstallBbscHostChalice(u32 packed_map, std::string_view why) {
+    const s32 state = GetSessionState();
+    BbscWorldSnapshot host;
+    if (image_base == 0 || (state != 4 && state != 6) || !BbscHostChaliceSnapshot(packed_map, host)) {
+        return false;
+    }
+    const auto& head = host.groups[0];
+    const auto altar = Chalice::PickedAltar(host.groups[Chalice::RecordGroups][2],
+                                            host.groups[Chalice::RecordGroups][3]);
+    if (!altar || !Chalice::NamesDungeon(head)) {
+        LOG_WARNING(Debug, "BBSC chalice ({}): the host's record {:02X} {:02X} {:02X} {:02X} (altar {}) names no "
+                           "dungeon - left out",
+                    why, head[0], head[1], head[2], head[3], altar.value_or(-1));
+        return false;
+    }
+    if (BbscHostChaliceInstalled(packed_map) && bbsc_chalice_altar == *altar) {
+        return true;
+    }
+    // Every group is looked up before the first one is written: a half-written record crashes the load.
+    std::array<u64, Chalice::RecordGroups> record{};
+    for (u32 i = 0; i < record.size(); ++i) {
+        record[i] = BbscFlagGroupStorage(Chalice::AltarKey(Chalice::RecordViewKey + i, *altar));
+    }
+    const u64 pick = BbscFlagGroupStorage(Chalice::PickGroupKey);
+    if (pick == 0 || std::ranges::find(record, u64{0}) != record.end() || !SetBbscCurrentAltar(*altar, true)) {
+        LOG_WARNING(Debug, "BBSC chalice ({}): altar {} cannot be set here", why, *altar);
+        return false;
+    }
+    RestoreBbscOwnChalice("another dungeon of the host's");
+    const auto keep = [](u32 key) {
+        if (const u64 live = BbscFlagGroupStorage(key); live != 0) {
+            KeepBbscOwnWorldGroup(key, reinterpret_cast<const u8*>(live));
+        }
+    };
+    for (u32 i = 0; i < 10; ++i) {
+        keep(Chalice::AltarKey(12'900 + i, *altar));
+        keep(Chalice::AltarKey(52'900 + i, *altar));
+        keep(Chalice::AltarKey(72'900 + i, *altar));
+    }
+    for (u32 i = 0; i < record.size(); ++i) {
+        keep(Chalice::AltarKey(Chalice::RecordViewKey + i, *altar));
+    }
+    if (!bbsc_own_world.contains(BbscOwnPickKey)) {
+        BbscGroupBytes pseudo{};
+        // A new character has none picked; the game starts with altar 0.
+        pseudo[0] = static_cast<u8>(
+            Chalice::PickedAltar(ReadValue<u8>(pick, 2), ReadValue<u8>(pick, 3)).value_or(0));
+        pseudo[1] = 1;
+        bbsc_own_world[BbscOwnPickKey] = pseudo;
+        bbsc_own_world_dirty = true;
+    }
+    WriteBbscOwnWorldFile(); // on disk before anything of ours is overwritten
+    for (u32 i = 0; i < record.size(); ++i) {
+        std::memcpy(reinterpret_cast<void*>(record[i]), host.groups[i].data(), BbscWorldGroupBytes);
+    }
+    SetBbscCurrentAltar(*altar);
+    std::copy_n(head.begin(), bbsc_chalice_head.size(), bbsc_chalice_head.begin());
+    bbsc_chalice_altar = *altar;
+    // The items: none taken but what we took in this dungeon before.
+    const auto& items = bbsc_chalice_items[bbsc_chalice_head];
+    for (u32 i = 0; i < items.size(); ++i) {
+        if (const u64 live = BbscFlagGroupStorage(Chalice::AltarKey(52'900 + i, *altar)); live != 0) {
+            std::memcpy(reinterpret_cast<void*>(live), items[i].data(), BbscWorldGroupBytes);
+        }
+    }
+    LOG_INFO(Debug, "BBSC chalice ({}): the host's dungeon m29_{:02}_{:02} layout {} is on our altar {}; our own is "
+                    "kept",
+             why, head[1], head[2], head[3], *altar);
+    BBSC_TIMELINE("WORLD", "chalice ({}): the host's dungeon m29_{:02}_{:02} layout {} is on our altar {}", why,
+                  head[1], head[2], head[3], *altar);
+    return true;
+}
+
+void RestoreBbscOwnAltarPick() {
+    if (const auto own = bbsc_own_world.find(BbscOwnPickKey);
+        own != bbsc_own_world.end() && own->second[1] == 1) {
+        SetBbscCurrentAltar(own->second[0]);
+    }
+}
+
+// Guest side: our own altar back while still in the host's world (its Dream shows our altars' records in
+// part, and the Dream's restore would take the host's for ours). The journal keeps its copy.
+void RestoreBbscOwnChalice(std::string_view why) {
+    if (bbsc_chalice_altar < 0) {
+        return;
+    }
+    KeepBbscChaliceItems();
+    size_t restored = 0;
+    const auto put_back = [&](u32 view_key) {
+        const u32 key = Chalice::AltarKey(view_key, bbsc_chalice_altar);
+        const auto own = bbsc_own_world.find(key);
+        const u64 live = BbscFlagGroupStorage(key);
+        if (own != bbsc_own_world.end() && live != 0) {
+            std::memcpy(reinterpret_cast<void*>(live), own->second.data(), BbscWorldGroupBytes);
+            ++restored;
+        }
+    };
+    for (u32 i = 0; i < 10; ++i) {
+        put_back(12'900 + i);
+        put_back(52'900 + i);
+        put_back(72'900 + i);
+    }
+    for (u32 i = 0; i < Chalice::RecordGroups; ++i) {
+        put_back(Chalice::RecordViewKey + i);
+    }
+    RestoreBbscOwnAltarPick();
+    LOG_INFO(Debug, "BBSC chalice ({}): our own altar {} is back ({} flag groups)", why, bbsc_chalice_altar,
+             restored);
+    bbsc_chalice_altar = -1;
+}
+
+// Guest side: the summon load put us in our own altar's dungeon; load the host's, at the host.
+bool ReloadBbscGuestIntoHostChalice(u64 global) {
+    BbscFollowMessage host{};
+    {
+        std::scoped_lock lock{bbsc_follow_mutex};
+        host = bbsc_follow_latest;
+    }
+    if (host.received_ms == 0 || SteadyNowMs() - host.received_ms > BbscFollowStaleMs ||
+        !IsBbscChaliceMap(host.packed_map) || !BbscHostChaliceReady(host.packed_map)) {
+        return false;
+    }
+    if (!ApplyBbscHostWorldFlags(host.packed_map, "joined in a Chalice Dungeon") &&
+        !InstallBbscHostChalice(host.packed_map, "joined in a Chalice Dungeon")) {
+        return false;
+    }
+    SummonPlacementDescriptor to{};
+    to.packed_region = host.packed_map;
+    to.x = host.x + 1.0f;
+    to.y = host.y;
+    to.z = host.z;
+    to.heading = host.heading;
+    return RequestBbscSessionWarp(global, to, "chalice join");
+}
+
 // Our own groups back into the live table. Returns the groups written (0 = nothing kept).
 size_t RestoreBbscOwnWorld(std::string_view why) {
     if (bbsc_own_world.empty() || image_base == 0 || !BbscHomeForOwnWorld()) {
@@ -6345,11 +6627,12 @@ size_t RestoreBbscOwnWorld(std::string_view why) {
     if (bbsc_dream_own.held != 0) {
         RestoreBbscOwnDreamState(why); // first: it keeps what the game changed in the Dream
     }
+    KeepBbscChaliceItems();
     size_t restored = 0;
     size_t bits = 0;
     size_t missing = 0;
     for (const auto& [key, own] : bbsc_own_world) {
-        if (key == BbscOwnTimeKey) {
+        if (key == BbscOwnTimeKey || key == BbscOwnPickKey) {
             continue; // our own night: put back below, after every real group
         }
         const u64 storage = BbscFlagGroupStorage(key);
@@ -6358,7 +6641,7 @@ size_t RestoreBbscOwnWorld(std::string_view why) {
             continue;
         }
         auto* live = reinterpret_cast<u8*>(storage);
-        if (key / 10'000 == 5) {
+        if (key / 10'000 == 5 && !Chalice::IsAltarItemKey(key)) {
             // Item pickups (kind 5) only ever get taken: never clear one. The live table holds
             // our own pickups plus those made in hosts' worlds (the guest loot view writes no
             // host bits), and a copy kept at the wrong moment (2026-10-12: an empty one, kept
@@ -6398,6 +6681,8 @@ size_t RestoreBbscOwnWorld(std::string_view why) {
                           BbscTimeName(own), BbscTimeName(live & BbscTimeMask));
         }
     }
+    RestoreBbscOwnAltarPick();
+    bbsc_chalice_altar = -1;
     bbsc_own_world.clear();
     bbsc_own_world_dirty = false;
     if (bbsc_own_world_slot.has_value()) {
@@ -6654,8 +6939,8 @@ void ApplyBbscGuestLootView(u32 packed_map, std::string_view why) {
         return;
     }
     const u32 area = (packed_map >> 24) & 0xFF;
-    if (area == 0 || area > 99) {
-        return;
+    if (area == 0 || area > 99 || area == BbscChaliceArea) {
+        return; // a Chalice Dungeon's items come with it, see InstallBbscHostChalice
     }
     LoadBbscGuestLootFile();
     size_t groups = 0;
@@ -8672,6 +8957,11 @@ void TickBbscSpectate() {
                 to.z = host_report.z;
                 to.heading = host_report.heading;
                 have_target = true;
+                if (IsBbscChaliceMap(to.packed_region)) {
+                    RestoreBbscOwnDreamState("following the host after the wipe");
+                } else {
+                    RestoreBbscOwnChalice("following the host after the wipe");
+                }
                 if (BbscHostWorldFlagsReady(to.packed_region)) {
                     ApplyBbscHostWorldFlags(to.packed_region, "before the wipe load");
                 }
@@ -17547,6 +17837,19 @@ void OnBbscWorldFlagsPacket(const void* data, std::uint32_t size) {
     SignalingBbscWorldFlags packet;
     std::memcpy(&packet, data, sizeof(packet));
     // Version 1: the map block's groups; version 2: the host's Hunter's Dream state.
+    if (packet.version == 3) { // the host's altar record, see "The host's Chalice Dungeon"
+        if (packet.chunk == 0 && packet.chunk_count == 1 && packet.group_count == BbscChaliceGroupCount &&
+            packet.present == (1u << BbscChaliceGroupCount) - 1 && IsBbscChaliceMap(packet.packed_map)) {
+            std::scoped_lock lock{bbsc_world_mutex};
+            bbsc_chalice_ready.map = packet.packed_map;
+            bbsc_chalice_ready.snapshot = packet.snapshot;
+            for (size_t i = 0; i < BbscChaliceGroupCount; ++i) {
+                std::memcpy(bbsc_chalice_ready.groups[i].data(), packet.groups[i], BbscWorldGroupBytes);
+            }
+            bbsc_chalice_ready.complete_ms = SteadyNowMs();
+        }
+        return;
+    }
     const bool dream = packet.version == 2;
     const size_t group_total = dream ? BbscDreamGroupCount : BbscWorldGroupCount;
     const size_t chunk_total = dream ? BbscDreamChunkCount : BbscWorldChunkCount;

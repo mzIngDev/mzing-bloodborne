@@ -154,7 +154,9 @@ bbport now uses (see [gpu/bbnet/SHADNET-PORT.md](gpu/bbnet/SHADNET-PORT.md)). Th
 Seamless co-op is **BBSC: Yharnam Together** by **CLSAMG22** ([CLSAMG22/BBSC](https://github.com/CLSAMG22/BBSC),
 GPL-2.0): this port runs BBSC's game files, co-op event patcher and HUD with its own engine
 (`bin\bb-probe-seamless.exe`) and launcher. This port's change to BBSC's files is listed in the
-package's `seamless\bbport-seamless.txt`.
+package's `seamless\bbport-seamless.txt`. Where the game keeps a ritual altar's Chalice Dungeon, which lets
+a guest load the host's, is a finding of
+[Yharnam Together](https://github.com/Amanises-Yharnam-Together/BBSC-Yharnam-Together) (GPL-2.0-or-later).
 
 The low-VRAM profile for 4 GB graphics cards comes from the 4 GB mod by **fixdag** and
 **bashiku**.

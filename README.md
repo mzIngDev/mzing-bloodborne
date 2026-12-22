@@ -51,4 +51,5 @@ Everyone else whose work is in the ports: [Linux credits](linux/docs/CREDITS.md)
 
 ## To do
 
-- Online play in Chalice Dungeons.
+- Online play in Chalice Dungeons: the guest now loads the host's own dungeon (in the code, in no release yet).
+  Still to do: a test with two players.
