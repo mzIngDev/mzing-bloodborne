@@ -38,6 +38,14 @@ DOWN_SECONDS = 300  # after a failure nobody waits for that server for a while
 FIELDS = ("FormDataVersion", "HolyGrailTypeId", "RitualLevel", "FixedOrGeneral", "SubFeatureFlag")
 
 
+# Map key (level * 10 + type) -> variants with a map in the game's files; another one would crash the game.
+# Keys 0-9 are the developers' rooms: unused bosses and test dungeons, which some known glyphs lead to.
+MAPS = {0: {0, 1}, 1: {0, 1, 2, 10, 11, 12, 13, 19, 20, 21, 22, 23, 24, 25, 26, 50, 51, 99}, 2: set(range(6)),
+        3: {0, 10, 20, 30}, 4: {0}, 5: {0, 10}, 9: {0},
+        10: {0, 90}, 20: {0, 90}, 21: {0, 90}, 30: {0, 20, 90}, 31: {0, 20, 90}, 40: {10, 11, 90}, 42: {0, 1, 90},
+        50: {0, 1, 20, 21, 90}, 52: {0, 1, 20, 21, 90}, 53: {0, 1, 20, 21, 90}}
+
+
 def dungeon(form_data):
     """(HolyGrailTypeId, RitualLevel) of a FormData, None when it is not a chalice dungeon's.
 
@@ -49,10 +57,11 @@ def dungeon(form_data):
         version, size, where = struct.unpack_from("<3I", raw)
     except (binascii.Error, struct.error, TypeError, ValueError):
         return None
-    level, kind = divmod(where >> 16 & 0xFF, 10)
+    key, variant = where >> 16 & 0xFF, where >> 8 & 0xFF
+    level, kind = divmod(key, 10)
     if (version, size, len(raw)) not in ((4, 0x7C, 124), (5, 0x8C, 140)):
         return None
-    return (kind, level) if where >> 24 == 0x1D and 1 <= level <= 5 and kind <= 3 else None
+    return (kind, level) if where >> 24 == 0x1D and variant in MAPS.get(key, ()) else None
 
 
 def load_catalog(path):

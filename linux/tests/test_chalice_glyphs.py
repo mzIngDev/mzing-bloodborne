@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The game server's glyph searches: its own dungeons, the catalog, then the other server."""
+import base64
 import contextlib
 import io
 import json
@@ -52,6 +53,16 @@ class Glyphs(unittest.TestCase):
             self.assertEqual(glyphs.dungeon(form), (kind, level))
         for bad in (None, '', 'zz', 'AAAA', FORM5[:-8], 5):
             self.assertIsNone(glyphs.dungeon(bad))
+
+    def test_maps_the_game_has(self):
+        def form(key, variant):
+            raw = bytearray(base64.b64decode(FORM5))
+            raw[9], raw[10] = variant, key
+            return base64.b64encode(raw).decode()
+        self.assertEqual(glyphs.dungeon(form(1, 10)), (1, 0))  # an unused boss's room
+        self.assertEqual(glyphs.dungeon(form(53, 21)), (3, 5))
+        self.assertIsNone(glyphs.dungeon(form(50, 40)))
+        self.assertIsNone(glyphs.dungeon(form(6, 0)))
 
     def test_off_by_default(self):
         self.assertEqual(self.search(KNOWN)['ChannelList'], [])
