@@ -311,7 +311,7 @@ ImageId TextureCache::ResolveDepthOverlap(const ImageInfo& requested_info, Bindi
     const bool bpp_match = requested_info.num_bits == cache_image.info.num_bits;
 
     // If an image in the cache has less slices we need to expand it
-    bool recreate = cache_image.info.resources < requested_info.resources;
+    bool recreate = !cache_image.info.resources.Covers(requested_info.resources);
 
     switch (binding) {
     case BindingType::Texture:
@@ -345,7 +345,8 @@ ImageId TextureCache::ResolveDepthOverlap(const ImageInfo& requested_info, Bindi
 
     if (recreate) {
         auto new_info = requested_info;
-        new_info.resources = std::max(requested_info.resources, cache_image.info.resources);
+        new_info.resources =
+            SubresourceExtent::Union(requested_info.resources, cache_image.info.resources);
         new_info.UpdateSize();
         const auto new_image_id = InsertImage(new_info);
         RegisterImage(new_image_id);
@@ -425,10 +426,18 @@ std::tuple<ImageId, int, int> TextureCache::ResolveOverlap(const ImageInfo& imag
             return {is_compatible ? result_id : ImageId{}, -1, -1};
         }
 
-        // Size and resources are greater, expand the image.
+        // Size and resources are greater, expand the image. bbport: with more levels and fewer
+        // layers (or the reverse) they are two different images at one address: an image of its own,
+        // as when the tiling differs (found by lapothecary/bloodborne-pc-vulkan, 643829ce).
         if (image_info.type == cache_image.info.type &&
-            image_info.resources > cache_image.info.resources) {
-            return {ExpandImage(image_info, cache_image_id), -1, -1};
+            !cache_image.info.resources.Covers(image_info.resources)) {
+            if (image_info.resources.Covers(cache_image.info.resources)) {
+                return {ExpandImage(image_info, cache_image_id), -1, -1};
+            }
+            if (safe_to_delete) {
+                FreeImage(cache_image_id);
+            }
+            return {merged_image_id, -1, -1};
         }
 
         // Size is greater but resources are not, because the tiling mode is different.
@@ -440,7 +449,19 @@ std::tuple<ImageId, int, int> TextureCache::ResolveOverlap(const ImageInfo& imag
             return {merged_image_id, -1, -1};
         }
 
-        // Enhanced debug logging for unreachable case
+        // bbport: the same image, larger only by the memory it spans (a color buffer's slice size
+        // against a T#'s): the old one, its layout kept, over the larger range. It ended the game
+        // below (found by lapothecary/bloodborne-pc-vulkan, dbd3eaa1).
+        if (image_info.type == cache_image.info.type && image_info.size == cache_image.info.size &&
+            image_info.pitch == cache_image.info.pitch &&
+            image_info.pixel_format == cache_image.info.pixel_format &&
+            cache_image.info.resources.Covers(image_info.resources)) {
+            ImageInfo larger = cache_image.info;
+            larger.guest_size = image_info.guest_size;
+            return {ExpandImage(larger, cache_image_id), -1, -1};
+        }
+
+        // Enhanced debug logging for the unresolvable case
         // Calculate expected size based on format and dimensions
         u64 expected_size =
             (static_cast<u64>(image_info.size.width) * static_cast<u64>(image_info.size.height) *
@@ -555,7 +576,11 @@ std::tuple<ImageId, int, int> TextureCache::ResolveOverlap(const ImageInfo& imag
                   merged_image_id.index, static_cast<int>(binding), scheduler.CurrentTick(),
                   scheduler.CurrentTick() - cache_image.tick_accessed_last);
 
-        UNREACHABLE_MSG("Encountered unresolvable image overlap with equal memory address.");
+        // bbport: logged, not the end of the game: a new image, as when the tiling differs above.
+        if (safe_to_delete) {
+            FreeImage(cache_image_id);
+        }
+        return {merged_image_id, -1, -1};
     }
 
     // Right overlap, the image requested is a possible subresource of the image from cache.
@@ -750,7 +775,7 @@ ImageId TextureCache::FindImage(ImageDesc& desc, bool exact_fmt) {
         if (exact_fmt && info.pixel_format != image_resolved.info.pixel_format) {
             // Cannot reuse this image as we need the exact requested format.
             image_id = {};
-        } else if (image_resolved.info.resources < info.resources) {
+        } else if (!image_resolved.info.resources.Covers(info.resources)) {
             // The image was clearly picked up wrong.
             // bbport: it may hold what the GPU drew into it (rainbow tiles on enemies being hit, once
             // it was freed and made again empty). When the GPU's copy is the current one

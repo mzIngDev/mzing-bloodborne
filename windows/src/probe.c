@@ -741,6 +741,7 @@ int main(int argc, char **argv) {
     runtime_net_image_mapped(image, size); /* online modules that read the original code */
     if (patch_file) apply_patches(patch_file, segments, ns, relocs, nr);
     bbgpu_frame_rate_patch(image, size); /* after the frame rate patches */
+    bbgpu_gparam_blend_patch(image, size);
     bbgpu_pc_menu_prepare(image);
     bbgpu_live_fov_install(image); /* bbport.ini fov_scale, live */
 #ifdef _WIN32

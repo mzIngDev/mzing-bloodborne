@@ -136,7 +136,8 @@ improvements of mzing for Linux, itself a fork of
 [ayozetr/bloodborne_linux](https://github.com/ayozetr/bloodborne_linux) (its credits:
 [docs/CREDITS.md](https://github.com/ayozetr/bloodborne_linux/blob/main/docs/CREDITS.md)). Supermedo's
 community: [Discord](https://discord.gg/HXBaehzTBx), [X](https://x.com/SuperMedoPorts),
-[nativeretro.com](https://nativeretro.com/). mzing's own additions: the live field of view and camera
+[nativeretro.com](https://nativeretro.com/). Texture cache, frame rate, GParam and save sound fixes
+found by [lapothecary/bloodborne-pc-vulkan](https://github.com/lapothecary/bloodborne-pc-vulkan). mzing's own additions: the live field of view and camera
 fade, display type and gamma, the BBSC settings and local game server, the Mz Server and the
 launcher's fixes.
 

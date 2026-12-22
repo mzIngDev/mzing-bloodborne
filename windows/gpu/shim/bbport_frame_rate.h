@@ -26,6 +26,9 @@ struct Values {
     float step = 0.1f;           ///< a ramp by 0.1 a frame
     float decay08 = 0.8f;        ///< x0.8 a frame
     float grow12 = 1.2f;         ///< x1.2 a frame
+    float decay065 = 0.65f;      ///< x0.65 a frame
+    float decay06 = 0.6f;        ///< x0.6 a frame
+    float frames = 1.0f;         ///< the frame's length in 30 FPS frames
 };
 
 inline Values ValuesFor(float dt) {
@@ -40,6 +43,9 @@ inline Values ValuesFor(float dt) {
     v.step = 0.1f * frames;
     v.decay08 = std::pow(0.8f, frames);
     v.grow12 = std::pow(1.2f, frames);
+    v.decay065 = std::pow(0.65f, frames);
+    v.decay06 = std::pow(0.6f, frames);
+    v.frames = frames;
     return v;
 }
 

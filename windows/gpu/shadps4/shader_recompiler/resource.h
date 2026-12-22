@@ -162,7 +162,11 @@ struct ImageResource {
 
     u32 NumBindings(const auto& info) const {
         const AmdGpu::Image tsharp = GetSharp(info);
-        return (mip_fallback_mode == MipStorageFallbackMode::DynamicIndex)
+        // bbport: one for a T# with its last level below its base one (garbage), which wrapped around
+        // to some 4 billion; BindTextures counts the same way (found by
+        // lapothecary/bloodborne-pc-vulkan, 4aad4ea6).
+        return (mip_fallback_mode == MipStorageFallbackMode::DynamicIndex &&
+                tsharp.last_level >= tsharp.base_level)
                    ? (tsharp.last_level - tsharp.base_level + 1)
                    : 1;
     }

@@ -55,7 +55,7 @@ static std::uint32_t Bits(float f) {
 int main() {
     // At 30 FPS the values are the game's own constants, to the bit.
     const Values v30 = ValuesFor(Frame30);
-    const float own[] = {1.0f / 30, 1.0f / 30, 0.1f, 0.1f, 0.8f, 1.2f};
+    const float own[] = {1.0f / 30, 1.0f / 30, 0.1f, 0.1f, 0.8f, 1.2f, 0.65f, 0.6f, 1.0f};
     static_assert(sizeof(own) == sizeof(Values));
     CHECK(std::memcmp(&v30, own, sizeof(own)) == 0);
     CHECK(Near(v30.dt, 1.0 / 30) && Near(v30.approach30, 1.0 / 30));
@@ -71,6 +71,9 @@ int main() {
         CHECK(Near(v.step * n, 0.1));
         CHECK(Near(std::pow(double(v.decay08), n), 0.8));
         CHECK(Near(std::pow(double(v.grow12), n), 1.2));
+        CHECK(Near(std::pow(double(v.decay065), n), 0.65));
+        CHECK(Near(std::pow(double(v.decay06), n), 0.6));
+        CHECK(Near(v.frames * n, 1.0));
     }
 
     // The main loop's step, read from its instructions (an image as large as the game's up to there).

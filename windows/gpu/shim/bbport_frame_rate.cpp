@@ -56,6 +56,9 @@ struct alignas(64) Live {
     float step_up = 0.1f;
     float decay08 = 0.8f;
     float grow12 = 1.2f;
+    float decay065 = 0.65f;
+    float decay06 = 0.6f;
+    float frames = 1.0f;
 };
 
 Live* live = nullptr;
@@ -100,6 +103,11 @@ constexpr Redirect Redirects[] = {
     // Damping and growth per frame:
     {0x1514c4d, 0x4926334, LIVE(decay08)}, // the run's wall check: x0.8 a frame while blocked,
     {0x1514c77, 0x4926338, LIVE(grow12)},  // x1.2 a frame back up to 1 after
+    // Found by lapothecary/bloodborne-pc-vulkan (793ffd7d: kerbs twitching above 90 FPS):
+    {0x1a46bd6, 0x5128374, LIVE(decay065)}, // a slide's velocity x0.65 a frame
+    {0x1a46c52, 0x5128370, LIVE(frames)},   // the slope's pull added to it, 1.0 a frame
+    {0x1515182, 0x5127b28, LIVE(step_up)},  // foot IK: the pelvis offset += 0.1 x the lowest foot
+    {0x1515195, 0x5127b2c, LIVE(decay06)},  // and x0.6 a frame back without a foot down
 };
 #undef LIVE
 /// A subsystem stepped by a fixed time (`mov dword [rbp - 0x30], imm32`; 1/30 s, 1/240 s in
@@ -155,6 +163,9 @@ void Store(const Values& v) {
     live->step_up = v.step;
     live->decay08 = v.decay08;
     live->grow12 = v.grow12;
+    live->decay065 = v.decay065;
+    live->decay06 = v.decay06;
+    live->frames = v.frames;
 }
 
 void DescribeMainStep(const MainStep& m, char* out, std::size_t size) {

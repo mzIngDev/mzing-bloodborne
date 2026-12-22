@@ -25,6 +25,8 @@ void bbgpu_hang_set_image(unsigned char *image, uint64_t size);
 /* bbport: the game's per-frame constants read values that follow each frame's time
  * (shim/bbport_frame_rate.cpp). After the patches, while the image is writable. */
 void bbgpu_frame_rate_patch(unsigned char *image, uint64_t size);
+/* The game's nine GParam integer blends keep equal values (shim/bbport_gparam_blend.cpp), at the same time. */
+void bbgpu_gparam_blend_patch(unsigned char *image, uint64_t size);
 /* Creates window, Vulkan device, presenter and GPU command processor. */
 int bbgpu_init(const BbGpuConfig *config);
 /* Function for an imported NID ("NID#lib#mod"), or 0 when the GPU library does not provide it. */
