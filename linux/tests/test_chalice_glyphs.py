@@ -102,7 +102,7 @@ class Glyphs(unittest.TestCase):
         self.upstream(sync_hours=24)
         seen = []
 
-        def post(where, body):
+        def post(where, body, timeout=0):
             seen.append(body)
             if where == '/basic_utils/login':
                 return {'SessionId': 's', 'UserId': 7}
@@ -115,10 +115,8 @@ class Glyphs(unittest.TestCase):
         self.assertEqual(server.glyph_sync_step(), 24 * 3600)
         self.assertGreater(server.glyph_sync_step(), 23 * 3600)  # waits; asks nothing
         self.assertEqual(len(seen), 2)
-        self.assertEqual({k: seen[1][k] for k in ('HolyGrailTypeId', 'RitualLevel', 'SubFeatureFlag', 'GetCount')},
-                         {'HolyGrailTypeId': 0, 'RitualLevel': 1, 'SubFeatureFlag': 0, 'GetCount': 200})
+        self.assertEqual(set(seen[1]), {'MessageId', 'FixedOrGeneralList', 'GetCount', 'SessionId', 'UserId'})
         state = server.STORE.data['glyph_sync']
-        self.assertEqual((state['next'], state['rites']), (1, [0, 64]))
         self.assertEqual([c['DiscernmentWord'] for c in server.STORE.data['channels'].values()], ['aaaaaaa2'])
         self.assertEqual(self.search('aaaaaaa2')['SubFeatureFlag'], 64)
         server._add_outside('ppqz5ah27', {'FormData': FORM5}, 'test')
@@ -131,16 +129,12 @@ class Glyphs(unittest.TestCase):
         self.assertEqual([len(b) for b in seen[2:]], [1, len(seen[1])])  # a new login, then the search
         state['last'] = 0
         server.GLYPH_UPSTREAM._post = mock.Mock(side_effect=OSError('down'))
-        server.glyph_sync_step()
-        self.assertEqual(state['next'], 2)  # the same page next time
-        state['last'] = 0
-        server.GLYPH_UPSTREAM._post = mock.Mock(side_effect=json.JSONDecodeError('cut', '', 0))
-        server.glyph_sync_step()
-        self.assertEqual(state['next'], 3)  # an unreadable one does not hold up the rest
+        self.assertEqual(server.glyph_sync_step(), 24 * 3600)  # tries again later
+        self.assertEqual(len(server.STORE.data['channels']), 2)
 
-    def test_a_full_page_is_read_whole(self):
+    def test_a_long_list_is_read_whole(self):
         self.upstream()
-        page = {'ChannelList': [{'DiscernmentWord': 'aaaaaaa2', 'FormData': FORM5, 'Other': 'x' * 400}] * 200}
+        page = {'ChannelList': [{'DiscernmentWord': 'aaaaaaa2', 'FormData': FORM5, 'Other': 'x' * 400}] * 2000}
         del server.GLYPH_UPSTREAM._post
         with mock.patch.object(glyphs.urllib.request, 'urlopen',
                                return_value=io.BytesIO(json.dumps(page).encode())):

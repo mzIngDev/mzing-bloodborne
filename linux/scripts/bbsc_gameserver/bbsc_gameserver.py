@@ -747,40 +747,28 @@ def _add_outside(word, fields, source):
 
 
 def glyph_sync_step():
-    """One search of the slow copy (--glyph-upstream with sync_hours): the next chalice, level and
-    rites; rites values seen in answers are searched later too. Returns the seconds to wait."""
+    """One search of the copy (--glyph-upstream with sync_hours). Returns the seconds to wait."""
     with STORE.lock:
-        state = STORE.data.setdefault("glyph_sync", {"next": 0, "last": 0, "rites": [0]})
+        state = STORE.data.setdefault("glyph_sync", {"last": 0})
         wait = state["last"] + GLYPH_UPSTREAM.sync_hours * 3600 - time.time()
-        pages = [(kind, level, rites) for rites in state["rites"] for kind in range(4)
-                 for level in range(1, 6)]
-        kind, level, rites = pages[state["next"] % len(pages)]
     if wait > 0:
         return wait
     try:
-        rows = GLYPH_UPSTREAM.page(kind, level, rites)
+        rows, failed = GLYPH_UPSTREAM.listed(), ""
     except Exception as error:  # that server's trouble never stops this one
         rows, failed = [], type(error).__name__
-        skip = isinstance(error, ValueError)  # an answer nobody can read must not hold up the rest
-    else:
-        failed, skip = "", True
     with STORE.lock:
         state["last"] = time.time()
         added = 0
-        if skip:
-            state["next"] += 1
-        if not failed:
-            have = {c.get("DiscernmentWord") for c in STORE.data["channels"].values()}
-            for word, fields in rows:
-                if fields.get("SubFeatureFlag", 0) not in state["rites"]:
-                    state["rites"].append(fields.get("SubFeatureFlag", 0))
-                if word not in have and word not in GLYPH_CATALOG:
-                    have.add(word)
-                    _add_outside(word, fields, "other server copy")
-                    added += 1
+        have = {c.get("DiscernmentWord") for c in STORE.data["channels"].values()}
+        for word, fields in rows:
+            if word not in have and word not in GLYPH_CATALOG:
+                have.add(word)
+                _add_outside(word, fields, "other server copy")
+                added += 1
         STORE.save()
-    print("      chalice: copy of chalice {} level {} rites {}: {}".format(
-        kind, level, rites, "failed ({}), next try in {} h".format(failed, GLYPH_UPSTREAM.sync_hours)
+    print("      chalice: copy of the other server: {}".format(
+        "failed ({}), next try in {} h".format(failed, GLYPH_UPSTREAM.sync_hours)
         if failed else "{} found, {} new".format(len(rows), added)), flush=True)
     return GLYPH_UPSTREAM.sync_hours * 3600
 

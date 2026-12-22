@@ -8,8 +8,8 @@ configuration file, which holds the account its operators agreed to:
 
     {"enabled": true, "url": "https://host:port", "token": "...", "account": "...", "sync_hours": 24}
 
-sync_hours > 0 also copies that server's dungeons slowly: one search every sync_hours, each for one
-chalice, level and rites (it answers a search with the same first 200, so the filters are the pages).
+sync_hours > 0 also copies the dungeons that server lists: one search every sync_hours, without
+filters.
 
 Both are off unless bbsc_gameserver.py gets --glyph-catalog / --glyph-upstream.
 """
@@ -27,7 +27,9 @@ GLYPH = re.compile(r"[0-9a-z]{8,9}")  # The Hunter's Dream also has 9
 RECORD = 164        # glyph[8], channel u64, FormData v4 (31 u32), then the port's descriptions
 FORM_AT, FORM_SIZE = 16, 124
 TIMEOUT = 4         # seconds: the game is waiting for the search
-REPLY_LIMIT = 1024 * 1024  # a page of 200 dungeons is about 120 KB
+REPLY_LIMIT = 4 * 1024 * 1024  # a dungeon is about 550 bytes
+LIST_COUNT = 5000   # dungeons asked for in one search of the copy
+LIST_TIMEOUT = 30   # nobody waits for it
 PER_HOUR = 60       # searches passed on, for everyone together
 MISS_SECONDS = 3600
 SESSION_SECONDS = 600  # that server's sessions end quietly: later searches answer empty, no error
@@ -96,12 +98,12 @@ class Upstream:
         self.misses = {}
         self.asked = collections.deque()
 
-    def _post(self, path, body):
+    def _post(self, path, body, timeout=TIMEOUT):
         request = urllib.request.Request(
             self.url + path, json.dumps(body).encode("utf-8"),
             {"Content-Type": "application/json", "User-Agent": "mzing-glyphs/1",
              "X-BB-Token": self.token})
-        with urllib.request.urlopen(request, timeout=TIMEOUT) as reply:
+        with urllib.request.urlopen(request, timeout=timeout) as reply:
             answer = json.loads(reply.read(REPLY_LIMIT))
         if not isinstance(answer, dict):
             raise ValueError("unexpected answer")
@@ -127,15 +129,14 @@ class Upstream:
             self.session = {"SessionId": answer["SessionId"], "UserId": answer["UserId"]}
             self.session_time = time.monotonic()
 
-    def page(self, kind, level, rites):
-        """One search: [(glyph, fields)] of one chalice, level and rites. Raises on failure."""
+    def listed(self):
+        """[(glyph, fields)] of every dungeon that server lists. Raises on failure."""
         with self.lock:
             try:
                 self._login()
                 answer = self._post("/channel/search", {
                     "MessageId": "ChannelSearchRequest", "FixedOrGeneralList": [{"FixedOrGeneral": 1}],
-                    "HolyGrailTypeId": kind, "RitualLevel": level, "SubFeatureFlag": rites,
-                    "GetCount": 200, **self.session})
+                    "GetCount": LIST_COUNT, **self.session}, LIST_TIMEOUT)
             except Exception:
                 self.session = None
                 raise
