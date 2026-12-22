@@ -721,3 +721,13 @@ class NewsPanel:
         self.app.news_panel = None
         self.app.collect()  # the seen version saved now, not only when the launcher closes
         self.app.refresh_status()
+
+NOTES['0.1.9-windows.1'] = (
+    None,
+    [('Game', [
+        'Fixed: three ways the game could close by itself over textures, some of them after a while of changing areas.',
+        "Fixed: some sounds, such as your weapon's, were gone after going back to the title and loading again.",
+        'Fixed: the character twitching on kerbs and sliding wrong on slopes at high frame rates.',
+        'Fixed: blue flashes in the Research Hall and wrong blurs above 30 FPS.',
+    ])],
+)
