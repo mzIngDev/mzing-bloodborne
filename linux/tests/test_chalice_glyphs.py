@@ -133,6 +133,18 @@ class Glyphs(unittest.TestCase):
         server.GLYPH_UPSTREAM._post = mock.Mock(side_effect=OSError('down'))
         server.glyph_sync_step()
         self.assertEqual(state['next'], 2)  # the same page next time
+        state['last'] = 0
+        server.GLYPH_UPSTREAM._post = mock.Mock(side_effect=json.JSONDecodeError('cut', '', 0))
+        server.glyph_sync_step()
+        self.assertEqual(state['next'], 3)  # an unreadable one does not hold up the rest
+
+    def test_a_full_page_is_read_whole(self):
+        self.upstream()
+        page = {'ChannelList': [{'DiscernmentWord': 'aaaaaaa2', 'FormData': FORM5, 'Other': 'x' * 400}] * 200}
+        del server.GLYPH_UPSTREAM._post
+        with mock.patch.object(glyphs.urllib.request, 'urlopen',
+                               return_value=io.BytesIO(json.dumps(page).encode())):
+            self.assertEqual(server.GLYPH_UPSTREAM._post('/channel/search', {}), page)
 
     def test_requirements(self):
         server.GLYPH_CATALOG = {'83ss4pyq': FORM5}

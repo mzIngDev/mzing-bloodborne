@@ -761,13 +761,15 @@ def glyph_sync_step():
         rows = GLYPH_UPSTREAM.page(kind, level, rites)
     except Exception as error:  # that server's trouble never stops this one
         rows, failed = [], type(error).__name__
+        skip = isinstance(error, ValueError)  # an answer nobody can read must not hold up the rest
     else:
-        failed = ""
+        failed, skip = "", True
     with STORE.lock:
         state["last"] = time.time()
         added = 0
-        if not failed:
+        if skip:
             state["next"] += 1
+        if not failed:
             have = {c.get("DiscernmentWord") for c in STORE.data["channels"].values()}
             for word, fields in rows:
                 if fields.get("SubFeatureFlag", 0) not in state["rites"]:
