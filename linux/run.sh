@@ -467,6 +467,12 @@ if [[ -n ${BB_STEAM_OVERLAY:-} && $BB_STEAM_OVERLAY != 0 && -f $BB_STEAM_OVERLAY
         export SDL_VIDEO_DRIVER=x11
     fi
 fi
+# Offline Chalice Glyphs: the glyph catalog (a package has it in data/, a checkout in the Windows port).
+for catalog in "$PWD/data/local_chalice/catalog.bin" "$PWD/../windows/data/local_chalice/catalog.bin"; do
+    if [[ -z ${BB_LOCAL_CHALICE_CATALOG:-} && -f $catalog ]]; then export BB_LOCAL_CHALICE_CATALOG=$catalog; fi
+done
+# Its "already installed" mark is this process's id, which a restart from the menu (exec) keeps.
+unset LC_LOCALCHALICE_PROCESS
 probe_args=("$out/boot-linked.bin" --content-profile "$out/content.bin" --patches "$out/patches.bin" --app0 "$game" --user "${BB_USER_DIR:-$data/user}" --timeout "${BB_TIMEOUT:-0}" "$@")
 if [[ -n ${mod_game:-} ]]; then
     "$probe" "${probe_args[@]}" &

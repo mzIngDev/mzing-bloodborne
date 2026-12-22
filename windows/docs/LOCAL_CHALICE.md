@@ -33,8 +33,8 @@ from a hash of a few game texts; an unknown one falls back to English words.
 
 ## How it works (1.09 eboot)
 
-`src/probe.c` calls `lc_prepare(image, size)` after the patches are applied, before the game runs
-(Windows build). `src/local_chalice.cpp` first checks every byte it relies on and installs
+`src/probe.c` calls `lc_prepare(image, size)` after the patches are applied, before the game runs,
+in both ports (Linux builds these same files; its package has the catalog in `data/local_chalice/`). `src/local_chalice.cpp` first checks every byte it relies on and installs
 nothing if any differs (another patch or mod changed it, or not 1.09):
 
 | Address | Game function | Change |

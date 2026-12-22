@@ -43,8 +43,8 @@ readonly INSTALADO="${MZING_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mzing-bloo
 # AppImage lleva el launcher compartido y dos módulos del de Windows: los ajustes para este PC).
 version_fuente() (
 	cd -- "$FUENTE"
-	git rev-parse HEAD:linux HEAD:comun HEAD:windows/launcher/bbport_{hardware,profile,save_manager,saves,character,trophies,pad,pad_art,theme}.py HEAD:windows/scripts/{rebirth,esd,quit_menu,hud_layout}.py HEAD:windows/src/runtime_rebirth.c
-	{ git diff --binary HEAD -- . ../comun ../windows/launcher/bbport_{hardware,profile,save_manager,saves,character,trophies,pad,pad_art,theme}.py ../windows/scripts/{rebirth,esd,quit_menu,hud_layout}.py ../windows/src/runtime_rebirth.c; git ls-files -z -o --exclude-standard -- . ../comun | xargs -0r sha256sum; } | sha256sum
+	git rev-parse HEAD:linux HEAD:comun HEAD:windows/launcher/bbport_{hardware,profile,save_manager,saves,character,trophies,pad,pad_art,theme}.py HEAD:windows/scripts/{rebirth,esd,quit_menu,hud_layout}.py HEAD:windows/src/{runtime_rebirth.c,local_chalice.cpp,lc_desc.cpp,lc_desc.h,lc_platform.cpp,lc_platform.h,offline_slot.cpp,offline_slot.h} HEAD:windows/data/local_chalice
+	{ git diff --binary HEAD -- . ../comun ../windows/launcher/bbport_{hardware,profile,save_manager,saves,character,trophies,pad,pad_art,theme}.py ../windows/scripts/{rebirth,esd,quit_menu,hud_layout}.py ../windows/src/{runtime_rebirth.c,local_chalice.cpp,lc_desc.cpp,lc_desc.h,lc_platform.cpp,lc_platform.h,offline_slot.cpp,offline_slot.h} ../windows/data/local_chalice; git ls-files -z -o --exclude-standard -- . ../comun | xargs -0r sha256sum; } | sha256sum
 )
 
 instalar() {

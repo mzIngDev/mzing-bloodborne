@@ -64,6 +64,8 @@ What players and the launchers set. The menu, bbport.ini and the launcher write 
 | `BB_ANISO` | =N: anisotropic filtering of scene textures (default 16) |
 | `BB_ASYNC_PIPELINES` | =0: new pipelines of passes drawn every frame compiled at once instead of skipping a draw for a frame or two |
 | `BB_ATLAS_ENABLED` | =1 / 0: Hunter's Atlas, the in-game map, on or off (the launcher's Map switch; unset: the map's own settings.ini) |
+| `BB_LOCAL_CHALICE_NATIVE` | =0: no offline Chalice Glyph search at the Ritual Altar (on when the game starts offline; windows/docs/LOCAL_CHALICE.md) |
+| `BB_LOCAL_CHALICE_CATALOG` | =file: another glyph catalog for it (default: the one in the package) |
 | `BB_AUTO_RENDER_RES` | =1: render resolution picked from the measured frame rate |
 | `BB_BBSC` | =1: seamless co-op (BBSC), the launcher's co-op switch |
 | `BB_BBSC_LOCAL_SERVER` | =1 / auto (default) / 0: the BBSC game server on this PC (scripts/bbsc_gameserver) |

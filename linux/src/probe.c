@@ -837,6 +837,13 @@ int main(int argc, char **argv) {
 #ifndef _WIN32
     runtime_movbe_bind(image, size); /* BB_MOVBE_TRAP (testing): movbe made ud2 */
 #endif
+    /* Offline Chalice Glyphs (../windows/src/local_chalice.cpp): does nothing when the code it hooks
+     * differs, when online or with BB_LOCAL_CHALICE_NATIVE=0. After every other write to the image:
+     * it leaves its pages read-only. */
+    if (!cpu_only) {
+        extern void lc_prepare(unsigned char *, size_t);
+        lc_prepare(image, size);
+    }
 #ifdef _WIN32
     patch_guest_tls(segments, ns);
 #endif

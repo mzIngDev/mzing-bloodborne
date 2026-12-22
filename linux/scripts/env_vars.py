@@ -30,13 +30,16 @@ KINDS = {
 # The code: C/C++ string literals, and the scripts' own lines (not their comments).
 CODE_DIRS = ('src', 'gpu')
 CODE_SKIP = ('third_party', 'vendor')
+# The Windows port's files this port builds too (gpu/CMakeLists.txt).
+SHARED_FILES = (ROOT.parent / 'windows/src/local_chalice.cpp',)
 SCRIPT_FILES = ('run.py', 'run.sh', 'build.sh')
 SCRIPT_DIRS = ('launcher', 'scripts', 'tools', 'packaging')
 SCRIPT_SKIP = ('__pycache__', 'win-bench', 'ffx')
 # BB_* names in the code that are not environment variables (macros, include guards).
 # BB_PATH: Soulstruct's Bloodborne folder setting in Hunter's Atlas's generator
 # (tools/hunters-atlas/soulstruct_local_config.py), not read from the environment.
-NOT_VARIABLES = {'BB_ENV', 'BB_ENV_H', 'BB_PATH'}
+# BB_PARTY: other forks' party co-op, which the shared local_chalice.cpp looks for.
+NOT_VARIABLES = {'BB_ENV', 'BB_ENV_H', 'BB_PATH', 'BB_PARTY'}
 
 ENTRY = re.compile(r'^BB_ENV\((BB_[A-Z0-9_]+), ([A-Z]+), "((?:[^"\\]|\\.)*)"\)$')
 
@@ -66,12 +69,12 @@ def used_names():
     """name -> first place the code or a script uses it."""
     used = {}
     literal = re.compile(r'"(BB_[A-Z0-9_]+)"')
-    for path in files(CODE_DIRS, ('.c', '.cpp', '.h', '.inc'), CODE_SKIP):
+    for path in [*files(CODE_DIRS, ('.c', '.cpp', '.h', '.inc'), CODE_SKIP), *SHARED_FILES]:
         if path == DEF:
             continue
         for number, line in enumerate(path.read_text(encoding='utf-8', errors='replace').splitlines(), 1):
             for name in literal.findall(line):
-                used.setdefault(name, f'{path.relative_to(ROOT)}:{number}')
+                used.setdefault(name, f'{path.relative_to(ROOT.parent)}:{number}')
     scripts = [ROOT / name for name in SCRIPT_FILES] + list(
         files(SCRIPT_DIRS, ('.py', '.sh', '.cs', '.json', '.nix', '.cmake', '.txt'), SCRIPT_SKIP))
     token = re.compile(r'(?:(?<=-D)|(?<![A-Za-z0-9_]))BB_[A-Z0-9_]+\b')  # -DBB_X: a CMake option
