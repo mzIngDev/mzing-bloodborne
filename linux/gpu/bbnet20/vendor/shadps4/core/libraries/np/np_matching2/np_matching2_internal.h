@@ -304,6 +304,17 @@ struct NpMatching2State {
     std::condition_variable queue_cv;
     std::vector<PendingEvent> pending_events;
     std::atomic<bool> dispatch_running{false};
+    u32 dispatch_holds = 0; // under queue_mutex
+};
+
+// Holds back event dispatch while alive: a fast server answer must not run the game's callback before
+// the request function returned its request id (shadPS4 #5679 by georgemoralis).
+class DispatchHold {
+public:
+    DispatchHold();
+    ~DispatchHold();
+    DispatchHold(const DispatchHold&) = delete;
+    DispatchHold& operator=(const DispatchHold&) = delete;
 };
 
 OrbisNpMatching2RequestId AllocRequestId();
