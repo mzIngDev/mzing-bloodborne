@@ -70,6 +70,21 @@ def load_catalog(path):
     return found
 
 
+def load_glyphs(path):
+    """{glyph: fields} of a glyphs.jsonl: one {"glyph", "FormData", ...} per line. A 9-letter glyph is also
+    found by its first 8, all the game's glyph box takes."""
+    found = {}
+    with open(path, encoding="utf-8") as handle:
+        for line in handle:
+            row = json.loads(line)
+            word = str(row.get("glyph")).lower()
+            if GLYPH.fullmatch(word) and dungeon(row.get("FormData")):
+                found[word] = keep(row)
+    for word in [w for w in found if len(w) == 9]:
+        found.setdefault(word[:8], found[word])
+    return found
+
+
 def keep(row):
     """What a dungeon keeps of the other server's answer: no ids, names or dates."""
     kind, level = dungeon(row["FormData"])

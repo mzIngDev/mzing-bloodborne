@@ -26,6 +26,7 @@ gains is carried to the other by hand. Their READMEs say what each does and who 
   you can choose another server on the launcher's Multiplayer page.
 - **Chalice glyphs on the Mz Server:** search a glyph at the Ritual Altar while playing Seamless Co-op, with a catalog of
   2351 community glyphs ([credits](windows/docs/LOCAL_CHALICE.md)).
+- **Seamless Co-op in Chalice Dungeons:** the guest enters the dungeon with the host.
 - **One launcher for Linux and Windows:** the same look and pages on both, adapted to what each system offers.
 - **Updates from the launcher** on both systems: it tells you when a new version is out and installs it.
 - **Mz UI 2K:** mzing's own sharper menus and HUD. One switch downloads and turns it on.
@@ -48,8 +49,3 @@ All of them are off by default and leave your game files unchanged.
 
 Everyone else whose work is in the ports: [Linux credits](linux/docs/CREDITS.md),
 [Windows credits](windows/README.md#credits).
-
-## To do
-
-- Online play in Chalice Dungeons: the guest now loads the host's own dungeon (in testing since 0.1.10; both players need it).
-  Still to do: a test with two players.

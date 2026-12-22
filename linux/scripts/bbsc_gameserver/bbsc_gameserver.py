@@ -601,6 +601,7 @@ def _date(when):
 
 
 GLYPH_CATALOG = {}     # --glyph-catalog: glyph -> FormData
+GLYPH_FILE = {}        # glyphs.jsonl next to --data: glyph -> fields
 GLYPH_UPSTREAM = None  # --glyph-upstream: chalice_glyphs.Upstream
 CHALICE_REQUIREMENTS = False  # --chalice-requirements
 
@@ -619,7 +620,7 @@ def unlocked(body, kind, level):
 def _new_glyph(taken):
     while True:
         word = "".join(GLYPH_LETTERS[b % len(GLYPH_LETTERS)] for b in os.urandom(8))
-        if word not in taken and word not in GLYPH_CATALOG:
+        if word not in taken and word not in GLYPH_CATALOG and word not in GLYPH_FILE:
             return word
 
 
@@ -722,6 +723,8 @@ def _outside_glyph(word, body):
     if form_data:
         kind, level = chalice_glyphs.dungeon(form_data)
         fields = {"HolyGrailTypeId": kind, "RitualLevel": level, "FormData": form_data}
+    elif word in GLYPH_FILE:
+        fields, source = GLYPH_FILE[word], "glyph file"
     elif GLYPH_UPSTREAM is not None:
         fields, source = GLYPH_UPSTREAM.find(word, body), "other server"  # without STORE.lock
     if not fields:
@@ -762,7 +765,7 @@ def glyph_sync_step():
         added = 0
         have = {c.get("DiscernmentWord") for c in STORE.data["channels"].values()}
         for word, fields in rows:
-            if word not in have and word not in GLYPH_CATALOG:
+            if word not in have and word not in GLYPH_CATALOG and word not in GLYPH_FILE:
                 have.add(word)
                 _add_outside(word, fields, "other server copy")
                 added += 1
@@ -1650,7 +1653,7 @@ def main():
         ARGS.data, len(STORE.data["messages"]), len(STORE.data["tombs"])))
 
     # A missing or broken file must not keep the server from starting.
-    global GLYPH_CATALOG, GLYPH_UPSTREAM, CHALICE_REQUIREMENTS
+    global GLYPH_CATALOG, GLYPH_FILE, GLYPH_UPSTREAM, CHALICE_REQUIREMENTS
     CHALICE_REQUIREMENTS = ARGS.chalice_requirements
     try:
         if ARGS.glyph_catalog:
@@ -1658,6 +1661,13 @@ def main():
             print("chalice glyphs: {} from the catalog".format(len(GLYPH_CATALOG)))
     except Exception as error:
         print("  WARNING: no glyph catalog ({})".format(error))
+    try:
+        glyph_file = os.path.join(os.path.dirname(os.path.abspath(ARGS.data)), "glyphs.jsonl")
+        if os.path.exists(glyph_file):
+            GLYPH_FILE = chalice_glyphs.load_glyphs(glyph_file)
+            print("chalice glyphs: {} from glyphs.jsonl".format(len(GLYPH_FILE)))
+    except Exception as error:
+        print("  WARNING: glyphs.jsonl not used ({})".format(error))
     try:
         if ARGS.glyph_upstream:
             GLYPH_UPSTREAM = chalice_glyphs.Upstream(ARGS.glyph_upstream)

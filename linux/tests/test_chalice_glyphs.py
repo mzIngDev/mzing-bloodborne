@@ -140,6 +140,18 @@ class Glyphs(unittest.TestCase):
                                return_value=io.BytesIO(json.dumps(page).encode())):
             self.assertEqual(server.GLYPH_UPSTREAM._post('/channel/search', {}), page)
 
+    def test_glyph_file(self):
+        path = self.dir / 'glyphs.jsonl'
+        path.write_text(''.join(json.dumps(r) + '\n' for r in (
+            {'glyph': 'aaaaaaa2', 'FormData': FORM5, 'SubFeatureFlag': 19}, {'glyph': 'ppqz5ah27', 'FormData': FORM5},
+            {'glyph': 'bad', 'FormData': FORM5}, {'glyph': 'ccccccc2', 'FormData': 'zz'})))
+        with mock.patch.object(server, 'GLYPH_FILE', glyphs.load_glyphs(path)):
+            self.assertEqual(sorted(server.GLYPH_FILE), ['aaaaaaa2', 'ppqz5ah2', 'ppqz5ah27'])
+            found = self.search('AAAAAAA2')
+            self.assertEqual((found['DiscernmentWord'], found['SubFeatureFlag']), ('aaaaaaa2', 19))
+            self.assertEqual(self.search('ppqz5ah2')['DiscernmentWord'], 'ppqz5ah2')
+            self.assertEqual(self.search('ccccccc2')['ChannelList'], [])
+
     def test_requirements(self):
         server.GLYPH_CATALOG = {'83ss4pyq': FORM5}
         kind, level = glyphs.dungeon(FORM5)

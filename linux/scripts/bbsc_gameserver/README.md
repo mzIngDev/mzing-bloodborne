@@ -87,10 +87,12 @@ standalone rewrite of it, with no dependencies.
 
 ## Chalice glyphs from outside (off by default)
 
-A glyph search answers with the dungeons made on this server. Two options add more, in this order:
+A glyph search answers with the dungeons made on this server. These add more, in this order:
 
 - `--glyph-catalog FILE`: the Windows port's catalog of 2351 community glyphs
   (`windows/data/local_chalice/catalog.bin`; credits in `windows/docs/LOCAL_CHALICE.md`).
+- `glyphs.jsonl` next to the `--data` file, read at the start: your own list, one
+  `{"glyph": "…", "FormData": "…"}` per line.
 - `--chalice-requirements`: a glyph's dungeon only for a player whose `UnlockedFlagList` (sent by the game with
   every glyph search) has that chalice and level. Off by default; whether the old servers did this is not checked.
 - `--glyph-upstream FILE`: another game server, asked once per glyph; what it finds is kept here. `FILE` is
