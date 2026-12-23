@@ -104,6 +104,11 @@ while ((${#queue[@]})); do
 done
 rm -f "$dest/bin/vulkan-1.dll"  # the graphics driver's loader in System32, as every release
 cp -r scripts patches extras "$dest/"
+# Install from PKG: the Linux port's own scripts, pkgextract and the runtime DLL it loads.
+cp ../linux/scripts/{pkg_install,game_check}.py "$dest/scripts/"
+python3 packaging/windows/fetch_pkgextract.py
+mkdir -p "$dest/tools/pkgextract"
+cp out/pkgextract/pkgextract.exe out/pyi-dist/Bloodborne/_internal/VCRUNTIME140.dll "$dest/tools/pkgextract/"
 python3 packaging/windows/fetch_fsr411_dx12.py
 cp out/fsr411-dx12/amd_fidelityfx_upscaler_dx12.dll "$dest/bin/"
 python3 packaging/windows/fetch_fsr24_upscaling.py

@@ -319,8 +319,7 @@ SETUP = [
         folder('game_dir', 'Game folder', 'The folder with eboot.bin'),
         folder('dlc_dir', 'Add-ons folder', 'The Old Hunters; empty: none'),
         folder('user_dir', 'Saves folder', 'Empty: the launcher\'s own'),
-        Action('Install from PKG', 'The game, its update and add-ons from .pkg files', [('pkg', 'Choose files…')],
-               LINUX),
+        Action('Install from PKG', 'The game, its update and add-ons from .pkg files', [('pkg', 'Choose files…')]),
     ]),
     GroupSpec('Languages', options=[
         Option('ui_language', 'Launcher language', '', 'combo', store='app', choices={

@@ -20,6 +20,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from game_check import explain, problem  # noqa: E402
@@ -65,7 +66,8 @@ def extract(extractor, pkg, out, log):
         raise InstallError(f'{out} exists')
     log(f'Install: extracting {Path(pkg).name}')
     run = subprocess.run([extractor, '-o', str(out), str(pkg)], stdin=subprocess.DEVNULL,
-                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding='utf-8', errors='replace',
+                         creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     if run.returncode != 0:
         tail = '\n'.join(run.stdout.strip().splitlines()[-5:])
         raise InstallError(f'pkgextract failed on {Path(pkg).name}:\n{tail}')
@@ -73,6 +75,18 @@ def extract(extractor, pkg, out, log):
         return sfo((out / 'sce_sys/param.sfo').read_bytes())
     except (OSError, ValueError, IndexError) as error:
         raise InstallError(f'{Path(pkg).name}: no readable sce_sys/param.sfo ({error})') from error
+
+
+def move(source, target):
+    """os.replace; on Windows an antivirus may still hold files just written: retried for a while."""
+    for left in range(30 if os.name == 'nt' else 0, -1, -1):
+        try:
+            os.replace(source, target)
+            return
+        except PermissionError:
+            if not left:
+                raise
+            time.sleep(1)
 
 
 def merge(source, target):
@@ -83,7 +97,7 @@ def merge(source, target):
             destination.mkdir(parents=True, exist_ok=True)
         else:
             destination.parent.mkdir(parents=True, exist_ok=True)
-            os.replace(path, destination)
+            move(path, destination)
 
 
 def install(pkgs, dest, extractor=None, log=print):
@@ -124,7 +138,7 @@ def install(pkgs, dest, extractor=None, log=print):
                 raise InstallError(f'{pkg.name}: unexpected package category {category!r}')
         if len(games) != 1:
             raise InstallError(f'{len(games)} game packages given: one is needed (category gd)')
-        os.replace(games[0][2], game_dir)
+        move(games[0][2], game_dir)
         log(f'Install: game {title} version {games[0][0]} in {game_dir}')
         for version, _label, out, pkg in sorted(updates):
             merge(out, game_dir)
@@ -138,7 +152,7 @@ def install(pkgs, dest, extractor=None, log=print):
                 if target.exists():
                     log(f'Install: add-on {label} already in {dlc_dir}, kept as it was')
                     continue
-                os.replace(out, target)
+                move(out, target)
                 log(f'Install: add-on {label} in {target}')
     finally:
         shutil.rmtree(work, ignore_errors=True)
@@ -156,6 +170,9 @@ def main():
     parser.add_argument('--extractor', help='pkgextract (default: BB_PKGEXTRACT, build.sh, PATH)')
     parser.add_argument('pkgs', nargs='+', help='the game, update and add-on packages')
     a = parser.parse_args()
+    if os.name == 'nt':  # the launcher reads the folders from here: paths with accents
+        for stream in (sys.stdout, sys.stderr):
+            stream.reconfigure(encoding='utf-8', errors='replace')
     try:
         game_dir, dlc_dir = install(a.pkgs, a.dest, a.extractor,
                                     lambda line: print(line, flush=True))

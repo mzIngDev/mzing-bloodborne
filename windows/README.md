@@ -83,6 +83,8 @@ Nothing else to install: everything the game needs is in the zip.
    and unpack it anywhere.
 2. Start `Bloodborne.exe`. The first time it opens on **Setup**: choose your game folder (the
    one with `eboot.bin`).
+   With PS4 packages instead of a folder: **Setup → Install from PKG** takes the game, its 1.09 update and the
+   add-ons as `.pkg` files dumped from your own copy (packages straight from the store stay encrypted and do not work).
 3. Press **PLAY**.
 
 **DLC.** The Game of the Year editions (CUSA03179 US, CUSA03173 EU, CUSA03014 JP, CUSA03023

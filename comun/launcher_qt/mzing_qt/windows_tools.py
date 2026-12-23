@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The Windows port's tools in the shared launcher: FSR 4's files and fsr4vk, downloaded as the Tk
 launcher's buttons do (its fsr4_missing / FSR4_BASE and fetch_fsr4vk)."""
+import sys
 import threading
 import webbrowser
 from pathlib import Path
@@ -9,6 +10,7 @@ from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtWidgets import QFileDialog, QInputDialog, QPushButton
 
 from .i18n import tr
+from .pkg import install_pkg
 from .widgets import Alert, Row, lightbar_row
 
 import bbport_help  # noqa: E402 (the port's folder is on the path once Backend exists)
@@ -224,6 +226,7 @@ class WindowsTools:
 
     ACTIONS = {'import_trophies': lambda self: self.import_trophies(),
                'steam': lambda self: self.pc.add_to_steam(),
+               'pkg': lambda self: self.install_pkg(),
                'other_versions': lambda self: self.other_versions(),
                'cache_clear': lambda self: self.pc.clear_cache(),
                'seamless_shortcut': lambda self: self.seamless(self.pc.seamless_shortcut),
@@ -237,6 +240,11 @@ class WindowsTools:
                   [('ok', 'OK', True)]).exec()
             return
         make()
+
+    def install_pkg(self):
+        port, tool = self.port, self.port.PORT_DIR / 'tools/pkgextract/pkgextract.exe'
+        install_pkg(self, [sys.executable, *(['--script'] if port.FROZEN else []),
+                           str(port.PORT_DIR / 'scripts/pkg_install.py')], tool if tool.is_file() else None)
 
     # ---- other versions (the Tk launcher's choose_version) --------------------------------------
     def other_versions(self):

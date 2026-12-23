@@ -396,8 +396,10 @@ ES.update({
     'Could not add the game to Steam: {}': 'No se pudo agregar el juego a Steam: {}',
     'Bloodborne added to the Steam library': 'Bloodborne agregado a la biblioteca de Steam',
     '.pkg files: game, update, add-ons': 'Archivos .pkg: juego, actualización, DLC',
-    'Where to install the game': 'Dónde instalar el juego', 'pkgextract is missing (the AppImage has it)':
-        'Falta pkgextract (el AppImage lo trae)',
+    'Where to install the game': 'Dónde instalar el juego', 'pkgextract is missing from this installation':
+        'Falta pkgextract en esta instalación',
+    'Installed, but the game files are not complete: see Log':
+        'Instalado, pero los archivos del juego no están completos: mira el Registro',
     'Game installed: {}': 'Juego instalado: {}', 'Could not install: see Log': 'No se pudo instalar: mira el Registro',
     'Installing… (see Log)': 'Instalando… (mira el Registro)', 'Close the game first': 'Primero cierra el juego',
     'No saves yet: the game will make them here': 'Todavía no hay partidas: el juego las creará aquí',

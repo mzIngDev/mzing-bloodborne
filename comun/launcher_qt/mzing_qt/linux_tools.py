@@ -17,6 +17,7 @@ from PySide6.QtCore import QObject, QTimer, Qt, Signal
 from PySide6.QtWidgets import QDialog, QFileDialog, QHBoxLayout, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
 from .i18n import tr
+from .pkg import install_pkg
 from .pad_test import PadTest
 from .widgets import Alert, Combo, Row, Switch, lightbar_row
 
@@ -131,39 +132,7 @@ class LinuxTools(PadTest):
 
     # ---- Install from PKG -----------------------------------------------------------------------
     def install_pkg(self):
-        pkgs, _filter = QFileDialog.getOpenFileNames(self.window, tr('.pkg files: game, update, add-ons'),
-                                                     str(Path.home()), 'PS4 .pkg (*.pkg *.PKG)')
-        if not pkgs:
-            return
-        dest = QFileDialog.getExistingDirectory(self.window, tr('Where to install the game'), str(Path(pkgs[0]).parent))
-        if not dest:
-            return
-        extractor = self.port.pkg_extractor()
-        if not extractor:
-            self.alert('PKG', 'pkgextract is missing (the AppImage has it)')
-            return
-        command = [sys.executable, str(self.port.PORT_DIR / 'scripts/pkg_install.py'), '--dest', dest,
-                   '--extractor', extractor, *pkgs]
-        found = {}
-
-        def on_line(text):
-            key, sep, value = text.partition('=')
-            if sep and key in ('GAME_DIR', 'DLC_DIR'):
-                found[key] = value
-
-        def finished(code):
-            if 'GAME_DIR' in found:
-                self.backend.set('app', 'game_dir', found['GAME_DIR'])
-                if 'DLC_DIR' in found:
-                    self.backend.set('app', 'dlc_dir', found['DLC_DIR'])
-                self.window.play.setEnabled(self.window.process is None and self.backend.game_found())
-            if code == 0:
-                self.say(tr('Game installed: {}').format(found.get('GAME_DIR', dest)), 8)
-            elif code != 3:  # 3: installed, and the game check says what is missing (in the Log)
-                self.say('Could not install: see Log', 8)
-        self.window.nav.setCurrentRow(self.window.names.index('log'))
-        self.say('Installing… (see Log)', 8)
-        self.run(command, on_line, finished)
+        install_pkg(self, [sys.executable, str(self.port.PORT_DIR / 'scripts/pkg_install.py')], self.port.pkg_extractor())
 
     # ---- saves ----------------------------------------------------------------------------------
     def export_saves(self):
