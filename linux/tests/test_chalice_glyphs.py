@@ -4,6 +4,7 @@ import base64
 import contextlib
 import io
 import json
+import struct
 import sys
 import tempfile
 import unittest
@@ -59,8 +60,8 @@ class Glyphs(unittest.TestCase):
             raw = bytearray(base64.b64decode(FORM5))
             raw[9], raw[10] = variant, key
             return base64.b64encode(raw).decode()
-        self.assertEqual(glyphs.dungeon(form(1, 10)), (1, 0))  # an unused boss's room
-        self.assertEqual(glyphs.dungeon(form(53, 21)), (3, 5))
+        self.assertEqual(glyphs.dungeon(form(1, 10)), (2, 4))  # an unused boss's room; the chalice stays Loran 4
+        self.assertEqual(glyphs.dungeon(form(53, 21)), (2, 4))
         self.assertIsNone(glyphs.dungeon(form(50, 40)))
         self.assertIsNone(glyphs.dungeon(form(6, 0)))
 
@@ -83,7 +84,7 @@ class Glyphs(unittest.TestCase):
     def test_other_server_once_without_the_player(self):
         self.upstream()
         found = self.search('aaaaaaa2', UserId=1234, CharaId=5, SessionId='player')
-        self.assertEqual((found['HolyGrailTypeId'], found['RitualLevel'], found['SubFeatureFlag']), (2, 4, 3))
+        self.assertEqual((found['HolyGrailTypeId'], found['RitualLevel'], found['SubFeatureFlag']), (2, 4, 256))
         self.assertEqual(found['CreateUserId'], 0)
         self.assertNotEqual(found['ChannelId'], 5)
         self.assertNotIn('someone', json.dumps(server.STORE.data))
@@ -129,7 +130,7 @@ class Glyphs(unittest.TestCase):
         self.assertEqual(set(seen[1]), {'MessageId', 'FixedOrGeneralList', 'GetCount', 'SessionId', 'UserId'})
         state = server.STORE.data['glyph_sync']
         self.assertEqual([c['DiscernmentWord'] for c in server.STORE.data['channels'].values()], ['aaaaaaa2'])
-        self.assertEqual(self.search('aaaaaaa2')['SubFeatureFlag'], 64)
+        self.assertEqual(self.search('aaaaaaa2')['SubFeatureFlag'], 256)
         server._add_outside('ppqz5ah27', {'FormData': FORM5}, 'test')
         self.assertEqual(self.search('ppqz5ah2')['DiscernmentWord'], 'ppqz5ah2')
         self.assertEqual(self.search('ppqz5ah2')['ChannelId'], self.search('ppqz5ah27')['ChannelId'])
@@ -159,22 +160,56 @@ class Glyphs(unittest.TestCase):
         with mock.patch.object(server, 'GLYPH_FILE', glyphs.load_glyphs(path)):
             self.assertEqual(sorted(server.GLYPH_FILE), ['aaaaaaa2', 'ppqz5ah2', 'ppqz5ah27'])
             found = self.search('AAAAAAA2')
-            self.assertEqual((found['DiscernmentWord'], found['SubFeatureFlag']), ('aaaaaaa2', 19))
+            self.assertEqual((found['DiscernmentWord'], found['SubFeatureFlag']), ('aaaaaaa2', 256))
             self.assertEqual(self.search('ppqz5ah2')['DiscernmentWord'], 'ppqz5ah2')
             self.assertEqual(self.search('ccccccc2')['ChannelList'], [])
 
+    @staticmethod
+    def made(chalice, *features, key=50, variant=0, name=b''):
+        pairs = [n for f in features for n in (1, f)] + [0xFFFFFFFF] * (18 - 2 * len(features))
+        raw = struct.pack('<22I', 5, 0x8C, 0x1D << 24 | key << 16 | variant << 8 | 7, chalice, *pairs)
+        return base64.b64encode((raw + name).ljust(140, b'\0')).decode()
+
+    def test_false_depth_and_broken_chalices(self):
+        false_depth = self.made(6100, 11, 21, 73, key=50)  # Pthumeru root, level 1, on a level 5 map
+        self.assertEqual(glyphs.dungeon(false_depth), (0, 1))
+        self.assertEqual(glyphs.requirements(false_depth), [19, 0, 1])
+        kept = glyphs.keep({'FormData': false_depth, 'HolyGrailTypeId': 11, 'RitualLevel': 5, 'SubFeatureFlag': 0,
+                            'FixedOrGeneral': 1})
+        self.assertEqual(kept, {'FormData': false_depth, 'HolyGrailTypeId': 0, 'RitualLevel': 1,
+                                'SubFeatureFlag': 19, 'FixedOrGeneral': 1})
+        self.assertEqual(glyphs.dungeon(self.made(6500, key=31, variant=20)), (0, 5))  # another area's map
+        for chalice in (7000, 6400):
+            self.assertIsNone(glyphs.dungeon(self.made(chalice)))
+        self.assertEqual(glyphs.without_names(self.made(6100, 11, name=b'someone')), self.made(6100, 11))
+
     def test_requirements(self):
+        flags = lambda *f: {'UnlockedFlagList': [{'UnlockedFlag': n} for n in f]}
+        for _kind, _level, bit, form in server.FIXED_CHALICES:
+            self.assertEqual(glyphs.requirements(form), [0, bit, 0])
+        root = {'FormData': self.made(6500, 11, 40)}
+        self.assertTrue(server.unlocked(flags(5, 0, 1 << 28), root))
+        for short in (flags(1, 0, 1 << 28), flags(5, 1 << 28, 0), flags(5), {}, {'UnlockedFlagList': 'x'}):
+            self.assertFalse(server.unlocked(short, root))
+        self.assertTrue(server.unlocked({}, {'FormData': self.made(6809)}))  # a chalice nobody can own
+        sent = {'FormData': root['FormData'], 'UnlockFlagList': [{'UnlockFlag': 0}, {'UnlockFlag': 0}, {'UnlockFlag': 1}]}
+        self.assertTrue(server.unlocked(flags(0, 0, 1), sent))  # what the creator's game said
         server.GLYPH_CATALOG = {'83ss4pyq': FORM5}
-        kind, level = glyphs.dungeon(FORM5)
-        bit = 1 << (7 * (level - 1) + kind)
-        flags = lambda f: {'UnlockedFlagList': [{'UnlockedFlag': 0}, {'UnlockedFlag': f}, {'UnlockedFlag': 0}]}
-        self.assertEqual(self.search('83ss4pyq', **flags(0))['DiscernmentWord'], '83ss4pyq')  # off: as before
+        self.assertEqual(self.search('83ss4pyq', **flags(0, 0, 0))['DiscernmentWord'], '83ss4pyq')  # off
         with mock.patch.object(server, 'CHALICE_REQUIREMENTS', True):
-            self.assertNotIn('DiscernmentWord', self.search('83ss4pyq', **flags(0)))
             self.assertNotIn('DiscernmentWord', self.search('83ss4pyq'))
-            self.assertEqual(self.search('83ss4pyq', **flags(bit))['DiscernmentWord'], '83ss4pyq')
-        self.assertTrue(server.unlocked(flags(2147483648), 3, 5))  # Isz 5, the fixed table's bit
-        self.assertTrue(server.unlocked(flags(256), 1, 2))  # Hintertomb 2
+            self.assertEqual(self.search('83ss4pyq', **flags(0, 1 << 23, 0))['DiscernmentWord'], '83ss4pyq')
+
+    def test_kept_dungeons_follow_the_file(self):
+        server._add_outside('aaaaaaa2', {'FormData': self.made(7000), 'HolyGrailTypeId': 11}, 'glyph file')
+        server._add_outside('bbbbbbb2', {'FormData': self.made(7000)}, 'glyph file')
+        server.STORE.data['channels']['1'] = mine = {'DiscernmentWord': 'aaaaaaa2', 'FormData': 'mine'}
+        fixed = glyphs.keep({'FormData': self.made(6500)})
+        with mock.patch.object(server, 'GLYPH_FILE', {'aaaaaaa2': fixed}):
+            self.assertEqual((server.refresh_outside(), server.refresh_outside()), (2, 0))
+        left = list(server.STORE.data['channels'].values())
+        self.assertEqual([c['FormData'] for c in left], [fixed['FormData'], 'mine'])
+        self.assertEqual((left[0]['HolyGrailTypeId'], left[1]), (0, mine))
 
     def test_configuration(self):
         self.upstream(enabled=False)

@@ -35,7 +35,7 @@ MISS_SECONDS = 3600
 SESSION_SECONDS = 600  # that server's sessions end quietly: later searches answer empty, no error
 DOWN_SECONDS = 300  # after a failure nobody waits for that server for a while
 # What a dungeon keeps of the other server's answer; ids, names and dates are not copied.
-FIELDS = ("FormDataVersion", "HolyGrailTypeId", "RitualLevel", "FixedOrGeneral", "SubFeatureFlag")
+FIELDS = ("FormDataVersion", "FixedOrGeneral")
 
 
 # Map key (level * 10 + type) -> variants with a map in the game's files; another one would crash the game.
@@ -45,23 +45,61 @@ MAPS = {0: {0, 1}, 1: {0, 1, 2, 10, 11, 12, 13, 19, 20, 21, 22, 23, 24, 25, 26, 
         10: {0, 90}, 20: {0, 90}, 21: {0, 90}, 30: {0, 20, 90}, 31: {0, 20, 90}, 40: {10, 11, 90}, 42: {0, 1, 90},
         50: {0, 1, 20, 21, 90}, 52: {0, 1, 20, 21, 90}, 53: {0, 1, 20, 21, 90}}
 
+# The game's chalices (HolygrailExParam): row -> (level, type, number of its "ritual done" mark or None).
+CHALICES = {
+    0: (0, 0, None),
+    6109: (1, 0, 64), 6209: (2, 0, 71), 6219: (2, 1, 72), 6309: (3, 0, 78), 6319: (3, 1, 79),
+    6409: (4, 0, 85), 6429: (4, 2, 87), 6509: (5, 0, 92), 6529: (5, 2, 94), 6539: (5, 3, 95),
+    6100: (1, 0, 128), 6200: (2, 0, 135), 6210: (2, 1, 136), 6300: (3, 0, 142), 6302: (3, 0, 142),
+    6310: (3, 1, 143), 6312: (3, 1, 143), 6401: (4, 0, 149), 6420: (4, 2, 151), 6500: (5, 0, 156),
+    6502: (5, 0, 156), 6520: (5, 2, 158), 6522: (5, 2, 158), 6530: (5, 3, 159), 6532: (5, 3, 159),
+    6601: (6, 0, None), 6621: (6, 2, None), 6629: (6, 2, None), 6631: (6, 3, None), 6639: (6, 3, None),
+    6701: (7, 0, None), 6702: (7, 0, None), 6703: (7, 0, None), 6721: (7, 2, None), 6722: (7, 2, None),
+    6723: (7, 2, None), 6731: (7, 3, None), 6732: (7, 3, None), 6733: (7, 3, None), 6809: (8, 0, None),
+    6900: (1, 0, None), 6901: (1, 0, None)}
+# Dungeon features with a mark (DungeonFeatureParam): Fetid, Rotted, Sinister Bell, Cursed; 45 is the fixed dungeons'.
+RITES = {11: 0, **dict.fromkeys(range(20, 30), 1), 40: 2, 73: 4, 45: 8}
+NAMES_AT = 22 * 4  # FormData from here on: the creator's account and character names
+
 
 def dungeon(form_data):
-    """(HolyGrailTypeId, RitualLevel) of a FormData, None when it is not a chalice dungeon's.
+    """(HolyGrailTypeId, RitualLevel) of a FormData, None when the game cannot open it.
 
-    Header version, size; then the map id, 0x1D<level * 10 + type>....: the ten fixed dungeons in
-    bbsc_gameserver.py agree with it.
+    Both are the chalice's, as the game itself uploads them, never the map's: the community makes "false
+    depth" dungeons on purpose, a low chalice with a deeper map or another area's.
     """
     try:
         raw = base64.b64decode(form_data, validate=True)
-        version, size, where = struct.unpack_from("<3I", raw)
+        version, size, where, chalice = struct.unpack_from("<4I", raw)
     except (binascii.Error, struct.error, TypeError, ValueError):
         return None
     key, variant = where >> 16 & 0xFF, where >> 8 & 0xFF
-    level, kind = divmod(key, 10)
     if (version, size, len(raw)) not in ((4, 0x7C, 124), (5, 0x8C, 140)):
         return None
-    return (kind, level) if where >> 24 == 0x1D and variant in MAPS.get(key, ()) else None
+    if where >> 24 != 0x1D or variant not in MAPS.get(key, ()) or chalice not in CHALICES:
+        return None
+    level, kind, _mark = CHALICES[chalice]
+    return kind, level
+
+
+def _rites(form_data):
+    """One bit per rite of the dungeon: its SubFeatureFlag."""
+    features = struct.unpack_from("<18I", base64.b64decode(form_data), 16)[1::2]
+    return sum({1 << RITES[feature] for feature in features if feature in RITES})
+
+
+def requirements(form_data):
+    """[rites, chalice, root chalice]: the marks a player needs, as the game's own UnlockFlagList (0x1A9A7E0)."""
+    need = [_rites(form_data) & ~(1 << RITES[45]), 0, 0]  # the old lists of the fixed dungeons do not have it
+    mark = CHALICES[struct.unpack_from("<I", base64.b64decode(form_data), 12)[0]][2]
+    if mark is not None:
+        need[mark // 64] |= 1 << mark % 64
+    return need
+
+
+def without_names(form_data):
+    raw = base64.b64decode(form_data)
+    return base64.b64encode(raw[:NAMES_AT].ljust(len(raw), b"\0")).decode("ascii")
 
 
 def load_catalog(path):
@@ -95,10 +133,11 @@ def load_glyphs(path):
 
 
 def keep(row):
-    """What a dungeon keeps of the other server's answer: no ids, names or dates."""
+    """A dungeon's fields: chalice and rites from its FormData, not from what the row says of them."""
     kind, level = dungeon(row["FormData"])
-    kept = {"HolyGrailTypeId": kind, "RitualLevel": level, "FormData": row["FormData"]}
-    kept.update({key: row[key] for key in FIELDS if type(row.get(key)) is int})
+    kept = {key: row[key] for key in FIELDS if type(row.get(key)) is int}
+    kept.update(HolyGrailTypeId=kind, RitualLevel=level or 1, SubFeatureFlag=_rites(row["FormData"]),
+                FormData=row["FormData"])  # chalice 0 (test rooms) has no level
     return kept
 
 
@@ -168,7 +207,7 @@ class Upstream:
         for row in answer.get("ChannelList") or []:
             word = str(row.get("DiscernmentWord") if isinstance(row, dict) else "").lower()
             if GLYPH.fullmatch(word) and dungeon(row.get("FormData")):
-                found.append((word, keep(row)))
+                found.append((word, keep({**row, "FormData": without_names(row["FormData"])})))
         return found
 
     def find(self, word, body):
@@ -193,6 +232,6 @@ class Upstream:
             if row is None:
                 self.misses[word] = now + MISS_SECONDS
                 return None
-            return keep(row)
+            return keep({**row, "FormData": without_names(row["FormData"])})
         finally:
             self.lock.release()

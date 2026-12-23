@@ -606,15 +606,17 @@ GLYPH_UPSTREAM = None  # --glyph-upstream: chalice_glyphs.Upstream
 CHALICE_REQUIREMENTS = False  # --chalice-requirements
 
 
-def unlocked(body, kind, level):
-    """Whether the player's UnlockedFlagList has the chalice and level. The game sends it with every
-    glyph search; the second value holds one bit per chalice and level, 1 << (7 * (level - 1) + kind),
-    as the fixed dungeons' bits below show (Pthumeru 0 .. Isz 3). HYPOTHESIS: the old servers only
-    gave a glyph's dungeon to players with that bit; not checked."""
-    flags = body.get("UnlockedFlagList")
-    flag = flags[1].get("UnlockedFlag") if isinstance(flags, list) and len(flags) > 1 and isinstance(flags[1], dict) else 0
-    return type(kind) is int and type(level) is int and 0 <= kind < 7 and 1 <= level <= 5 \
-        and bool(_as_int(flag, 0) >> (7 * (level - 1) + kind) & 1)
+def unlocked(body, channel):
+    """Whether the player's UnlockedFlagList, sent with every glyph search, has all the dungeon asks for:
+    its chalice and its rites. The game uploads that list with a player's dungeon; for the others it is
+    worked out the same way. HYPOTHESIS: the old servers compared them; the game itself does not."""
+    def values(rows, key):
+        rows = rows if isinstance(rows, list) else []
+        return [_as_int(row.get(key), 0) if isinstance(row, dict) else 0 for row in rows[:3]] + [0] * (3 - len(rows))
+    need = values(channel["UnlockFlagList"], "UnlockFlag") if channel.get("UnlockFlagList") \
+        else chalice_glyphs.requirements(channel["FormData"]) if chalice_glyphs.dungeon(channel.get("FormData")) \
+        else [0, 0, 0]
+    return all(want & ~has == 0 for want, has in zip(need, values(body.get("UnlockedFlagList"), "UnlockedFlag")))
 
 
 def _new_glyph(taken):
@@ -721,8 +723,7 @@ def _outside_glyph(word, body):
         return [], ""
     form_data, fields, source = GLYPH_CATALOG.get(word), None, "catalog"
     if form_data:
-        kind, level = chalice_glyphs.dungeon(form_data)
-        fields = {"HolyGrailTypeId": kind, "RitualLevel": level, "FormData": form_data}
+        fields = chalice_glyphs.keep({"FormData": form_data})
     elif word in GLYPH_FILE:
         fields, source = GLYPH_FILE[word], "glyph file"
     elif GLYPH_UPSTREAM is not None:
@@ -747,6 +748,25 @@ def _add_outside(word, fields, source):
                "ShareLevel": 2, "Status": 1, "TurnoutLevel": 0, "WishMaterialList": []}
     STORE.data["channels"][str(channel_id)] = channel
     return channel
+
+
+def refresh_outside():
+    """Dungeons from outside already kept here follow the glyph file; those the game cannot open go."""
+    with STORE.lock:
+        channels, changed = STORE.data["channels"], 0
+        for key, channel in list(channels.items()):
+            if "_source" not in channel:
+                continue  # a player's
+            before = dict(channel)
+            fields = GLYPH_FILE.get(channel.get("DiscernmentWord"))
+            if fields or chalice_glyphs.dungeon(channel.get("FormData")):
+                channel.update(fields or chalice_glyphs.keep(channel))
+            else:
+                del channels[key]
+            changed += key not in channels or channel != before
+        if changed:
+            STORE.save()
+    return changed
 
 
 def glyph_sync_step():
@@ -795,8 +815,7 @@ def channel_word_search(req):
         found = _by_glyph(word)
     if not found:
         found, source = _outside_glyph(word, body)
-    if CHALICE_REQUIREMENTS and found and not unlocked(body, found[0].get("HolyGrailTypeId"),
-                                                     found[0].get("RitualLevel")):
+    if CHALICE_REQUIREMENTS and found and not unlocked(body, found[0]):
         found, source = [], " (chalice not unlocked)"
     print("      chalice: glyph search {!r} -> {} found{}".format(word[:32], len(found), source),
           flush=True)
@@ -1666,6 +1685,7 @@ def main():
         if os.path.exists(glyph_file):
             GLYPH_FILE = chalice_glyphs.load_glyphs(glyph_file)
             print("chalice glyphs: {} from glyphs.jsonl".format(len(GLYPH_FILE)))
+        print("chalice glyphs: {} kept dungeons corrected".format(refresh_outside()))
     except Exception as error:
         print("  WARNING: glyphs.jsonl not used ({})".format(error))
     try:

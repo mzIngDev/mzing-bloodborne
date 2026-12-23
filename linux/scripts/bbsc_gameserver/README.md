@@ -93,8 +93,10 @@ A glyph search answers with the dungeons made on this server. These add more, in
   (`windows/data/local_chalice/catalog.bin`; credits in `windows/docs/LOCAL_CHALICE.md`).
 - `glyphs.jsonl` next to the `--data` file, read at the start: your own list, one
   `{"glyph": "…", "FormData": "…"}` per line.
-- `--chalice-requirements`: a glyph's dungeon only for a player whose `UnlockedFlagList` (sent by the game with
-  every glyph search) has that chalice and level. Off by default; whether the old servers did this is not checked.
+- `--chalice-requirements`: a glyph's dungeon only for a player who has completed the ritual of its chalice and
+  of its rites, as the game marks them (`UnlockedFlagList`, sent with every glyph search). A "false depth"
+  dungeon asks for the chalice it declares, not for its map's depth. Off by default; that the old servers
+  compared the lists is a hypothesis.
 - `--glyph-upstream FILE`: another game server, asked once per glyph; what it finds is kept here. `FILE` is
   `{"enabled": true, "url": "https://…", "token": "…", "account": "…"}`. Use it only with the permission of
   that server's operators and the account they give you. No player's name, id or session is sent. At most 60
