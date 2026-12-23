@@ -487,6 +487,7 @@ APP_DEFAULTS = {'ui_language': '', 'game_dir': str(PORT_DIR.parent / 'CUSA03173'
                 # The game's window (bbport_display): its monitor ('' = the main one), its size in a
                 # window ('output', 'last' or 'custom'), the player's own size and the last one it had.
                 'game_monitor': '', 'window_size': 'output', 'window_custom': '1600x900', 'window_last': '',
+                'output_custom': '',  # the player's own output size (custom_output)
                 'output_display': False,  # output resolution: the game monitor's own, set at every start
                 'auto_backup': True,  # the saves backed up before every start (bbport_saves.auto_backup)
                 'exit_backup': False,  # and after the game exits (run.py, bbport_exit_backup)

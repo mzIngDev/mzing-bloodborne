@@ -13,6 +13,21 @@ ES = {
     'Auto (by monitor)': 'Automática (según el monitor)', 'Output resolution': 'Resolución de salida',
     'The upscaler fills the frame; Steam Deck: 1280×800 (16:10)':
         'El escalador llena la imagen; Steam Deck: 1280×800 (16:10)',
+    'Same as the monitor': 'Igual a la del monitor',
+    "The output resolution is the monitor's own, set at every start":
+        'La resolución de salida es la del monitor y se ajusta en cada inicio',
+    'Custom output resolution': 'Resolución de salida personalizada',
+    'Width × height; used while the output resolution is 1920 × 1080. Empty: off':
+        'Ancho × alto; se usa mientras la resolución de salida sea 1920 × 1080. Vacío: desactivada',
+    'Other versions': 'Otras versiones',
+    'Install another version of the port, newer or older; saves and settings are kept':
+        'Instala otra versión del port, más nueva o más antigua; se conservan las partidas y los ajustes',
+    'Loading the list of versions…': 'Cargando la lista de versiones…',
+    'Could not load the list of versions: {}': 'No se pudo cargar la lista de versiones: {}',
+    'No versions found.': 'No se encontraron versiones.', 'Installed: v{}': 'Instalada: v{}',
+    'The launcher closes, installs the version and opens again. To stay on an older one, switch off "Check for '
+    'updates".': 'El launcher se cierra, instala la versión y se abre de nuevo. Para quedarte en una más antigua, '
+                 'desactiva «Buscar actualizaciones».',
     'HUD position (ultrawide)': 'Posición del HUD (ultrapanorámico)',
     'HUD position': 'Posición del HUD',
     'How far toward the screen edges the HUD goes on a screen that is not 16:9':

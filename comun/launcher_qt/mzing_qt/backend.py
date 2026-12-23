@@ -134,6 +134,9 @@ class Backend:
         """[(value, text)] of 'monitors', 'gpus' or 'gamepads' on this PC, the chosen one kept while it is gone."""
         from .i18n import tr
         p = self.port
+        if name == 'outputs':  # a size of the player's own is kept
+            from .options import OUTPUTS
+            return OUTPUTS + ([] if current in dict(OUTPUTS) else [(current, str(current).replace('x', ' × '))])
         if name == 'monitors' and self.platform == 'windows':
             return [(value, label[0]) for value, label in p.monitor_options(current)]
         if name == 'monitors':

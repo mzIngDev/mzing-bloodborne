@@ -19,7 +19,7 @@ class Option:
     kind: str = 'switch'        # switch, combo, spin, folder, text; tool: a row the port's tools make
     store: object = 'ini'      # 'ini' or 'app', or {platform: ...}
     choices: object = None      # [(value, text)], or {platform: [...]}; a str: a list the backend makes
-                                # at run time (Backend.listed: 'monitors', 'gpus', 'gamepads')
+                                # at run time (Backend.listed: 'monitors', 'outputs', …)
     platforms: tuple = BOTH
     low: float = 0
     high: float = 1
@@ -95,7 +95,11 @@ GRAPHICS = [
                choices=[('auto', 'Auto'), ('4:3', '4:3'), ('16:10', '16:10'), ('16:9', '16:9'), ('21:9', '21:9'),
                         ('32:9', '32:9')]),
         Option('output_res', 'Output resolution', 'The upscaler fills the frame; Steam Deck: 1280×800 (16:10)',
-               'combo', choices={'linux': [('auto', 'Auto (by monitor)')] + OUTPUTS, 'windows': OUTPUTS}),
+               'combo', choices={'linux': [('auto', 'Auto (by monitor)')] + OUTPUTS, 'windows': 'outputs'}),
+        app_switch('output_display', 'Same as the monitor', 'The output resolution is the monitor\'s own, set at every '
+                   'start', WINDOWS),
+        Option('output_custom', 'Custom output resolution', 'Width × height; used while the output resolution is '
+               '1920 × 1080. Empty: off', 'text', store='app', platforms=WINDOWS, placeholder='2400x1080'),
         Option('hud_position', 'HUD position (ultrawide)', 'How far toward the screen edges the HUD goes on a '
                'screen wider than 16:9', 'combo', platforms=WINDOWS, choices=HUD_POSITIONS),
         Option('hud_position', 'HUD position', 'How far toward the screen edges the HUD goes on a screen that is '
@@ -426,6 +430,8 @@ ADVANCED.insert(0, GroupSpec('This PC', options=[
            store='app', choices='gpus'),
     Action('Shader cache', 'Clear it if the picture breaks after a driver update; it is built again',
            [('cache_clear', 'Clear')]),
+    Action('Other versions', 'Install another version of the port, newer or older; saves and settings are kept',
+           [('other_versions', 'Choose…')], WINDOWS),
     Option('check_files', 'Check the game files', 'Compares every file with the clean 1.09 (a few minutes).', 'tool',
            platforms=WINDOWS),
     Option('save_report', 'Save a report', "For asking for help: the log, your settings and this PC's details (no "

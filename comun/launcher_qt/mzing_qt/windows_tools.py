@@ -2,10 +2,11 @@
 """The Windows port's tools in the shared launcher: FSR 4's files and fsr4vk, downloaded as the Tk
 launcher's buttons do (its fsr4_missing / FSR4_BASE and fetch_fsr4vk)."""
 import threading
+import webbrowser
 from pathlib import Path
 
 from PySide6.QtCore import QObject, Qt, Signal
-from PySide6.QtWidgets import QFileDialog, QPushButton
+from PySide6.QtWidgets import QFileDialog, QInputDialog, QPushButton
 
 from .i18n import tr
 from .widgets import Alert, Row, lightbar_row
@@ -223,6 +224,7 @@ class WindowsTools:
 
     ACTIONS = {'import_trophies': lambda self: self.import_trophies(),
                'steam': lambda self: self.pc.add_to_steam(),
+               'other_versions': lambda self: self.other_versions(),
                'cache_clear': lambda self: self.pc.clear_cache(),
                'seamless_shortcut': lambda self: self.seamless(self.pc.seamless_shortcut),
                'seamless_steam': lambda self: self.seamless(lambda: self.pc.add_to_steam(seamless=True))}
@@ -235,6 +237,40 @@ class WindowsTools:
                   [('ok', 'OK', True)]).exec()
             return
         make()
+
+    # ---- other versions (the Tk launcher's choose_version) --------------------------------------
+    def other_versions(self):
+        self.window.toast.show_text('Loading the list of versions…')
+
+        def work():
+            try:
+                found = self.port.installable_releases()
+            except Exception as error:  # offline, GitHub's limit, a broken reply
+                self.later(lambda error=error: self.window.toast.show_text(
+                    tr('Could not load the list of versions: {}').format(error), 6))
+                return
+            self.later(lambda: self.choose_version(found))
+        threading.Thread(target=work, daemon=True).start()
+
+    def choose_version(self, found):
+        installed = self.port.version_tuple(self.port.VERSION)
+        others = [release for release in found if self.port.version_tuple(release[0]) != installed]
+        if not others:
+            self.window.toast.show_text('No versions found.', 6)
+            return
+        names = [release[0] for release in others]
+        name, chosen = QInputDialog.getItem(
+            self.window, tr('Other versions'), tr('Installed: v{}').format(self.port.VERSION) + '\n' + tr(
+                'The launcher closes, installs the version and opens again. To stay on an older one, switch off '
+                '"Check for updates".'), names, 0, False)
+        if not chosen:
+            return
+        version, download, page = others[names.index(name)]
+        offer = {'version': version, 'download': download, 'page': page}
+        if self.backend.can_install(offer):
+            self.window.install_update(offer)
+        else:
+            webbrowser.open(page)
 
     # ---- upkeep (Advanced) ----------------------------------------------------------------------
     def button_row(self, o, text, action):

@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from mzing_qt.backend import Backend  # noqa: E402
@@ -43,6 +44,27 @@ class WindowsUpdateTest(unittest.TestCase):
             with self.assertRaises(OSError):
                 self.backend(port).install({'version': '0.2.0', 'download': 'u'}, None, lambda text: None)
             self.assertFalse(folder.exists())
+
+    def test_other_versions(self):
+        with mock.patch.dict(sys.modules, bbport_help=mock.Mock(), bbport_setup=mock.Mock()):  # they need Tk
+            from mzing_qt import windows_tools
+        found = [('0.1.10-windows.1', 'a', 'pa'), ('0.1.9-windows.1', 'b', 'pb')]
+        tools = windows_tools.WindowsTools.__new__(windows_tools.WindowsTools)
+        tools.port = SimpleNamespace(FROZEN=True, VERSION='0.1.10-windows.1', version_tuple=lambda t: t)
+        tools.backend, tools.window = self.backend(tools.port), mock.Mock()
+        with mock.patch.object(windows_tools.QInputDialog, 'getItem', return_value=('0.1.9-windows.1', True)) as ask:
+            tools.choose_version(found)
+            self.assertEqual(ask.call_args.args[3], ['0.1.9-windows.1'])  # not the installed one
+            tools.window.install_update.assert_called_once_with(
+                {'version': '0.1.9-windows.1', 'download': 'b', 'page': 'pb'})
+            ask.return_value = ('0.1.9-windows.1', False)  # cancelled
+            tools.choose_version(found)
+        tools.window.install_update.assert_called_once()
+
+    def test_own_output_size_stays_in_the_list(self):
+        backend = self.backend(None)
+        self.assertEqual(backend.listed('outputs', '2400x1080')[-1], ('2400x1080', '2400 × 1080'))
+        self.assertNotIn('2400x1080', dict(backend.listed('outputs', '1920x1080')))
 
     def test_source_tree_does_not_install(self):
         _, port = fake_port(Path('.'), None)
