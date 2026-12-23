@@ -722,6 +722,16 @@ class NewsPanel:
         self.app.collect()  # the seen version saved now, not only when the launcher closes
         self.app.refresh_status()
 
+NOTES['0.1.10-windows.2'] = (
+    None,
+    [('Launcher', [
+        'New in the Qt launcher: Install from PKG, in Setup: the game, its 1.09 update and the add-ons from .pkg files '
+        'dumped from your own copy.',
+        "New in the Qt launcher: a custom output resolution, or always the monitor's own.",
+        'New in the Qt launcher: Other versions installs a newer or an older version of the port; saves and settings are '
+        'kept.',
+    ])])
+
 NOTES['0.1.10-windows.1'] = (
     None,
     [('Seamless Co-op', [
