@@ -179,6 +179,8 @@ class Glyphs(unittest.TestCase):
         self.assertEqual(kept, {'FormData': false_depth, 'HolyGrailTypeId': 0, 'RitualLevel': 1,
                                 'SubFeatureFlag': 19, 'FixedOrGeneral': 1})
         self.assertEqual(glyphs.dungeon(self.made(6500, key=31, variant=20)), (0, 5))  # another area's map
+        no_chalice = glyphs.keep({'FormData': self.made(0), 'HolyGrailTypeId': 3, 'RitualLevel': 5})
+        self.assertEqual((no_chalice['HolyGrailTypeId'], no_chalice['RitualLevel']), (3, 5))
         for chalice in (7000, 6400):
             self.assertIsNone(glyphs.dungeon(self.made(chalice)))
         self.assertEqual(glyphs.without_names(self.made(6100, 11, name=b'someone')), self.made(6100, 11))

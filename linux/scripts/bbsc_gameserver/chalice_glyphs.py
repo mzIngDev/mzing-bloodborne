@@ -136,8 +136,11 @@ def keep(row):
     """A dungeon's fields: chalice and rites from its FormData, not from what the row says of them."""
     kind, level = dungeon(row["FormData"])
     kept = {key: row[key] for key in FIELDS if type(row.get(key)) is int}
-    kept.update(HolyGrailTypeId=kind, RitualLevel=level or 1, SubFeatureFlag=_rites(row["FormData"]),
-                FormData=row["FormData"])  # chalice 0 (test rooms) has no level
+    if not level:  # chalice 0 (cut bosses, test rooms) says nothing: what the dungeon came with stays
+        kind, level = (row[key] if type(row.get(key)) is int else default
+                       for key, default in (("HolyGrailTypeId", 0), ("RitualLevel", 1)))
+    kept.update(HolyGrailTypeId=kind, RitualLevel=level, SubFeatureFlag=_rites(row["FormData"]),
+                FormData=row["FormData"])
     return kept
 
 
