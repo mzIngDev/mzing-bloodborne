@@ -91,7 +91,7 @@ void TemporalUpscaler::RecordFsr4Reactive(vk::CommandBuffer cmdbuf, vk::ImageVie
 
 bool TemporalUpscaler::UseFsr4() const {
     const int selected = BbSettings::Get().upscaler;
-    const bool supported = selected == BbSettings::UpscalerFsr411   ? instance.IsFsr411Supported()
+    const bool supported = BbSettings::IsFsr41(selected)            ? instance.IsFsr411Supported()
                            : selected == BbSettings::UpscalerFsrAmd ? fsr4->AmdAvailable()
                                                                     : instance.IsFsr4Int8Supported();
     return BbSettings::IsFsr4(selected) && supported && !fsr4_failed &&

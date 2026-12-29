@@ -75,7 +75,7 @@ struct Fsr4Upscaler::Impl {
     bool fatal = false;
     u64 next_frame_id = 1;
     std::deque<std::pair<u64, u64>> in_flight; ///< provider frame id, scheduler tick
-    // bbport: FSR 4.1.1 (upscaler=fsr411): the replay of AMD's 4.1.1 DLL (fsr411/).
+    // bbport: FSR 4.1.1 and 4.1.2 (upscaler=fsr411, fsr412): the replay of AMD's DLLs (fsr411/).
     std::unique_ptr<Fsr411::Upscaler> fsr411;
     int fsr411_model = -1; ///< the fsr4_model it was made for
     std::deque<u64> fsr411_ticks; ///< scheduler ticks of its recent frames (constant ring)
@@ -272,9 +272,19 @@ struct Fsr4Upscaler::Impl {
         return ffxFsr4VkSetExternalImageState(&backend, &state);
     }
 
-    /// A replay for the menu's fsr4_model (BbSettings::Fsr4Model); also tells the menu which
-    /// models there are.
-    std::unique_ptr<Fsr411::Upscaler> MakeFsr411(int model) const {
+    /// The model to replay: the menu's where the chosen FSR 4.1 version has it, else that version's
+    /// default (4.1.2: INT8 RDNA2; 4.1.1: auto).
+    static int WantedModel411() {
+        const auto& s = BbSettings::Get();
+        const int upscaler = s.upscaler.load(std::memory_order_relaxed);
+        const int model = s.fsr4_model.load(std::memory_order_relaxed);
+        if (model != BbSettings::Fsr4Auto && BbSettings::HasFsr4Model(upscaler, model)) return model;
+        return upscaler == BbSettings::UpscalerFsr412 ? BbSettings::Fsr4Rdna2 : BbSettings::Fsr4Auto;
+    }
+
+    /// A replay of a BbSettings::Fsr4Model; also tells the menu which models there are (`make`
+    /// false: only that).
+    std::unique_ptr<Fsr411::Upscaler> MakeFsr411(int model, bool make = true) const {
         const char* env = bb_env("BB_FSR411_DIR");
         const std::string dir = env && env[0] ? env : "fsr4_411";
         Fsr411::Features features{.fp8_matrices = instance.IsFsr411Fp8Supported(),
@@ -283,6 +293,7 @@ struct Fsr4Upscaler::Impl {
         features.model = BbSettings::Fsr4ModelName(model);
         BbSettings::Get().fsr4_models_available.store(Fsr411::AvailableModels(dir, features),
                                                       std::memory_order_relaxed);
+        if (!make) return nullptr;
         return std::make_unique<Fsr411::Upscaler>(instance.GetPhysicalDevice(), instance.GetDevice(),
                                                   dir, features);
     }
@@ -311,6 +322,8 @@ struct Fsr4Upscaler::Impl {
                                      (BbSettings::Fsr4ModelCount - 1);
             if (available & (1u << next)) {
                 settings.fsr4_model.store(next, std::memory_order_relaxed);
+                settings.upscaler.store(next >= BbSettings::Fsr4Rdna2 ? BbSettings::UpscalerFsr412
+                                                                      : BbSettings::UpscalerFsr411);
                 std::printf("Upscaler: FSR 4 model cycled to %s (BB_FSR4_MODEL_CYCLE)\n",
                             BbSettings::Fsr4ModelName(next));
                 return;
@@ -322,7 +335,7 @@ struct Fsr4Upscaler::Impl {
     bool Prepare411(int preset, u32 ow, u32 oh) {
         CycleModel();
         const bool ultra = preset >= 4;
-        const int wanted = BbSettings::Get().fsr4_model.load(std::memory_order_relaxed);
+        const int wanted = WantedModel411();
         if (!instance.IsFsr411Supported() ||
             (fsr411 && fsr411_model == wanted && fsr411->Matches(ultra, ow, oh))) {
             return true;
@@ -352,7 +365,8 @@ struct Fsr4Upscaler::Impl {
             staging411->Build(staging411_ultra, staging411_width, staging411_height);
             staging411_done.store(true, std::memory_order_release);
         });
-        std::printf("Upscaler: FSR 4.1.1 %ux%u being built in the background (FSR 3.1 meanwhile)\n", ow, oh);
+        std::printf("Upscaler: FSR %s %ux%u being built in the background (FSR 3.1 meanwhile)\n",
+                    staging411->Version(), ow, oh);
         return false;
     }
 
@@ -362,7 +376,7 @@ struct Fsr4Upscaler::Impl {
             return false;
         }
         if (!fsr411) {
-            fsr411_model = BbSettings::Get().fsr4_model.load(std::memory_order_relaxed);
+            fsr411_model = WantedModel411();
             fsr411 = MakeFsr411(fsr411_model);
         }
         // Its constant ring holds kFramesInFlight frames: the oldest must be done.
@@ -388,13 +402,13 @@ struct Fsr4Upscaler::Impl {
         g.auto_exposure = f.auto_exposure;
         if (!fsr411->Record(g)) {
             // Missing assets are permanent for this session; the menu shows the reason.
-            Fail("FSR 4.1.1: " + fsr411->Error(), fsr411->Error().starts_with("missing"));
+            Fail(std::string{"FSR "} + fsr411->Version() + ": " + fsr411->Error(), fsr411->Error().starts_with("missing"));
             return false;
         }
         fsr411_ticks.push_back(scheduler.CurrentTick());
         if (const std::string d = fsr411->Describe(); d != fsr411_described) {
             fsr411_described = d;
-            std::printf("Upscaler: FSR 4.1.1 replay, %s\n", d.c_str());
+            std::printf("Upscaler: FSR %s replay, %s\n", fsr411->Version(), d.c_str());
             BbSettings::Get().fsr4_model_active.store(fsr411->ModelName(), std::memory_order_relaxed);
         }
         problem.clear();
@@ -407,7 +421,7 @@ struct Fsr4Upscaler::Impl {
         if (BbSettings::Get().upscaler == BbSettings::UpscalerFsrAmd) {
             return !amd || amd->Prepare(ow, oh, BbSettings::Get().fsr4_auto_exposure);
         }
-        if (BbSettings::Get().upscaler == BbSettings::UpscalerFsr411) {
+        if (BbSettings::IsFsr41(BbSettings::Get().upscaler)) {
             return Prepare411(std::clamp(preset, 0, 4), ow, oh);
         }
         if (fatal || !instance.IsFsr4Int8Supported()) {
@@ -488,7 +502,7 @@ struct Fsr4Upscaler::Impl {
             problem.clear();
             return true;
         }
-        if (BbSettings::Get().upscaler == BbSettings::UpscalerFsr411) {
+        if (BbSettings::IsFsr41(BbSettings::Get().upscaler)) {
             return Record411(f);
         }
         if (fatal) {
@@ -603,6 +617,7 @@ struct Fsr4Upscaler::Impl {
 Fsr4Upscaler::Fsr4Upscaler(const Instance& instance, Scheduler& scheduler)
     : impl{std::make_unique<Impl>(instance, scheduler)} {
     impl->amd = std::make_unique<FsrAmd>(instance, scheduler);
+    impl->MakeFsr411(BbSettings::Fsr4Auto, false);
 }
 
 Fsr4Upscaler::~Fsr4Upscaler() = default;

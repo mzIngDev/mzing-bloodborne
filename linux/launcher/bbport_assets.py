@@ -5,6 +5,14 @@ from pathlib import Path
 from bbport_i18n import tr
 
 
+def fsr412_problem(directory: Path) -> str | None:
+    """None when one of FSR 4.1.2's models (INT8 RDNA2, INT8 Lite) is built."""
+    built = [directory / model / "t1080_m0" / "initializer.bin" for model in ("navi2", "lite")]
+    if any(path.is_file() for path in built):
+        return None
+    return tr("Нет или повреждён файл {}").format("navi2/t1080_m0/initializer.bin")
+
+
 def fsr411_problem(directory: Path, output: str, preset: int) -> str | None:
     w, h = map(int, output.split("x"))
     model = ("t2160" if w > 1920 or h > 1080 else "t1080") + ("_m1" if preset == 4 else "_m0")

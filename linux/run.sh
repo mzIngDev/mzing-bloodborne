@@ -123,6 +123,12 @@ if [[ $ui_2k == 1 && -d $data/extras/ui_2k ]]; then ui_2k_dir=$(cd "$data/extras
 gestures_layer=$("$PYTHON" scripts/gestures_menu.py "$game" --out "$out/gestures" \
     --on "${BB_GESTURES_NO_MOTION:-0}" ${ui_2k_dir:+--over "$ui_2k_dir/dvdroot_ps4/menu/gesturetop.gfx"}) || gestures_layer=
 if [[ -n $gestures_layer ]]; then ui_mods=${ui_mods:+$ui_mods:}$gestures_layer; fi
+# The game's settings screen with a page of nine rows for the port's own pages in the System menu
+# (scripts/option_pages.py), a layer under the mods. Optional: six rows a page without it.
+if [[ ${BB_GAME_MENU:-1} != 0 ]]; then
+    pages_layer=$("$PYTHON" scripts/option_pages.py "$game" --out "$out/pages") || pages_layer=
+    if [[ -n $pages_layer ]]; then ui_mods=${ui_mods:+$ui_mods:}$pages_layer; fi
+fi
 # Rebirth at the Doll (bbport.ini rebirth=1; scripts/doll_rebirth.py): the Doll's talk scripts and
 # texts, on top of the corrected texts above. BB_REBIRTH=1 tells patches.py the layer is there.
 export BB_REBIRTH=0
@@ -136,6 +142,9 @@ game=$("$PYTHON" scripts/mods.py "$game" --out "$out" \
     --mods-dir "${BB_MODS_DIR:-$data/mods}" --config "${BB_MODS_CONFIG:-$data/mods.json}" \
     --enabled "${BB_MODS_ENABLED:-1}" --ui-mods "$ui_mods" \
     --saves "${BB_USER_DIR:-$data/user}/savedata" --state "$data/mods.last")
+# The page is in the file the game will read (a mod's own optionsetting.gfx goes over the layer).
+export BB_MENU_PAGE=0
+if grep -qs PcSettings "$game/dvdroot_ps4/menu/optionsetting.gfx"; then BB_MENU_PAGE=1; fi
 # A private merged view lasts for this launch, including restarts. Cleanup only our own view.
 if [[ $game != "$(realpath "$original_game")" ]]; then
     mod_game=$game

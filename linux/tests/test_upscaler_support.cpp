@@ -42,7 +42,7 @@ int main() {
                 assert(s.upscaler == requested);
                 ConfigureUpscalerSupport(fsr4, fsr411);
                 const bool unsupported = (requested == UpscalerFsr4 && !fsr4) ||
-                    (requested == UpscalerFsr411 && !(fsr4 && fsr411));
+                    (IsFsr41(requested) && !(fsr4 && fsr411));
                 assert(s.upscaler == (unsupported ? UpscalerFsr3 : requested));
                 assert(s.fsr4_supported == fsr4);
                 assert(s.fsr411_supported == (fsr4 && fsr411));
@@ -55,6 +55,30 @@ int main() {
             }
         }
     }
+    // FSR 4.1.2 is its own choice: earlier files chose its models under fsr411.
+    const auto load = [&](const char* text) {
+        FILE* config = std::fopen(path, "w");
+        assert(config);
+        std::fputs(text, config);
+        std::fclose(config);
+        Load();
+    };
+    load("upscaler=fsr411\nfsr4_model=int8_lite\n");
+    assert(s.upscaler == UpscalerFsr412 && s.fsr4_model == Fsr4Lite);
+    ConfigureUpscalerSupport(true, true);
+    s.fsr4_models_available = 1u << Fsr4Int8 | 1u << Fsr4Lite;
+    ConfigureFsr412Support();
+    assert(s.fsr412_supported && s.upscaler == UpscalerFsr412);
+    s.fsr4_models_available = 1u << Fsr4Int8;
+    ConfigureFsr412Support(); // its models not built: 4.1.1, as before
+    assert(!s.fsr412_supported && s.upscaler == UpscalerFsr411);
+    Save(); // 4.1.1 chosen: not taken for an earlier file's 4.1.2
+    Load();
+    assert(s.upscaler == UpscalerFsr411 && s.fsr4_model == Fsr4Auto);
+    load("upscaler=fsr411\nfsr4_model=int8\n");
+    assert(s.upscaler == UpscalerFsr411 && s.fsr4_model == Fsr4Int8);
+    assert(HasFsr4Model(UpscalerFsrAmd, Fsr4Lite) && !HasFsr4Model(UpscalerFsr412, Fsr4Int8));
+    s.output_res = PackSize({2560, 1440});
     s.startup_preset = Quality;
     s.startup_upscaler = UpscalerFsr3;
     s.upscaler = UpscalerFsr3;

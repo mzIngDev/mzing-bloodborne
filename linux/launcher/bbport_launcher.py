@@ -23,7 +23,7 @@ import threading
 import time
 import traceback
 from pathlib import Path
-from bbport_assets import fsr411_problem
+from bbport_assets import fsr411_problem, fsr412_problem
 from bbport_i18n import language, set_language, system_game_language, tr
 import bbport_cache
 import bbport_atlas_maps
@@ -97,7 +97,7 @@ FSR411_BUILD_ERRORS = {
 UI_LANGUAGES = [("Как в системе", ""), ("Русский", "ru"), ("English", "en"), ("Português (Brasil)", "pt_BR"),
                 ("Español", "es"), ("Italiano", "it"), ("Français", "fr"), ("Deutsch", "de"),
                 ("简体中文", "zh_CN")]
-UPSCALERS = [("FSR 4", "fsr4"), ("FSR 4.1.1", "fsr411"), ("FSR 3", "fsr3"),
+UPSCALERS = [("FSR 4", "fsr4"), ("FSR 4.1.2", "fsr412"), ("FSR 4.1.1", "fsr411"), ("FSR 3", "fsr3"),
              ("DLSS (NVIDIA RTX)", "dlss"),
              ("TAA (нативное сглаживание)", "taa"), ("Выключен", "off")]
 PRESETS = [("Native AA", 0), ("Quality (x1.5)", 1), ("Balanced (x1.7)", 2),
@@ -441,9 +441,19 @@ def load_ini():
     return values, lines
 
 
+# FSR 4.1.2's models (bbport.ini fsr4_model); before upscaler=fsr412 they were chosen under fsr411.
+FSR412_MODELS = ("int8_rdna2", "int8_lite")
+
+
 def save_ini(values, lines):
     """Rewrites the edited keys in place, appends missing ones, keeps comments and others; a key
     whose value is None is removed (a control binding back to its default)."""
+    if values.get("upscaler") == "fsr411":
+        # 4.1.1 chosen over one of 4.1.2's models: with it, it would read as an earlier file's 4.1.2.
+        model = values.get("fsr4_model") or next(
+            (line.split("=", 1)[1].strip() for line in lines if line.startswith("fsr4_model=")), "")
+        if model in FSR412_MODELS:
+            values = {**values, "fsr4_model": "auto"}
     written = set()
     out = []
     for line in lines:
@@ -492,10 +502,19 @@ def button_prompts_once(settings, values, lines):
     save_settings(settings)
 
 
+def fsr412_upscaler(values, lines):
+    """An earlier file's fsr411 with one of FSR 4.1.2's models, as the game reads it."""
+    if values.get("upscaler") == "fsr411" and values.get("fsr4_model") in FSR412_MODELS:
+        values["upscaler"] = "fsr412"
+        save_ini({"upscaler": "fsr412"}, lines)
+        lines[:] = ini_path().read_text(encoding="utf-8").splitlines()
+
+
 def migrate_ini(settings, values, lines):
     """Earlier launchers' settings as 0.7 reads them (keyboard layout, button prompts)."""
     keyboard_layout_once(settings, values, lines)
     button_prompts_once(settings, values, lines)
+    fsr412_upscaler(values, lines)
 
 
 def patches_dir(settings):
@@ -2273,6 +2292,8 @@ class LauncherWindow(Adw.ApplicationWindow):
                                      int(combo_value(self.preset_row)))
             hint = tr("Ассеты для выбранного режима найдены") if not problem else (
                 tr("{}. Соберите FSR 4.1.1 из своей DLL кнопкой «Выбрать DLL…» ниже").format(problem))
+        elif value == "fsr412":
+            hint = fsr412_problem(fsr411_dir()) or tr("Ассеты для выбранного режима найдены")
         elif value == "dlss":
             # The bridge and NVIDIA's library (vk_dlss.cpp); without them DLSS falls back to FSR 3.1.
             binaries = dlss_dir()
@@ -4841,12 +4862,12 @@ class LauncherWindow(Adw.ApplicationWindow):
         built from, else chosen now."""
         upscaler = self.settings.get("fsr411_dll", "")
         if upscaler and Path(upscaler).is_file():
-            self.start_fsr411_build(driver, upscaler)
+            self.start_fsr411_build(driver, upscaler, "fsr412")
             return
         self.toasts.add_toast(Adw.Toast(title=tr(
             "Ещё нужна DLL FSR 4.1.x: выберите amd_fidelityfx_upscaler_dx12.dll"), timeout=8))
         self.choose_dll(tr("DLL апскейлера AMD (amd_fidelityfx_upscaler_dx12.dll)"),
-                        lambda path: self.start_fsr411_build(driver, path))
+                        lambda path: self.start_fsr411_build(driver, path, "fsr412"))
 
     def on_fsr411_dll(self, upscaler, loader=None):
         self.settings["fsr411_dll_dir"] = str(Path(upscaler).parent)
@@ -4862,7 +4883,9 @@ class LauncherWindow(Adw.ApplicationWindow):
         else:
             self.start_fsr411_build(upscaler, answer[1])
 
-    def start_fsr411_build(self, upscaler, loader):
+    def start_fsr411_build(self, upscaler, loader, choice="fsr411"):
+        """`choice`: the upscaler selected once built (fsr412: from the driver's file)."""
+        self.fsr411_choice = choice
         command, env = fsr411_build_command(upscaler, loader)
         launcher = Gio.SubprocessLauncher.new(
             Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_MERGE)
@@ -4874,12 +4897,16 @@ class LauncherWindow(Adw.ApplicationWindow):
         except GLib.Error as error:
             self.toasts.add_toast(Adw.Toast(title=tr("Не удалось запустить: {}").format(error.message)))
             return
-        self.append_log(tr("\n— сборка FSR 4.1.1 из {} —\n").format(upscaler))
+        self.append_log(self.fsr41_text("\n— сборка FSR 4.1.1 из {} —\n").format(upscaler))
         stream = Gio.DataInputStream.new(self.fsr411_build.get_stdout_pipe())
         stream.read_line_async(GLib.PRIORITY_DEFAULT, None, self.on_fsr411_line)
         self.fsr411_build.wait_async(None, self.on_fsr411_built)
         self.update_fsr411_row(tr("Подготовка…"))
         self.update_launch_button()
+
+    def fsr41_text(self, text):
+        """A build message in the player's language, naming the version being built."""
+        return tr(text).replace("4.1.1", "4.1.2") if self.fsr411_choice == "fsr412" else tr(text)
 
     def on_fsr411_line(self, stream, result):
         try:
@@ -4917,19 +4944,19 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.update_fsr411_row()
         self.update_launch_button()
         self.work_done()
-        self.append_log(tr("— сборка FSR 4.1.1 завершилась (код {}) —\n").format(status))
+        self.append_log(self.fsr41_text("— сборка FSR 4.1.1 завершилась (код {}) —\n").format(status))
         if status == 0:
             for index, (_label, value) in enumerate(UPSCALERS):
-                if value == "fsr411":
+                if value == self.fsr411_choice:
                     self.upscaler_row.set_selected(index)
             self.update_upscaler_status()
             self.store()
-            self.toasts.add_toast(Adw.Toast(title=tr("FSR 4.1.1 собран и выбран")))
+            self.toasts.add_toast(Adw.Toast(title=self.fsr41_text("FSR 4.1.1 собран и выбран")))
         elif cancelled:
-            self.toasts.add_toast(Adw.Toast(title=tr("Сборка FSR 4.1.1 отменена")))
+            self.toasts.add_toast(Adw.Toast(title=self.fsr41_text("Сборка FSR 4.1.1 отменена")))
         else:
             message = FSR411_BUILD_ERRORS.get(status, "Сборка не удалась (код {}): подробности в журнале")
-            self.alert(tr("FSR 4.1.1 не собран"), tr(message).format(status))
+            self.alert(self.fsr41_text("FSR 4.1.1 не собран"), tr(message).format(status))
 
 
 def fsr411_dll_check(upscaler, loader=None):

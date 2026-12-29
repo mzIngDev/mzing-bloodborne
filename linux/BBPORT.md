@@ -95,7 +95,8 @@ GeForce 930MX; other NVIDIA and Intel GPUs by players.
     frame before its UI, the scene depth, the motion vectors and the game's camera matrices;
     *Overlay menu → Frame generation*, or the launcher.
   - **FSR 4.1.2's models from the AMD driver** (INT8 on RDNA2/3 and the *Lite* model), taken
-    from the driver's `amdxcffx64.dll` with the upscaler DLL (*FSR 4 model* in the menus).
+    from the driver's `amdxcffx64.dll` with the upscaler DLL: the *FSR 4.1.2* upscaler, its model
+    in *FSR 4 model*.
   - **FSR 1** (spatial, no motion vectors) for weak GPUs, and **FSR 3.1 frame generation**
     (experimental, every GPU; the port's own optical-flow and interpolation shaders).
   - **Anti-aliasing** separate from the upscalers: *auto* (the game's AA only without an
@@ -108,9 +109,10 @@ GeForce 930MX; other NVIDIA and Intel GPUs by players.
   and draws are bound and recorded on another (two-stage pipeline), with a Vulkan recording
   thread and helper threads for memory copies. Early on the single GPU thread capped the game
   at ~26 FPS; now it runs at 90–150 FPS depending on resolution and scene.
-- **Settings inside the game's own menu:** *System → Display / Detail / Effects* (after *Screen/Sound*),
+- **Settings inside the game's own menu:** *System → Display / mzing / Effects* (after *Screen/Sound*),
   built and drawn by the game itself — output resolution, upscaler, preset, sharpness, FPS
-  counter, model detail and the game's effects, in the game's language. Chromatic aberration,
+  counter, model detail and the game's effects, in the game's language, nine rows a page
+  (`scripts/option_pages.py`; six without its layer). Chromatic aberration,
   depth of field, motion blur, SSAO, the game's AA and dynamic-light shadows switch at once;
   screen-space reflections, the intro, free camera and the debug menu need a restart.
 - **Overlay menu** (Insert, or hold L3+R3), styled like the game's dialogs: everything above plus the
@@ -397,7 +399,7 @@ default, 0 = the game's own),
 `BB_GC_IDLE_SECONDS=N` / `BB_VRAM_IDLE_SECONDS=N` (how long unused textures / buffers stay in VRAM;
 20 / 60), `BB_BREADCRUMBS=0` (no GPU breadcrumbs; with them a GPU hang names the draw or dispatch
 it is stuck in), `BB_GPU_PROFILE=1` (GPU time per
-pass), `BB_FSR4_PROFILE=1` (GPU time per FSR 4 pass), `BB_UPSCALER=taa|fsr3|fsr4|fsr411|off|none`,
+pass), `BB_FSR4_PROFILE=1` (GPU time per FSR 4 pass), `BB_UPSCALER=taa|fsr3|fsr4|fsr411|fsr412|off|none`,
 `BB_FRAMES_AHEAD=N` (how many frames the GPU command thread may run ahead of the GPU; 1 by default,
 0 = unbounded), `BB_PRESENT_THREAD=0` (present on the vblank thread, as before),
 `BB_LIVE_RES=1` (live resolution changes instead of the startup patch for outputs other than 1080p),

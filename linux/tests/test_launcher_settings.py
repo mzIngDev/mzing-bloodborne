@@ -70,6 +70,16 @@ class MigrationTests(unittest.TestCase):
         settings, ini = self.migrate("button_prompts=xbox\n", {"prompts": "switch"})
         self.assertEqual(ini["button_prompts"], "xbox")
 
+    def test_fsr412_models_become_their_own_upscaler(self):
+        for old, new in (("int8_lite", "fsr412"), ("int8_rdna2", "fsr412"), ("int8", "fsr411")):
+            with self.subTest(model=old):
+                _settings, ini = self.migrate(f"upscaler=fsr411\nfsr4_model={old}\n")
+                self.assertEqual((ini["upscaler"], ini["fsr4_model"]), (new, old))
+        # 4.1.1 chosen afterwards stays 4.1.1 at the next start.
+        self.ini.write_text("upscaler=fsr412\nfsr4_model=int8_lite\n")
+        launcher.save_ini({"upscaler": "fsr411"}, launcher.load_ini()[1])
+        self.assertEqual(self.migrate(self.ini.read_text())[1]["upscaler"], "fsr411")
+
 
 class AddBindingTests(unittest.TestCase):
     """Another key or button for an input (issue #59), as runtime_pad/bindings.c reads them."""

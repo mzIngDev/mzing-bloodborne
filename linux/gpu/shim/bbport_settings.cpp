@@ -356,6 +356,10 @@ void Load() {
         }
         std::fclose(file);
         std::printf("Settings: %s\n", Path());
+        // Before upscaler=fsr412, FSR 4.1.2's models were chosen under fsr411.
+        if (!HasFsr4Model(v.upscaler, v.fsr4_model) && v.upscaler == UpscalerFsr411) {
+            v.upscaler = UpscalerFsr412;
+        }
     }
     // Environment overrides (scripts, A/B tests).
     if (const char* env = bb_env("BB_UPSCALER")) {
@@ -403,11 +407,21 @@ void ConfigureUpscalerSupport(bool fsr4, bool fsr411) {
     v.fsr411_supported = fsr4 && fsr411;
     const int requested = v.upscaler;
     if ((requested == UpscalerFsr4 && !v.fsr4_supported) ||
-        (requested == UpscalerFsr411 && !v.fsr411_supported)) {
+        (IsFsr41(requested) && !v.fsr411_supported)) {
         v.fsr4_problem = "GPU does not support the selected FSR 4 shaders; using FSR 3.1";
         std::printf("Upscaler: %s unsupported on this GPU; falling back to FSR 3.1 before the first frame\n",
                     UpscalerName(requested));
         v.upscaler = UpscalerFsr3;
+    }
+}
+
+void ConfigureFsr412Support() {
+    auto& v = Get();
+    v.fsr412_supported =
+        v.fsr411_supported && (v.fsr4_models_available & (1u << Fsr4Rdna2 | 1u << Fsr4Lite));
+    if (v.upscaler == UpscalerFsr412 && !v.fsr412_supported) {
+        std::printf("Upscaler: FSR 4.1.2's models are not built (launcher); using FSR 4.1.1\n");
+        v.upscaler = UpscalerFsr411;
     }
 }
 
@@ -542,7 +556,7 @@ void Save() {
     put("light_grid_opt", flag(v.light_grid_opt));
     put("anti_aliasing", AntiAliasingName(v.anti_aliasing));
     put("texture_quality", TextureQualityName(v.texture_quality));
-    put("fsr4_model", Fsr4ModelName(v.fsr4_model));
+    put("fsr4_model", Fsr4ModelName(HasFsr4Model(v.upscaler, v.fsr4_model) ? v.fsr4_model.load() : Fsr4Auto));
     put("aspect_ratio", AspectKey(v.aspect));
     put("output_res", v.output_auto ? std::string{"auto"} : SizeText(CurrentOutput()));
     // Read by run.sh at start.
@@ -616,7 +630,7 @@ const char* PresetName(int preset) {
 
 const char* UpscalerName(int upscaler) {
     static constexpr const char* names[UpscalerCount] = {"off", "fsr3", "fsr4", "fsr411", "taa", "dlss", "fsr1",
-                                                                "fsr_amd"};
+                                                                "fsr_amd", "fsr412"};
     return names[std::clamp(upscaler, 0, UpscalerCount - 1)];
 }
 

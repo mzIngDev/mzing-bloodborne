@@ -82,6 +82,21 @@ struct Layout {
     std::size_t rows;
 };
 constexpr Layout ControlsLayout{0x4934065, 113020, 0, 6}; // "ControllSetting"
+/// The port's own page of the settings screen (scripts/option_pages.py: the Controls page with
+/// eight value rows over Defaults), in place of the Controls page when the game's file has it
+/// (BB_MENU_PAGE=1, run.sh). The Windows port's page and name (bbport_pc_menu.cpp).
+constexpr Layout PortLayout{0, 113020, 0, 8};
+constexpr const char* PortPage = "PcSettings";
+bool port_page = false;
+/// The page opener finds a page among the game's six names (their strings here, in its order):
+/// `lea rax, [rip + names]` and `cmp rdx, 6`. The movie's setup hides the game's pages, then goes
+/// on with `lea rdx, [rip + "Top"]`, the movie at [rbp-0x90].
+constexpr u64 PageNames[] = {0x49340b6, 0x4934055, 0x4934065, 0x4934075, 0x4934088, 0x493409a};
+constexpr u64 NamesSite = 0x1b20987, CountSite = 0x1b20e1e, HideSite = 0x1bdacf2;
+const u8 NamesCode[] = {0x48, 0x8d, 0x05, 0x22, 0x8f, 0x81, 0x03};
+const u8 CountCode[] = {0x48, 0x83, 0xfa, 0x06};
+const u8 HideCode[] = {0x48, 0x8d, 0x15, 0xbd, 0x93, 0xd5, 0x02};
+constexpr u64 MovieChild = 0x1adb220; ///< (out 0x60 bytes, parent, name, ...): a movie clip's object
 constexpr u32 TextName = 0xc8, TextHelp = 0xc9; // SP_menu text / SP_one-line help
 constexpr u32 TextDialog = 0xcc;                // dialog texts
 constexpr u32 ScreenSoundItem = 110001;         // "Screen/Sound" in the System menu: ours follow it
@@ -264,6 +279,7 @@ const char16_t* TextOf(u32 id) {
 // ---- The port's values the game's rows edit (ints: the list rows bind ints). ----
 enum Field : int {
     Aspect, OutputRes, Upscaler, Preset, Sharpness, ModelLod, TextureQuality, DisplayType, Fsr4Model, Fov, CameraFade,
+    ShowFps, MuteUnfocused,
     FirstEffect, FieldCount = FirstEffect + BbSettings::EffectCount
 };
 int values[FieldCount];  // what the game's rows show and change (list rows bind ints)
@@ -326,8 +342,11 @@ void Fill(const BbSettings::Values& s, int* values) {
     values[DisplayType] = std::clamp(s.display_type.load(), 0, BbSettings::Values::DisplayCount - 1);
     // The game's slider: 0..10 -> FovMin .. FovMax percent.
     values[CameraFade] = s.camera_fade ? 1 : 0;
+    values[ShowFps] = s.show_fps ? 1 : 0;
+    values[MuteUnfocused] = s.mute_unfocused ? 1 : 0;
     values[Fov] = std::clamp((s.fov - BbSettings::Values::FovMin) / BbSettings::Values::FovStep, 0, 10);
     values[Fsr4Model] = std::clamp(s.fsr4_model.load(), 0, BbSettings::Fsr4ModelCount - 1);
+    if (!BbSettings::HasFsr4Model(s.upscaler, values[Fsr4Model])) values[Fsr4Model] = BbSettings::Fsr4Auto;
     for (int e = 0; e < BbSettings::EffectCount; ++e) {
         values[FirstEffect + e] = s.effects[e];
     }
@@ -372,6 +391,7 @@ u32 exit_name = 0, exit_help = 0, exit_help_world = 0, exit_question = 0;
 void DefineTexts() {
     const u32 off = AddText("Off", "Выкл"), on = AddText("On", "Вкл");
     const std::vector<u32> toggle = {off, on};
+    const Layout& PageLayout = port_page ? PortLayout : ControlsLayout;
     const auto page = [](const char* en, const char* ru, const char* help_en, const char* help_ru,
                          const Layout& layout) {
         const u32 name = AddText(en, ru);
@@ -391,7 +411,7 @@ void DefineTexts() {
     // (SelectRow). The other patches (intros, the free camera, the debug menu), the game's own AA
     // and the FPS counter are in the overlay menu and the launcher.
     page("Display", "Изображение", "Aspect ratio, resolution and upscaler",
-         "Соотношение сторон, разрешение и апскейлер", ControlsLayout);
+         "Соотношение сторон, разрешение и апскейлер", PageLayout);
     row(Aspect, "Aspect ratio", "Соотношение сторон",
         "Wider sees more to the sides; the UI goes to the edges",
         "Шире - больше видно по бокам, интерфейс у краёв экрана",
@@ -413,7 +433,7 @@ void DefineTexts() {
         "Временной апскейлер и сглаживание",
         {off, AddText("FSR 3.1", "FSR 3.1"), AddText("FSR 4", "FSR 4"), AddText("FSR 4.1.1", "FSR 4.1.1"),
          AddText("TAA", "TAA"), AddText("DLSS", "DLSS"), AddText("FSR 1", "FSR 1"),
-         AddText("FSR 4 (AMD DLL)", "FSR 4 (DLL AMD)")},
+         AddText("FSR 4 (AMD DLL)", "FSR 4 (DLL AMD)"), AddText("FSR 4.1.2", "FSR 4.1.2")},
         Kind::Select);
     row(Preset, "Quality preset", "Пресет", "Scene resolution relative to the output",
         "Разрешение сцены относительно вывода",
@@ -426,7 +446,7 @@ void DefineTexts() {
     // bbport: the picture's tuning, the overlay menu's Display and FSR 4 model also in the game's
     // own System menu.
     page("mzing", "mzing", "Display type, camera and FSR 4.1 model",
-         "Тип экрана, камера и модель FSR 4.1", ControlsLayout);
+         "Тип экрана, камера и модель FSR 4.1", PageLayout);
     row(DisplayType, "Display type", "Экран",
         "PC monitor: darker shadows; dark monitor: brighter than TV",
         "Монитор ПК: тени темнее; тёмный монитор: ярче телевизора",
@@ -440,16 +460,30 @@ void DefineTexts() {
         "Персонажи рядом с камерой становятся прозрачными",
         toggle);
     row(Fsr4Model, "FSR 4 model", "Модель FSR 4",
-        "For the FSR 4.1.1 upscaler; INT8 RDNA2 is for the RX 6000",
-        "Для апскейлера FSR 4.1.1; INT8 RDNA2 - для RX 6000",
+        "FSR 4.1.1: FP8, INT8. FSR 4.1.2: INT8 RDNA2, INT8 Lite",
+        "FSR 4.1.1: FP8, INT8. FSR 4.1.2: INT8 RDNA2, INT8 Lite",
         {AddText("Auto", "Авто"), AddText("FP8", "FP8"), AddText("INT8", "INT8"),
          AddText("INT8 RDNA2", "INT8 RDNA2"), AddText("INT8 Lite", "INT8 Lite")},
         Kind::Select);
 
     // A seventh row on Display overflowed the layout's six: scrolling then put names next to
     // other rows' values (Sharpness next to Native AA). From Mcm190's pull request to bbport.
-    page("Detail", "Детализация", "Model and texture detail",
-         "Детализация моделей и текстур", ControlsLayout);
+    row(ShowFps, "FPS counter", "Счётчик FPS", "Frames per second in the corner",
+        "Кадры в секунду в углу экрана", toggle);
+    row(MuteUnfocused, "Mute when inactive", "Без звука в фоне", "Muted while another window is active",
+        "Без звука, пока активно другое окно", toggle);
+
+    // With six rows the detail has its own page; with eight it leads the effects'.
+    const auto effects_page = [&] {
+        page("Effects", "Эффекты", "Some effects change at once, the rest at the next load",
+             "Часть эффектов меняется сразу, остальные при загрузке", PageLayout);
+    };
+    if (port_page) {
+        effects_page();
+    } else {
+        page("Detail", "Детализация", "Model and texture detail",
+             "Детализация моделей и текстур", PageLayout);
+    }
     row(ModelLod, "Model detail", "Детализация", "Level of detail of models (after a restart)",
         "Детализация моделей (после перезапуска)",
         {AddText("Highest", "Максимальная"), AddText("Game default", "Как в игре"),
@@ -462,8 +496,7 @@ void DefineTexts() {
          AddText("Quarter", "Четверть")},
         Kind::Select);
 
-    page("Effects", "Эффекты", "Some effects change at once, the rest at the next load",
-         "Часть эффектов меняется сразу, остальные при загрузке", ControlsLayout);
+    if (!port_page) effects_page();
 
     // Short names for the game's narrow name column (BbSettings::Effects order); the help line
     // has the details.
@@ -509,6 +542,15 @@ void DefineTexts() {
             std::string(name ? name->help_ru : effect.label_ru) + (live ? "" : " (после перезапуска)");
         row(Field(FirstEffect + e), name ? name->en : effect.label, name ? name->ru : effect.label_ru,
             help_en.c_str(), help_ru.c_str(), toggle);
+    }
+    if (port_page) {
+        for (int e = 0; e < BbSettings::EffectCount; ++e) {
+            if (std::strcmp(BbSettings::Effects[e].key, "skip_intro") != 0) continue;
+            pages[1].rows.push_back({Field(FirstEffect + e), AddText("Skip intros", "Пропуск заставок"),
+                                     AddText("Skip the startup logos and intro (after a restart)",
+                                             "Пропуск логотипов и заставки при запуске (после перезапуска)"),
+                                     toggle, Kind::Toggle});
+        }
     }
     exit_name = AddText("Exit to desktop", "Выйти на рабочий стол");
     exit_help = AddText("Closes the game, as its window's close button does",
@@ -571,9 +613,24 @@ bool UpscalerAvailable(int i) {
     const auto& s = BbSettings::Get();
     return i == BbSettings::UpscalerFsr4     ? s.fsr4_supported.load()
            : i == BbSettings::UpscalerFsr411 ? s.fsr411_supported.load()
+           : i == BbSettings::UpscalerFsr412 ? s.fsr412_supported.load()
            : i == BbSettings::UpscalerDlss   ? s.dlss_supported.load()
            : i == BbSettings::UpscalerFsrAmd ? s.fsr_amd_supported.load()
                                              : true;
+}
+
+/// Whether the chosen upscaler lets a FSR 4 model be picked at all, and this one: its own, built
+/// (or in AMD's DLLs). The one in use stays listed.
+bool ModelRowShown() {
+    const int upscaler = BbSettings::Get().upscaler;
+    return BbSettings::IsFsr41(upscaler) || upscaler == BbSettings::UpscalerFsrAmd;
+}
+bool ModelAvailable(int model) {
+    const auto& s = BbSettings::Get();
+    const unsigned models = s.upscaler == BbSettings::UpscalerFsrAmd ? s.fsr_amd_models.load()
+                                                                     : s.fsr4_models_available.load();
+    return model == BbSettings::Fsr4Auto || model == values[Fsr4Model] ||
+           (BbSettings::HasFsr4Model(s.upscaler, model) && (models >> model & 1u));
 }
 
 /// Another aspect ratio chosen on the page: the resolution row gets that aspect ratio's outputs
@@ -619,6 +676,7 @@ void AddRows(void* page, const std::vector<Row>& rows) {
     using AddRow = void (PS4_SYSV_ABI*)(void*, void*, int*, void*, const int*);
     using Make = void* (PS4_SYSV_ABI*)(void*, u32, u32);
     for (const Row& row : rows) {
+        if (row.field == Fsr4Model && !ModelRowShown()) continue; // (the upscaler is on another page)
         alignas(16) u8 pair[2 * TextSize] = {};
         MakeTexts(pair, row.name, row.help);
         if (row.kind == Kind::Slider) {
@@ -649,10 +707,12 @@ void AddRows(void* page, const std::vector<Row>& rows) {
         // The resolution row: as many as the aspect ratio has (its texts are rewritten).
         const std::size_t count =
             row.field == OutputRes ? std::size_t(menu_outputs.count) : row.choices.size();
-        for (std::size_t i = 0; i < count; ++i) {
+        for (std::size_t n = 0; n < count; ++n) {
+            const std::size_t i = row.field == Upscaler ? std::size_t(BbSettings::UpscalerOrder[n]) : n;
             if (row.field == Upscaler && !UpscalerAvailable(int(i))) {
                 continue; // the list's values are the upscaler numbers, not positions
             }
+            if (row.field == Fsr4Model && !ModelAvailable(int(i))) continue;
             alignas(16) u8 value[ValueSize] = {};
             *reinterpret_cast<u32*>(value) = u32(i);
             Game<Make>(MakeText)(value + 8, TextName, row.choices[i]);
@@ -677,7 +737,7 @@ void PS4_SYSV_ABI Rows(void* page, void*) {
 template <int P>
 void* PS4_SYSV_ABI Content(void* a, void* b) {
     using Open = void* (PS4_SYSV_ABI*)(void*, void*, const char*, void*, u64, u64);
-    void* page = Game<Open>(OpenPage)(a, b, Game<const char*>(pages[P].layout->name),
+    void* page = Game<Open>(OpenPage)(a, b, port_page ? PortPage : Game<const char*>(pages[P].layout->name),
                                       reinterpret_cast<void*>(&Rows<P>), 0, 0);
     building_page = -1; // the layout's texts were looked up
     return page;
@@ -944,6 +1004,62 @@ void* PS4_SYSV_ABI ActionHook(void* menu, void* pair, void* function, void* out)
     return result;
 }
 
+/// The movie's setup has hidden the game's pages: the port's too, else it shows unset over the
+/// System menu until a page opens. As the game does it: the clip's object, its slot 1 with false,
+/// then the managed value it holds let go.
+void PS4_SYSV_ABI HidePortPage(void* movie) {
+    using Child = void (PS4_SYSV_ABI*)(void*, void*, const char*, ...);
+    alignas(16) u8 child[0x60] = {};
+    Game<Child>(MovieChild)(child, movie, PortPage);
+    auto* const* vtable = *reinterpret_cast<void** const*>(child);
+    if (!vtable) return;
+    reinterpret_cast<void (PS4_SYSV_ABI*)(void*, int)>(vtable[1])(child, 0);
+    if (child[0x48] & 0x40) {
+        void* value = *reinterpret_cast<void**>(child + 0x40);
+        auto* const* value_vtable = *reinterpret_cast<void** const*>(value);
+        reinterpret_cast<void (PS4_SYSV_ABI*)(void*, void*, u64)>(value_vtable[3])(
+            value, child + 0x30, *reinterpret_cast<u64*>(child + 0x50));
+    }
+}
+
+/// The page opener takes the port's page as a seventh and the movie's setup hides it. False, with
+/// nothing changed, when the code there is not the game's.
+bool AddPortPage(unsigned char* image, u8*& cursor) {
+    if (std::memcmp(image + NamesSite, NamesCode, sizeof(NamesCode)) ||
+        std::memcmp(image + CountSite, CountCode, sizeof(CountCode)) ||
+        std::memcmp(image + HideSite, HideCode, sizeof(HideCode))) {
+        std::printf("Game menu: unexpected code at the settings pages, six rows a page\n");
+        return false;
+    }
+    // (MapNear: rel32 reaches both ways.)
+    const auto rel32 = [](u8* at, const u8* end, const u8* target) {
+        const std::int32_t offset = std::int32_t(target - end);
+        std::memcpy(at, &offset, 4);
+    };
+    u64* names = reinterpret_cast<u64*>(cursor);
+    for (const u64 name : PageNames) *names++ = image_base + name;
+    *names++ = reinterpret_cast<u64>(PortPage);
+    rel32(image + NamesSite + 3, image + NamesSite + 7, cursor);
+    image[CountSite + 3] = u8(std::size(PageNames) + 1);
+    // lea rdi, [rbp-0x90]; movabs rax, HidePortPage; call rax; lea rdx, [rip + "Top"]; jmp back
+    u8* thunk = reinterpret_cast<u8*>(names);
+    u8* p = thunk;
+    for (const u8 b : {0x48, 0x8d, 0xbd, 0x70, 0xff, 0xff, 0xff, 0x48, 0xb8}) *p++ = b;
+    void* const hide = reinterpret_cast<void*>(&HidePortPage);
+    std::memcpy(p, &hide, 8);
+    p += 8;
+    for (const u8 b : {0xff, 0xd0, 0x48, 0x8d, 0x15}) *p++ = b;
+    rel32(p, p + 4, image + PageNames[0]);
+    p += 4;
+    *p++ = 0xe9;
+    rel32(p, p + 4, image + HideSite + sizeof(HideCode));
+    image[HideSite] = 0xe9;
+    rel32(image + HideSite + 1, image + HideSite + 5, thunk);
+    image[HideSite + 5] = image[HideSite + 6] = 0x90;
+    cursor += 128;
+    return true;
+}
+
 /// `jmp hook` at the function (via a near thunk); its moved prologue + `jmp` back is the original.
 bool Detour(unsigned char* image, u64 va, const u8* prologue, std::size_t length, void* hook,
             void** original, u8*& cursor) {
@@ -1000,6 +1116,8 @@ void PatchImage(unsigned char* image, std::uint64_t size) {
         std::printf("Game menu: no memory near the image, the port's pages are off\n");
         return;
     }
+    u8* cursor = stubs;
+    port_page = bb_env_on("BB_MENU_PAGE") && AddPortPage(image, cursor);
     DefineTexts();
     for (const Page& p : pages) {
         for (const Row& r : p.rows) {
@@ -1014,7 +1132,6 @@ void PatchImage(unsigned char* image, std::uint64_t size) {
     for (int f = 0; f < FieldCount; ++f) {
         default_bytes[f] = u8(default_values[f]);
     }
-    u8* cursor = stubs;
     // The lookup first: the menu hook only acts once it has seen the Screen/Sound text.
     const bool ok =
         Detour(image, MsgLookup, MsgLookupPrologue, sizeof(MsgLookupPrologue),
@@ -1032,8 +1149,8 @@ void PatchImage(unsigned char* image, std::uint64_t size) {
         action_original = nullptr;
     }
     mprotect(stubs, page, PROT_READ | PROT_EXEC);
-    std::printf("Game menu: %s (%zu pages in System)\n", ok ? "the port's pages are in" : "hooks failed, off",
-                pages.size());
+    std::printf("Game menu: %s (%zu pages in System, up to %zu rows)\n",
+                ok ? "the port's pages are in" : "hooks failed, off", pages.size(), pages[0].layout->rows);
 }
 
 
@@ -1094,6 +1211,8 @@ void Poll() {
     s.texture_quality = std::clamp(now_values[TextureQuality], 0, BbSettings::TqCount - 1);
     s.display_type = std::clamp(now_values[DisplayType], 0, BbSettings::Values::DisplayCount - 1);
     s.camera_fade = now_values[CameraFade] != 0;
+    s.show_fps = now_values[ShowFps] != 0;
+    s.mute_unfocused = now_values[MuteUnfocused] != 0;
     s.fov = BbSettings::Values::FovMin + std::clamp(now_values[Fov], 0, 10) * BbSettings::Values::FovStep;
     s.fsr4_model = std::clamp(now_values[Fsr4Model], 0, BbSettings::Fsr4ModelCount - 1);
     for (int e = 0; e < BbSettings::EffectCount; ++e) {

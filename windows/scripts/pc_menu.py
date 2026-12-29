@@ -458,6 +458,7 @@ BUTTON_ROW_DEPTH, LAST_ROW_DEPTH, STATUS_DEPTH, TITLE_DEPTH = 110, 101, 53, 117
 FRAME_ROWS_END = (14, 25)            # in the frame: the side ornament and separator under the rows
 FRAME_BOTTOM = (33, 49)              # ... the lower separator and bottom ornament
 FRAME_BACKGROUND = 41
+DIM_DEPTH = 1                        # in the page: the screen dimming
 DROPDOWN_BACK = 80                   # the dropdown list's frame: its background at depth 1
 # Between the two separators the Controls page has its button row, not used here: the part of
 # that band left out (one row's height stays, above the help bar's own line).
@@ -580,6 +581,7 @@ def page_sprites(data, sprites, title_chars, frame_char, page_char, title_ids):
             if char == FRAME:
                 body[:] = set_place(code, body, character=frame_char)
     shift(page, STATUS_DEPTH, grown)
+    shift(page, DIM_DEPTH, grown / 2)  # the screen dimming stays put (pc_pages centres the page)
     used = {place_depth(code, body) for code, body in page if is_place(code)}
     free = iter(d for d in range(LAST_ROW_DEPTH + 1, 1000) if d not in used)
     for row in range(6, ROWS):

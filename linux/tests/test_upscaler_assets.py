@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'launcher'))
-from bbport_assets import fsr411_problem
+from bbport_assets import fsr411_problem, fsr412_problem
 
 
 class UpscalerAssetsTests(unittest.TestCase):
@@ -39,3 +39,11 @@ class UpscalerAssetsTests(unittest.TestCase):
             self.assertIn('initializer.bin', fsr411_problem(root, '1920x1080', 1))
             (folder / 'initializer.bin').write_bytes(bytes(131072))
             self.assertIsNone(fsr411_problem(root, '1920x1080', 1))
+
+    def test_fsr412_needs_one_of_its_models(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.assertIn('navi2/t1080_m0/initializer.bin', fsr412_problem(root))
+            (root / 'lite' / 't1080_m0').mkdir(parents=True)
+            (root / 'lite' / 't1080_m0' / 'initializer.bin').write_bytes(bytes(8))
+            self.assertIsNone(fsr412_problem(root))

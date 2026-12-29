@@ -142,7 +142,8 @@ GRAPHICS = [
     ]),
     GroupSpec('Upscaler', 'Stored in bbport.ini; in game, change it in the menu (Insert or L3+R3)', [
         Option('upscaler', 'Upscaler', '', 'combo', choices={
-            'linux': [('fsr4', 'FSR 4'), ('fsr411', 'FSR 4.1.1'), ('fsr3', 'FSR 3'), ('dlss', 'DLSS (NVIDIA RTX)'),
+            'linux': [('fsr4', 'FSR 4'), ('fsr412', 'FSR 4.1.2'), ('fsr411', 'FSR 4.1.1'),
+                      ('fsr3', 'FSR 3'), ('dlss', 'DLSS (NVIDIA RTX)'),
                       ('taa', 'TAA (native anti-aliasing)'), ('off', 'Off')],
             'windows': [('dlss', 'DLSS (NVIDIA GeForce RTX)'), ('fsr4', 'FSR 4 (best quality)'),
                         ('fsr412', 'FSR 4.1.2 (experimental)'), ('fsr411', 'FSR 4.1.1 (experimental)'),
@@ -153,10 +154,10 @@ GRAPHICS = [
                'FidelityFX source), about 30 MB, into the fsr4_shaders folder of the port.', 'tool', platforms=WINDOWS),
         Option('fsr4vk', 'FSR 4.1.1 (experimental)', 'Download fsr4vk here. AMD DX12 is included.', 'tool',
                platforms=WINDOWS),
-        Action('FSR 4.1.1 from your DLL', 'From amd_fidelityfx_upscaler_dx12.dll 4.1.x (OptiScaler\'s FSR4_LATEST, or a '
+        Action('FSR 4.1.1 and 4.1.2 from your AMD files', 'From amd_fidelityfx_upscaler_dx12.dll 4.1.x (OptiScaler\'s FSR4_LATEST, or a '
                'game with FSR 4.1); 4.1.2 also takes the AMD driver (Adrenalin .exe or amdxcffx64.dll). Needs '
                'GE-Proton 10+, Proton Experimental or Proton-CachyOS; 2 to 5 minutes. Press again to cancel',
-               [('fsr411_dll', 'Choose DLL…'), ('fsr412_driver', 'Driver file (4.1.2)…')], LINUX),
+               [('fsr411_dll', 'DLL (4.1.1)…'), ('fsr412_driver', 'Driver file (4.1.2)…')], LINUX),
         Option('dlss_library', 'DLSS: NVIDIA\'s library', '', 'tool', platforms=LINUX),
         Option('preset', 'Preset', '', 'combo', choices=PRESETS),
         Option('sharpen', 'Sharpening (RCAS)', "Without an upscaler too: over the game's AA or FXAA"),

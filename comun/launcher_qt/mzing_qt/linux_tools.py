@@ -274,10 +274,13 @@ class LinuxTools(PadTest):
             self.say(ptr("Ещё нужна DLL FSR 4.1.x: выберите amd_fidelityfx_upscaler_dx12.dll"), 8)
             upscaler = self.choose_dll(ptr("DLL апскейлера AMD (amd_fidelityfx_upscaler_dx12.dll)"))
         if upscaler:
-            self.start_fsr411(driver, upscaler)
+            self.start_fsr411(driver, upscaler, 'fsr412')
 
-    def start_fsr411(self, first, second):
-        ptr = self.port.tr
+    def start_fsr411(self, first, second, choice='fsr411'):
+        """`choice`: the upscaler selected once built (fsr412: from the driver's file)."""
+        def ptr(text):
+            text = self.port.tr(text)
+            return text.replace('4.1.1', '4.1.2') if choice == 'fsr412' else text
         command, env = self.port.fsr411_build_command(first, second)
         self.window.log.appendPlainText(ptr("\n— сборка FSR 4.1.1 из {} —\n").format(first))
         self.window.play.setEnabled(False)
@@ -300,10 +303,10 @@ class LinuxTools(PadTest):
             self.window.play.setEnabled(self.window.process is None and self.backend.game_found())
             self.window.log.appendPlainText(ptr("— сборка FSR 4.1.1 завершилась (код {}) —\n").format(code))
             if code == 0:
-                self.backend.set('ini', 'upscaler', 'fsr411')
+                self.backend.set('ini', 'upscaler', choice)
                 combo = self.window.combos.get('upscaler')
                 if combo is not None:
-                    combo.choose('fsr411')
+                    combo.choose(choice)
                 self.say(ptr("FSR 4.1.1 собран и выбран"), 8)
             elif cancelled[0]:
                 self.say(ptr("Сборка FSR 4.1.1 отменена"))

@@ -103,6 +103,7 @@ What players and the launchers set. The menu, bbport.ini and the launcher write 
 | `BB_GAMEPAD` | =SDL GUID or part of the name: the controller to use (the launcher's) |
 | `BB_GAME_DIR` | the game's folder (with eboot.bin) |
 | `BB_GAME_MENU` | =0: no port pages in the game's System menu |
+| `BB_MENU_PAGE` | =1: the game's settings screen has the page of nine rows for the port's pages (set by run.sh) |
 | `BB_GAMMA` | =N (default 1): the game's display gamma scaled by N; above 1 darker (e.g. 1.15) |
 | `BB_GESTURES_NO_MOTION` | =1: the gestures menu without the motion-control icons (Dommo's mod; the launcher's switch) |
 | `BB_GPU_ID` | =N: the GPU to use, by Vulkan index (the launcher's) |

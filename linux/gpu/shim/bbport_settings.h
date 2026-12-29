@@ -14,16 +14,26 @@ namespace BbSettings {
 
 enum Upscaler : int { UpscalerOff = 0, UpscalerFsr3 = 1, UpscalerFsr4 = 2, UpscalerFsr411 = 3,
                       UpscalerTaa = 4, UpscalerDlss = 5, UpscalerFsr1 = 6, UpscalerFsrAmd = 7,
+                      UpscalerFsr412 = 8,
                       UpscalerCount };
+/// The menus' order: the FSR versions next to each other (the enum's are in the order they came).
+inline constexpr std::array<int, UpscalerCount> UpscalerOrder{
+    UpscalerOff, UpscalerFsr3, UpscalerFsr4, UpscalerFsr411, UpscalerFsr412,
+    UpscalerFsrAmd, UpscalerDlss, UpscalerFsr1, UpscalerTaa};
 /// FSR 1 (EASU + RCAS): spatial, no history or motion vectors; the cheapest (weak GPUs). The game's
 /// post runs at the scene size and the finished frame is upscaled.
 inline bool IsSpatial(int upscaler) {
     return upscaler == UpscalerFsr1;
 }
-/// FSR 4 v07, FSR 4.1.1 or AMD's own FSR DLLs (upscale/vk_fsr_amd): the same inputs, settings and
+/// The replays of AMD's FSR 4.1 models (upscale/fsr411): 4.1.1's (FP8, INT8) and 4.1.2's (INT8
+/// RDNA2, INT8 Lite).
+inline bool IsFsr41(int upscaler) {
+    return upscaler == UpscalerFsr411 || upscaler == UpscalerFsr412;
+}
+/// FSR 4 v07, FSR 4.1.1, FSR 4.1.2 or AMD's own FSR DLLs (upscale/vk_fsr_amd): the same inputs, settings and
 /// placement in the frame.
 inline bool IsFsr4(int upscaler) {
-    return upscaler == UpscalerFsr4 || upscaler == UpscalerFsr411 || upscaler == UpscalerFsrAmd;
+    return upscaler == UpscalerFsr4 || IsFsr41(upscaler) || upscaler == UpscalerFsrAmd;
 }
 enum Preset : int { NativeAA = 0, Quality, Balanced, Performance, UltraPerformance, PresetCount };
 /// Frame generation (upscale/vk_frame_generation): frames made between two of the game's.
@@ -109,6 +119,11 @@ enum Fsr4Model : int {
     Fsr4Auto = 0, Fsr4Fp8 = 1, Fsr4Int8 = 2, Fsr4Rdna2 = 3, Fsr4Lite = 4, Fsr4ModelCount
 };
 const char* Fsr4ModelName(int model);
+/// Whether the upscaler has the model: each FSR 4.1 version only its own, AMD's DLLs all of them.
+inline bool HasFsr4Model(int upscaler, int model) {
+    return model == Fsr4Auto || !IsFsr41(upscaler) ||
+           (model >= Fsr4Rdna2) == (upscaler == UpscalerFsr412);
+}
 /// SSR changes resource dimensions: the complete patch must precede construction.
 inline constexpr bool IsHotEffect(int effect) {
     return effect >= 0 && effect < 8 && effect != 6;
@@ -266,7 +281,7 @@ struct Values {
     std::atomic<int> frame_gen_now{0};
     /// Why FSR 4 cannot run (assets, device features), or null. Set by the renderer.
     std::atomic<const char*> fsr4_problem{nullptr};
-    std::atomic<bool> fsr4_supported{false}, fsr411_supported{false};
+    std::atomic<bool> fsr4_supported{false}, fsr411_supported{false}, fsr412_supported{false};
     /// AMD's FSR DLLs (Windows) were found and loaded; the provider they run (for the menu).
     std::atomic<bool> fsr_amd_supported{false};
     std::atomic<const char*> fsr_amd_provider{nullptr};
@@ -304,6 +319,8 @@ MenuLanguage MenuLanguageFromCode(const char* code);
 void Load();
 /// Checks the loaded choice before the first frame; unsupported FSR 4 uses FSR 3.1.
 void ConfigureUpscalerSupport(bool fsr4, bool fsr411);
+/// Once fsr4_models_available is known: FSR 4.1.2 without its models built falls back to 4.1.1.
+void ConfigureFsr412Support();
 /// After device creation: whether AMD's FSR DLLs loaded; that choice falls back to FSR 3.1 without.
 void ConfigureFsrAmdSupport(bool available);
 /// After device creation: DLSS availability; a DLSS setting falls back to FSR 3.1 without it.

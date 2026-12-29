@@ -58,6 +58,7 @@ TemporalUpscaler::TemporalUpscaler(const Instance& instance_, Scheduler& schedul
     BbSettings::ConfigureUpscalerSupport(instance.IsFsr4Int8Supported(),
                                          instance.IsFsr411Supported());
     fsr4 = std::make_unique<Fsr4Upscaler>(instance, scheduler);
+    BbSettings::ConfigureFsr412Support();
     BbSettings::ConfigureFsrAmdSupport(fsr4->AmdAvailable());
     frame_generation = std::make_unique<FrameGeneration>(instance, scheduler);
     {
@@ -705,7 +706,8 @@ void TemporalUpscaler::RunScaled() {
         static constexpr const char* Labels[BbSettings::UpscalerCount] = {
             "upscaler RunScaled (off)",     "upscaler RunScaled (FSR 3.1)", "upscaler RunScaled (FSR 4)",
             "upscaler RunScaled (FSR 4.1.1)", "upscaler RunScaled (TAA)",   "upscaler RunScaled (DLSS)",
-            "upscaler RunScaled (FSR 1)",   "upscaler RunScaled (FSR 4, AMD's DLL)"};
+            "upscaler RunScaled (FSR 1)",   "upscaler RunScaled (FSR 4, AMD's DLL)",
+            "upscaler RunScaled (FSR 4.1.2)"};
         const int chosen = BbSettings::Get().upscaler;
         const char* label = chosen >= 0 && chosen < BbSettings::UpscalerCount ? Labels[chosen]
                                                                                 : "upscaler RunScaled";

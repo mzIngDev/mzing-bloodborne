@@ -103,17 +103,18 @@ void ProblemText(const char* text) {
 bool UpscalerSection(BbSettings::Values& s) {
     ImGui::SeparatorText(BbSettings::MenuText("Temporal upscaler", "Временной апскейлер"));
     const char* upscalers[] = {
-        BbSettings::MenuText("Off", "Выкл"), "FSR 3.1", "FSR 4 (INT8)", "FSR 4.1.x",
+        BbSettings::MenuText("Off", "Выкл"), "FSR 3.1", "FSR 4 (INT8)", "FSR 4.1.1",
         BbSettings::MenuText("TAA (native anti-aliasing)", "TAA (нативное сглаживание)"),
         "DLSS (NVIDIA RTX)", BbSettings::MenuText("FSR 1 (spatial, weak GPUs)", "FSR 1 (пространственный, слабые GPU)"),
-        BbSettings::MenuText("FSR 4 (AMD's DLL)", "FSR 4 (DLL AMD)")};
+        BbSettings::MenuText("FSR 4 (AMD's DLL)", "FSR 4 (DLL AMD)"), "FSR 4.1.2"};
     static_assert(sizeof(upscalers) / sizeof(upscalers[0]) == BbSettings::UpscalerCount);
     static const char* later[] = {"XeSS"};
     int upscaler = s.upscaler;
     if (ImGui::BeginCombo(BbSettings::MenuText("Upscaler", "Апскейлер"), upscalers[upscaler])) {
-        for (int i = 0; i < BbSettings::UpscalerCount; ++i) {
+        for (const int i : BbSettings::UpscalerOrder) {
             const bool supported = i == BbSettings::UpscalerFsr4     ? s.fsr4_supported.load()
                                    : i == BbSettings::UpscalerFsr411 ? s.fsr411_supported.load()
+                                   : i == BbSettings::UpscalerFsr412 ? s.fsr412_supported.load()
                                    : i == BbSettings::UpscalerDlss   ? s.dlss_supported.load()
                                    : i == BbSettings::UpscalerFsrAmd ? s.fsr_amd_supported.load()
                                                                      : true;
@@ -126,6 +127,10 @@ bool UpscalerSection(BbSettings::Values& s) {
                 ImGui::SameLine();
                 ImGui::TextDisabled("%s", BbSettings::MenuText("— AMD's DLLs not found",
                                                          "— нет DLL AMD"));
+            } else if (!supported && i == BbSettings::UpscalerFsr412 && s.fsr411_supported) {
+                ImGui::SameLine();
+                ImGui::TextDisabled("%s", BbSettings::MenuText("— not built (launcher)",
+                                                         "— не собрана (лаунчер)"));
             } else if (!supported) {
                 ImGui::SameLine();
                 ImGui::TextDisabled("%s", BbSettings::MenuText("— not supported by this GPU",
@@ -141,7 +146,7 @@ bool UpscalerSection(BbSettings::Values& s) {
         }
         ImGui::EndCombo();
     }
-    if (s.upscaler == BbSettings::UpscalerFsr411 || s.upscaler == BbSettings::UpscalerFsrAmd) {
+    if (BbSettings::IsFsr41(s.upscaler) || s.upscaler == BbSettings::UpscalerFsrAmd) {
         // The FSR 4.1 model: those whose asset sets are built (tools/fsr4cap: the 4.1.1 DLL, AMD's
         // driver DLL for the 4.1.2 ones) and the GPU runs, or those AMD's DLLs hold (fsr_amd: FP8
         // needs FP8 matrices); switched on the fly (FSR 3.1 while the new one is built).
@@ -151,9 +156,11 @@ bool UpscalerSection(BbSettings::Values& s) {
                 : BbSettings::MenuText("Auto (by the GPU)", "Авто (по видеокарте)"),
             "FP8", "INT8", "INT8 RDNA2", "INT8 Lite"};
         const unsigned available = amd ? s.fsr_amd_models.load() : s.fsr4_models_available.load();
-        const int model = std::clamp(s.fsr4_model.load(), 0, BbSettings::Fsr4ModelCount - 1);
+        const int chosen = std::clamp(s.fsr4_model.load(), 0, BbSettings::Fsr4ModelCount - 1);
+        const int model = BbSettings::HasFsr4Model(s.upscaler, chosen) ? chosen : BbSettings::Fsr4Auto;
         if (ImGui::BeginCombo(BbSettings::MenuText("FSR 4 model", "Модель FSR 4"), models[model])) {
             for (int i = 0; i < BbSettings::Fsr4ModelCount; ++i) {
+                if (!BbSettings::HasFsr4Model(s.upscaler, i)) continue;
                 const bool usable = i == BbSettings::Fsr4Auto || (available >> i & 1u);
                 ImGui::BeginDisabled(!usable);
                 if (ImGui::Selectable(models[i], i == model)) {
@@ -229,6 +236,14 @@ bool UpscalerSection(BbSettings::Values& s) {
                 "amd_fidelityfx_upscaler_vk.dll рядом с игрой или в BB_FFX_DIR). Модель они "
                 "выбирают сами (в том числе из драйвера AMD); на других видеокартах это может "
                 "быть FSR 3.1."));
+        } else if (s.upscaler == BbSettings::UpscalerFsr412) {
+            Hint(BbSettings::MenuText(
+                "FSR 4.1.2: AMD's two newer models, INT8 RDNA2 (RX 6000) and INT8 Lite (Steam Deck, "
+                "APUs: faster, softer), reproduced in Vulkan. Built from AMD's driver file in the "
+                "launcher.",
+                "FSR 4.1.2: две новые модели AMD, INT8 RDNA2 (RX 6000) и INT8 Lite (Steam Deck, APU: "
+                "быстрее, мягче), воспроизведённые в Vulkan. Собираются в лаунчере из файла "
+                "драйвера AMD."));
         } else if (s.upscaler == BbSettings::UpscalerFsr411) {
             Hint(BbSettings::MenuText(
                 "FSR 4.1.1: the model from AMD's 4.1.1 DLL, reproduced in Vulkan (output matches "

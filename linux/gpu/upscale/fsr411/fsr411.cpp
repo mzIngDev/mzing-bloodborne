@@ -335,6 +335,9 @@ const Rules* Choose(const std::string& dir, const Features& f) {
     if (wanted == "navi2" && Built(dir, kNavi2)) return Navi2(dir);
     if (wanted == "lite" && Built(dir, kLite)) return &kLite;
     if (wanted == "int8" && Built(dir, kInt8)) return Int8(dir);
+    // FSR 4.1.2 (upscaler=fsr412) with only one of its models built: that one.
+    if (wanted == "navi2" && Built(dir, kLite)) return &kLite;
+    if (wanted == "lite" && Built(dir, kNavi2)) return Navi2(dir);
     // Auto (or a model not built): FP8 with FP8 matrices, else INT8. (Not yet the 4.1.2 models as
     // AMD's driver picks them: the Lite model drew garbage on a Steam Deck, 2026-10-23.)
     if (fp8) return &kFp8;
@@ -1029,6 +1032,11 @@ const std::string& Upscaler::Error() const noexcept {
 
 const char* Upscaler::ModelName() const {
     return impl->rules->name;
+}
+
+const char* Upscaler::Version() const {
+    const std::string_view folder = impl->rules->folder;
+    return folder == kNavi2.folder || folder == kLite.folder ? "4.1.2" : "4.1.1";
 }
 
 std::string Upscaler::Describe() const {

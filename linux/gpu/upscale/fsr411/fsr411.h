@@ -83,6 +83,8 @@ public:
     [[nodiscard]] std::string Describe() const;
     /// The model's name ("INT8 (RDNA2)"), static.
     [[nodiscard]] const char* ModelName() const;
+    /// The FSR version the running model is from: "4.1.1" or "4.1.2".
+    [[nodiscard]] const char* Version() const;
 
 private:
     struct Impl;

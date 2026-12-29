@@ -51,8 +51,9 @@ done
 printf '%s%s %s %s\n' "$(git rev-parse --short=8 HEAD)" "$(git diff --quiet HEAD || echo -modified)" \
     "$(git rev-parse --abbrev-ref HEAD)" "$(date -u +%Y-%m-%d)" > "$d/BUILD"
 cp -r scripts patches extras fsr4_shaders launcher assets "$d/"
-# Rebirth at the Doll is the Windows port's (scripts/doll_rebirth.py).
-cp ../windows/scripts/{rebirth,esd,quit_menu,hud_layout}.py "$d/scripts/"
+# Rebirth at the Doll and the settings page of nine rows are the Windows port's
+# (scripts/doll_rebirth.py, scripts/option_pages.py).
+cp ../windows/scripts/{rebirth,esd,quit_menu,hud_layout,pc_menu}.py "$d/scripts/"
 # Offline Chalice Glyphs: the catalog, with its license.
 mkdir -p "$d/data/local_chalice"
 cp ../windows/data/local_chalice/{catalog.bin,LICENSE-BB.Chalices.Reborn.txt} "$d/data/local_chalice/"
