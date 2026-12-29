@@ -3,6 +3,7 @@
 #include "fsr4cap.c"
 #undef main
 #include "ffx_framegeneration.h"
+#include <math.h>
 int main(int argc, char** argv) {
     char p[MAX_PATH]; GetModuleFileNameA(NULL, p, MAX_PATH); strcpy(strrchr(p, '\\') + 1, "fsr4cap.log");
     freopen(p, "w", stdout); setvbuf(stdout, NULL, _IONBF, 0); *stderr = *stdout;
@@ -51,11 +52,13 @@ int main(int argc, char** argv) {
         rc = ffx.Configure(&context, &g.header); if (rc) { printf("configure %d\n", (int)rc); return 1; }
         struct ffxDispatchDescFrameGenerationPrepareV2 q = {0}; q.header.type = FFX_API_DISPATCH_DESC_TYPE_FRAMEGENERATION_PREPARE_V2;
         q.commandList = list; q.frameID = f; q.flags = g.flags; q.renderSize.width = rw; q.renderSize.height = rh;
-        q.motionVectorScale.x = q.motionVectorScale.y = 1; if (!getenv("MLFG_STILL")) { q.jitterOffset.x = 0.25f * (f % 4) - 0.375f; q.jitterOffset.y = 0.125f; }
+        q.motionVectorScale.x = q.motionVectorScale.y = 1; // no jitter: scene.py has none
         q.frameTimeDelta = 16.6f; q.reset = f == 0; q.cameraNear = 0.05f; q.cameraFar = 3000; q.cameraFovAngleVertical = 0.75f; q.viewSpaceToMetersFactor = 1;
         q.depth = Resource(depth, FFX_API_SURFACE_FORMAT_R32_FLOAT, FFX_API_RESOURCE_STATE_COMPUTE_READ);
         q.motionVectors = Resource(motion, FFX_API_SURFACE_FORMAT_R16G16_FLOAT, FFX_API_RESOURCE_STATE_COMPUTE_READ);
-        q.cameraUp[1] = q.cameraRight[0] = q.cameraForward[2] = 1; if (!getenv("MLFG_STILL")) q.cameraPosition[0] = 0.1f * f;
+        q.cameraUp[1] = q.cameraRight[0] = q.cameraForward[2] = 1; { // scene.py's pan as the camera's own movement (its background's depth is 0.995, 9.967 away)
+            float right = 2 * 24.f / ow * 9.967f * tanf(0.375f) * ow / oh, down = 2 * 6.f / oh * 9.967f * tanf(0.375f);
+            q.cameraPosition[0] = right * f; q.cameraPosition[1] = -down * f; }
         rc = ffx.Dispatch(&context, &q.header); if (rc) { printf("prepare %d\n", (int)rc); return 1; }
         CaptureMark("generate");
         struct ffxDispatchDescFrameGeneration d = {0}; d.header.type = FFX_API_DISPATCH_DESC_TYPE_FRAMEGENERATION;

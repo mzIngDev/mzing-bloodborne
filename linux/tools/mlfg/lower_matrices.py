@@ -10,25 +10,28 @@ FP8 already emulated in FP16 (DXIL_SPIRV_CONFIG=wmma_rdna3_workaround). The resu
 of 32, 16-bit storage, FP16, VK_VALVE_shader_mixed_float_dot_product and VK_AMD_shader_ballot
 (RADV has both from RDNA2 on).
 
-A matrix becomes an array of this invocation's share of it. With s the invocation's number in the
-subgroup, lane = s % 16 and half = s / 16:
-  use A (left):   row `lane`:                        [k] -> (lane, k), 16 elements
-  use B (right):  one of the half's columns:         [k] -> (k, half * 8 + lane % 8), 16 elements
-  accumulator:    row `lane` in the half's columns:  [c] -> (lane, half * 8 + c), 8 elements
-A product is then 8 sums of 8 two-element dot products, B's pairs taken from the 8 lanes around,
-which RDNA does inside the instruction (DPP8). The shaders only go through elements
-by OpCooperativeMatrixLengthKHR, each on its own, so any share of a matrix does.
+A matrix becomes an array of this invocation's share of it, 8 elements. With s the invocation's number
+in the subgroup, lane = s % 16, half = s / 16 and part = (half ^ lane / 8) * 8:
+  use A (left):   half of row `lane`:                [k] -> (lane, part + k)
+  use B (right):  half of one of the half's columns: [k] -> (part + k, half * 8 + lane % 8)
+  accumulator:    row `lane` in the half's columns:  [c] -> (lane, half * 8 + c)
+A product is 8 sums of 8 two-element dot products: 4 of this invocation's part of the row with the
+same part of the columns, which the 8 lanes around hold (RDNA takes them inside the instruction,
+DPP8), and 4 of the other part, which s ^ 16 holds of the row and s ^ 8 of the column. So every
+element is read from memory once. The shaders only go through elements by
+OpCooperativeMatrixLengthKHR, each on its own, so any share of a matrix does.
 
 The driver must not merge what two products take of the same matrix: the 64 values would stay in
-registers between them, and they do not fit. So the loads are volatile (four words at a time, as
-nothing merges them either), and a matrix used again is first "changed" with a zero that the
-driver cannot see (after the constants' data in the CsTensorSizes block, from OPAQUE_ZERO on).
+registers between them, and they do not fit. So every load's address, and a matrix used again, is
+first "changed" with a zero that the driver cannot see (after the constants' data in the
+CsTensorSizes block, vec4 OPAQUE_ZERO) times a number of its own. (Volatile loads would do for the
+addresses, but they skip the GPU's first cache.)
 """
 import re
 import subprocess
 import sys
 
-LENGTH = {0: 16, 1: 16, 2: 8}  # by the matrix's use: A, B, accumulator
+LENGTH = {0: 8, 1: 8, 2: 8}  # by the matrix's use: A, B, accumulator
 OPAQUE_ZERO = 91  # the block's last vec4
 SIZE = {'float': 4, 'half': 2, 'uchar': 1}
 
@@ -130,9 +133,11 @@ def lower(text):
         return helpers[key]
 
     def place(emit):
+        """The lane, the half's first column and the first element of the part."""
         s = emit('OpLoad', '%uint', '%lm_SubgroupInvocation')
-        half = emit('OpShiftRightLogical', '%uint', s, number(4))
-        return emit('OpBitwiseAnd', '%uint', s, number(15)), emit('OpShiftLeftLogical', '%uint', half, number(3))
+        first = emit('OpBitwiseAnd', '%uint', emit('OpShiftRightLogical', '%uint', s, number(1)), number(8))
+        part = emit('OpBitwiseAnd', '%uint', emit('OpBitwiseXor', '%uint', first, s), number(8))
+        return emit('OpBitwiseAnd', '%uint', s, number(15)), first, part
 
     def element(emit, pointer, variable, size, base, stride, layout, row, column, width):
         """The pointer to (row, column) of a matrix at byte `base`."""
@@ -145,32 +150,31 @@ def lower(text):
         return emit('OpAccessChain', pointer, variable, *([] if workgroup else [number(0)]), at)
 
     def words(emit, variable, at, type_, component):
-        """The 16 elements that follow byte `at` of a storage buffer, by 16-byte loads."""
-        name = f'%lm_{variable[1:]}_v4uint'
-        if (variable, 'v4uint') not in views:
-            view(variable, 'v4uint')
-        vectors = SIZE[component] * 16 // 16
+        """The 8 elements that follow byte `at` of a storage buffer, by 16-byte loads."""
+        vector = f'v{2 * SIZE[component]}uint'
+        name = f'%lm_{variable[1:]}_{vector}'
+        if (variable, vector) not in views:
+            view(variable, vector)
         at = emit('OpShiftRightLogical', '%uint', at, number(2))
-        loaded = []
-        for i in range(vectors):
-            p = emit('OpAccessChain', f'{name}_e', name, number(0), emit('OpIAdd', '%uint', at, number(4 * i)))
-            loaded.append(emit('OpLoad', '%v4uint', p, 'Volatile|NonPrivatePointer'))
+        count = 2 * SIZE[component]  # words
+        p = emit('OpAccessChain', f'{name}_e', name, number(0), at)
+        loaded = emit('OpLoad', '%v4uint' if count == 4 else '%v2uint', p, 'NonPrivatePointer')
         per_word = 4 // SIZE[component]
         elements = []
-        for i in range(4 * vectors):
-            word = emit('OpCompositeExtract', '%uint', loaded[i // 4], str(i % 4))
-            vector = emit('OpBitcast', f'%v{per_word}{component}', word)
+        for i in range(count):
+            vector = emit('OpBitcast', f'%v{per_word}{component}', emit('OpCompositeExtract', '%uint', loaded, str(i)))
             elements += [emit('OpCompositeExtract', f'%{component}', vector, str(e)) for e in range(per_word)]
         return emit('OpCompositeConstruct', type_, *elements)
 
     def coordinates(emit, use):
-        lane, first = place(emit)
-        if use == 0:
-            return [(lane, number(k)) for k in range(16)]
+        lane, first, part = place(emit)
         if use == 2:
             return [(lane, emit('OpIAdd', '%uint', first, number(c))) for c in range(8)]
+        inner = [emit('OpIAdd', '%uint', part, number(k)) for k in range(8)]
+        if use == 0:
+            return [(lane, k) for k in inner]
         column = emit('OpIAdd', '%uint', first, emit('OpBitwiseAnd', '%uint', lane, number(7)))
-        return [(number(k), column) for k in range(16)]
+        return [(k, column) for k in inner]
 
     def memory(pointer):
         """(variable, name of its byte offset, instructions for it, bytes per pointer element)."""
@@ -247,10 +251,11 @@ def lower(text):
                 raw = '%uint' if chain and chain == '%_ptr_Workgroup_uint' else f'%{component}'
                 operands = [] if not storage else ['NonPrivatePointer']
                 if load and storage and use == layout and use < 2:
-                    lane, first = place(emit)
-                    major = lane if use == 0 else emit('OpIAdd', '%uint', first, emit('OpBitwiseAnd', '%uint', lane, number(7)))
-                    return words(emit, variable, emit('OpIAdd', '%uint', base, emit('OpIMul', '%uint', major, step)),
-                                 type_, component)
+                    row, column = coordinates(emit, use)[0]
+                    major, minor = (row, column) if use == 0 else (column, row)
+                    at = emit('OpIAdd', '%uint', base, emit('OpIMul', '%uint', major, step))
+                    at = emit('OpIAdd', '%uint', at, emit('OpIMul', '%uint', minor, number(SIZE[component])))
+                    return words(emit, variable, at, type_, component)
                 if load:
                     values = []
                     for row, column in coordinates(emit, use):
@@ -268,6 +273,11 @@ def lower(text):
 
             key = (load, type_, variable, layout, unit)
             if load:
+                if storage and use == layout and use < 2:
+                    copies += 1
+                    out += [f'{result}_z = OpIMul %uint %lm_hidden {number(copies)}',
+                            f'{result}_o = OpIAdd %uint {offset} {result}_z']
+                    offset = f'{result}_o'
                 out.append(f'{result} = OpFunctionCall {type_} '
                            f'{function(key, type_, ["%uint", "%uint"], body)} {offset} {stride}')
             else:
@@ -283,26 +293,28 @@ def lower(text):
             again = uses[args[2]] > 1 or source not in ('OpCooperativeMatrixLoadKHR', 'OpFunctionCall')
             if again:
                 copies += 1
-                shift = number(copies % 32)
                 hidden = new('h')
-                out.append(f'{hidden} = OpShiftRightLogical %uint %lm_hidden {shift}')
+                out.append(f'{hidden} = OpIMul %uint %lm_hidden {number(copies)}')
 
             def body(emit, names, code):
                 def pairs(matrix):
                     return [emit('OpCompositeConstruct', '%v2half', *[
-                        emit('OpCompositeExtract', '%half', matrix, str(2 * p + e)) for e in (0, 1)]) for p in range(8)]
+                        emit('OpCompositeExtract', '%half', matrix, str(2 * p + e)) for e in (0, 1)]) for p in range(4)]
                 left = pairs(names[0])
                 right = [emit('OpBitcast', '%uint', v) for v in pairs(names[1])]
                 if again:
                     right = [emit('OpBitwiseOr', '%uint', v, names[3]) for v in right]
+
+                def swizzle(value, mask):
+                    return emit('OpExtInst', '%uint', '%lm_ballot', 'SwizzleInvocationsMaskedAMD', value, mask)
+                left += [emit('OpBitcast', '%v2half', swizzle(emit('OpBitcast', '%uint', v), '%lm_other16')) for v in left]
+                right += [swizzle(v, '%lm_other8') for v in right]
                 sums = []
                 for c in range(8):
                     total = emit('OpCompositeExtract', '%float', names[2], str(c))
                     for p in range(8):
-                        shared = emit('OpExtInst', '%uint', '%lm_ballot', 'SwizzleInvocationsMaskedAMD',
-                                      right[p], f'%lm_share{c}')
-                        total = emit('OpFDot2MixAcc32VALVE', '%float', emit('OpBitcast', '%v2half', shared),
-                                     left[p], total)
+                        shared = emit('OpBitcast', '%v2half', swizzle(right[p], f'%lm_share{c}'))
+                        total = emit('OpFDot2MixAcc32VALVE', '%float', shared, left[p], total)
                     sums.append(total)
                 return emit('OpCompositeConstruct', types[2], *sums)
 
@@ -328,7 +340,9 @@ def lower(text):
         assert constant(defs[array][1][1])
         chains = [r for r, (o, a) in defs.items() if o.endswith('AccessChain') and a[1] == name]
         dead.update(chains)
-        words = constant(defs[array][1][1])
+        # The whole array is 8 KB, which limits the groups the GPU runs at once; each subgroup uses 1 KB.
+        words = 256 * int(re.search(r'LocalSize 32 1 (\d+)', text)[1])
+        assert words <= constant(defs[array][1][1])
         at = next(i for i, l in enumerate(out) if l.strip().startswith(f'{name} = OpVariable'))
         n = name[1:]
         out[at] = '\n'.join([f'%lm_{n}_n = OpConstant %uint {2 * words}', f'%lm_{n}_a = OpTypeArray %half %lm_{n}_n',
@@ -340,7 +354,7 @@ def lower(text):
 
     if '%_ptr_Input_uint' not in defs:
         globals_[:0] = ['%_ptr_Input_uint = OpTypePointer Input %uint']
-    for name, type_ in (('%v4uint', '%uint 4'), ('%v4uchar', '%uchar 4'), ('%_ptr_Uniform_v4float', None)):
+    for name, type_ in (('%v4uint', '%uint 4'), ('%v2uint', '%uint 2'), ('%v4uchar', '%uchar 4'), ('%_ptr_Uniform_v4float', None)):
         if name not in defs and type_:
             early.append(f'{name} = OpTypeVector {type_}')
         assert name in defs or type_, name
@@ -351,6 +365,7 @@ def lower(text):
     if '%v2half' not in defs:
         early.append('%v2half = OpTypeVector %half 2')
     shares = [f'%lm_share{i} = OpConstantComposite {vector} {number(24)} {number(i)} {number(0)}' for i in range(8)]
+    shares += [f'%lm_other{n} = OpConstantComposite {vector} {number(31)} {number(0)} {number(n)}' for n in (8, 16)]
     globals_.extend(shares)
     globals_.append('%lm_SubgroupInvocation = OpVariable %_ptr_Input_uint Input')
     annotations.append('OpDecorate %lm_SubgroupInvocation BuiltIn SubgroupLocalInvocationId')

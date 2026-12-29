@@ -2,14 +2,16 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Runs a recipe of recipe.py (AMD's ML frame generation as Vulkan passes) with no window, and times it.
 //
-//     mlfg_bench <recipe dir> [--input dir] [--dump dir] [--repeat N] [--passes file.csv] [--info]
+//     mlfg_bench <recipe dir> [--fsr3] [--input dir] [--dump dir] [--repeat N] [--passes file.csv]
 //
 // --input: color<F>.bin, depth<F>.bin, motion<F>.bin per recorded frame F (raw texels; the recipe's
 // sizes and formats). --dump: output<F>.bin after each. --repeat: the last frame N times more, timed
-// as a whole; --passes: then each pass alone (with a wait after each, so their sum is larger).
+// as a whole. --fsr3: the port's own FSR 3.1 frame generation instead, with the recipe's images and
+// sizes (built with MLFG_FSR3, build_bench.sh). --passes: then each pass alone (with a wait after each, so their sum is larger).
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -20,6 +22,10 @@
 #include <thread>
 #include <vector>
 #include <vulkan/vulkan.h>
+#ifdef MLFG_FSR3
+#include "ffx_vk_portable.h"
+#include "upscale/ffx_shaders.h"
+#endif
 
 #define VK(x) do { VkResult r_ = (x); if (r_ != VK_SUCCESS) { \
     std::fprintf(stderr, "%s:%d: %s = %d\n", __FILE__, __LINE__, #x, r_); std::exit(1); } } while (0)
@@ -41,13 +47,14 @@ struct Shader {
     std::vector<std::pair<uint32_t, std::string>> bindings;
 };
 struct Step {
-    enum { Pass, Copy, Clear } kind;
+    enum { Pass, Copy, Clear, Fsr3 } kind;
     std::string name; // shader, or the target
     std::string from;
     uint32_t groups[3];
     std::map<uint32_t, std::string> bound;
 };
 
+VkInstance instance;
 VkPhysicalDevice gpu;
 VkDevice device;
 VkQueue queue;
@@ -57,6 +64,7 @@ VkPhysicalDeviceMemoryProperties memory;
 PFN_vkCmdPushDescriptorSetKHR push;
 std::map<std::string, Resource> resources;
 std::map<std::string, Shader> shaders;
+std::map<std::string, std::string> named; ///< color, depth, motion, output
 
 std::vector<char> ReadFile(const std::string& path, bool needed = true) {
     std::ifstream f(path, std::ios::binary);
@@ -164,7 +172,97 @@ void CopyImage(Resource& image, Resource& buffer, bool upload) {
     else vkCmdCopyImageToBuffer(cmd, image.image, VK_IMAGE_LAYOUT_GENERAL, buffer.buffer, 1, &c);
 }
 
+#ifdef MLFG_FSR3
+FfxVkPortableFrameGenerationContext* fsr3 = nullptr;
+
+void Check(FfxVkPortableResult result, const char* what) {
+    if (result == FFX_VK_PORTABLE_OK) return;
+    std::fprintf(stderr, "FSR 3.1: %s failed (%d)\n", what, int(result));
+    std::exit(1);
+}
+
+/// As gpu/upscale/vk_frame_generation.cpp calls it (BuildFsr, RecordJob), with scene.py's camera.
+void RecordFsr3() {
+    static uint64_t id = 0;
+    const auto describe = [&](const char* role, FfxVkPortableResourceState state) {
+        const Resource& r = resources.at(named.at(role));
+        FfxVkPortableImage out{};
+        out.structSize = sizeof(out);
+        out.image = r.image;
+        out.format = r.format;
+        out.extent = {r.w, r.h};
+        out.mipCount = out.arrayLayers = 1;
+        out.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
+                    VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+        out.aspect = VK_IMAGE_ASPECT_COLOR_BIT;
+        out.state = state;
+        return out;
+    };
+    const Resource &output = resources.at(named.at("output")), &depth = resources.at(named.at("depth"));
+    if (!fsr3) {
+        FfxShaders::Install();
+        FfxVkPortableDeviceInfo info{};
+        info.structSize = sizeof(info);
+        info.instance = instance;
+        info.physicalDevice = gpu;
+        info.device = device;
+        info.getDeviceProcAddr = vkGetDeviceProcAddr;
+        info.queue = queue;
+        info.shaderFloat16Enabled = info.subgroupSizeControlEnabled = VK_TRUE;
+        info.synchronization2Enabled = info.shaderStorageImageWriteWithoutFormatEnabled = VK_TRUE;
+        FfxVkPortableFrameGenerationCreateInfo create{};
+        create.structSize = sizeof(create);
+        create.maxRenderSize = {depth.w, depth.h};
+        create.displaySize = {output.w, output.h};
+        create.interpolationSourceFormat = create.outputFormat = output.format;
+        Check(ffxVkPortableFrameGenerationContextCreate(&info, &create, &fsr3), "the context");
+    }
+    FfxVkPortableFrameGenerationPrepareInfo prepare{};
+    prepare.structSize = sizeof(prepare);
+    prepare.commandBuffer = cmd;
+    prepare.depth = describe("depth", FFX_VK_PORTABLE_RESOURCE_STATE_GENERIC_READ);
+    prepare.motionVectors = describe("motion", FFX_VK_PORTABLE_RESOURCE_STATE_GENERIC_READ);
+    prepare.renderSize = {depth.w, depth.h};
+    prepare.motionVectorScale = {1.0f, 1.0f};
+    prepare.frameTimeMilliseconds = 16.6f;
+    prepare.cameraNear = 0.05f;
+    prepare.cameraFar = 3000.0f;
+    prepare.cameraVerticalFovRadians = 0.75f;
+    prepare.viewSpaceToMeters = prepare.maxLuminance = 1.0f;
+    prepare.transferFunction = FFX_VK_PORTABLE_TRANSFER_FUNCTION_SRGB;
+    // scene.py's pan as the camera's movement, as in fgcap.c.
+    const float away = 2 * 9.967f * std::tan(0.375f) / float(output.h);
+    prepare.cameraPosition = {24 * away * float(id), -6 * away * float(id), 0};
+    prepare.cameraUp = {0, 1, 0};
+    prepare.cameraRight = {1, 0, 0};
+    prepare.cameraForward = {0, 0, 1};
+    prepare.reset = id == 0;
+    prepare.frameId = id;
+    FfxVkPortableFrameGenerationDispatchInfo dispatch{};
+    dispatch.structSize = sizeof(dispatch);
+    dispatch.commandBuffer = cmd;
+    dispatch.currentColor = describe("color", FFX_VK_PORTABLE_RESOURCE_STATE_GENERIC_READ);
+    dispatch.hudlessColor.structSize = dispatch.distortionField.structSize = sizeof(FfxVkPortableImage);
+    dispatch.output = describe("output", FFX_VK_PORTABLE_RESOURCE_STATE_UNORDERED_ACCESS);
+    dispatch.displaySize = {output.w, output.h};
+    dispatch.interpolationRect = {0, 0, output.w, output.h};
+    dispatch.frameTimeMilliseconds = 16.6f;
+    dispatch.cameraNear = 0.05f;
+    dispatch.cameraFar = 3000.0f;
+    dispatch.cameraVerticalFovRadians = 0.75f;
+    dispatch.viewSpaceToMeters = dispatch.maxLuminance = 1.0f;
+    dispatch.transferFunction = FFX_VK_PORTABLE_TRANSFER_FUNCTION_SRGB;
+    dispatch.reset = id == 0;
+    dispatch.frameId = id++;
+    Check(ffxVkPortableFrameGenerationContextPrepare(fsr3, &prepare, &dispatch.currentColor), "prepare");
+    Check(ffxVkPortableFrameGenerationContextRecordDispatch(fsr3, &dispatch), "dispatch");
+}
+#endif
+
 void Record(const Step& step) {
+#ifdef MLFG_FSR3
+    if (step.kind == Step::Fsr3) return RecordFsr3();
+#endif
     if (step.kind == Step::Copy) {
         VkImageCopy c{};
         c.srcSubresource = c.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
@@ -252,6 +350,7 @@ void MakeShader(const std::string& dir, const std::string& name, bool subgroup32
 int main(int argc, char** argv) {
     std::string dir, input, dump, passes_file;
     int repeat = 0;
+    bool fsr3_mode = false;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
         const auto next = [&] { return i + 1 < argc ? argv[++i] : ""; };
@@ -259,6 +358,7 @@ int main(int argc, char** argv) {
         else if (a == "--dump") dump = next();
         else if (a == "--repeat") repeat = std::atoi(next());
         else if (a == "--passes") passes_file = next();
+        else if (a == "--fsr3") fsr3_mode = true;
         else dir = a;
     }
     if (dir.empty()) { std::fprintf(stderr, "usage: mlfg_bench <recipe dir> [options]\n"); return 1; }
@@ -267,7 +367,6 @@ int main(int argc, char** argv) {
     app.apiVersion = VK_API_VERSION_1_3;
     VkInstanceCreateInfo instance_info{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
     instance_info.pApplicationInfo = &app;
-    VkInstance instance;
     VK(vkCreateInstance(&instance_info, nullptr, &instance));
     uint32_t count = 16;
     VkPhysicalDevice gpus[16];
@@ -342,7 +441,6 @@ int main(int argc, char** argv) {
     VK(vkCreateSampler(device, &sampler_info, nullptr, &sampler));
 
     std::vector<std::vector<Step>> frames;
-    std::map<std::string, std::string> named;
     std::vector<std::pair<std::string, std::string>> data;
     std::vector<std::pair<std::string, bool>> building;
     std::ifstream recipe(dir + "/recipe.txt");
@@ -400,6 +498,15 @@ int main(int argc, char** argv) {
         }
     }
 
+    if (fsr3_mode) {
+#ifdef MLFG_FSR3
+        building.clear();
+        for (auto& steps : frames) steps = {Step{Step::Fsr3, "fsr3", {}, {}, {}}};
+#else
+        std::fprintf(stderr, "built without FSR 3.1\n");
+        return 1;
+#endif
+    }
     {
         std::atomic<size_t> next{0};
         std::vector<std::thread> threads;
@@ -481,8 +588,14 @@ int main(int argc, char** argv) {
     query_info.queryCount = uint32_t(last.size()) + 1;
     VkQueryPool queries;
     VK(vkCreateQueryPool(device, &query_info, nullptr, &queries));
+    Resource busy = MakeBuffer(64 << 20, false);
     const auto timed = [&](bool each) {
+        // The GPU busy before the first timestamp: a short frame alone lets the clocks fall.
         Begin();
+        for (int i = 0; i < 6; ++i) {
+            vkCmdFillBuffer(cmd, busy.buffer, 0, VK_WHOLE_SIZE, uint32_t(i));
+            Barrier();
+        }
         vkCmdResetQueryPool(cmd, queries, 0, query_info.queryCount);
         vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, queries, 0);
         uint32_t n = 1;

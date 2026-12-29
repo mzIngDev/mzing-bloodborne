@@ -34,7 +34,7 @@ x86_64-w64-mingw32-gcc -std=c11 -O1 -w -I"$cap" -I"$sdk/api/include" -I"$sdk/ups
 
 source "$cap/proton.sh"
 mapfile -t protons < <(proton_candidates)
-export PROTONPATH=${protons[0]} FSR4_UPGRADE=0 MLFG_STILL=1 VKD3D_DISABLE_EXTENSIONS=
+export PROTONPATH=${protons[0]} FSR4_UPGRADE=0 VKD3D_DISABLE_EXTENSIONS=
 export DXVK_CONFIG="dxgi.customVendorId = 1002; dxgi.customDeviceId = 7550" # an RX 9070 XT
 fsr4cap_run "$dir" 4.0 "$render" "$output" "$frames"
 tail -1 "$dir/fsr4cap.log"
