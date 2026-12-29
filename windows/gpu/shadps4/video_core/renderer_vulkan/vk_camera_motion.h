@@ -84,10 +84,10 @@ public:
     /// A bound constant buffer of 864 bytes: checks the scene constant signature.
     void OnConstants(const float* data);
 
-    /// The projection of this frame's camera with ndc +y down the screen (VBAO): the G-buffer
-    /// pass's viewport decides which way view +y goes. Zeros before the first camera.
+    /// The projection of this frame's camera with ndc +y down the screen (VBAO). Zeros before the
+    /// first camera.
     [[nodiscard]] std::array<float, 4> SceneProjection() const noexcept {
-        return current.valid ? std::array<float, 4>{current.proj[0], current.proj[1] * gbuffer_y_sign,
+        return current.valid ? std::array<float, 4>{current.proj[0], -current.proj[1],
                                                     current.proj[2], current.proj[3]}
                              : std::array<float, 4>{};
     }
@@ -97,8 +97,8 @@ public:
     }
 
     /// The G-buffer pass (5+ color targets): its depth is the scene depth, its first color
-    /// target the world normals (unorm). `y_sign`: the sign of its viewport's y scale
-    /// (SceneProjection).
+    /// target the world normals (unorm). `y_sign`: the sign of its viewport's y scale.
+    /// A pass smaller than the frame's (the sewers' water reflection) is ignored.
     void OnGBufferPass(VideoCore::ImageId depth, VideoCore::ImageId normals, float y_sign);
 
     /// The pass copying the finished frame (`frame`, the last target drawn) to the display: the
@@ -109,7 +109,7 @@ private:
     struct Camera {
         std::array<float, 12> view{};     ///< world to view, 3x4 rows
         std::array<float, 12> inv_view{}; ///< view to world, 3x4 rows
-        std::array<float, 4> proj{};      ///< x scale, y scale, z scale, z offset
+        std::array<float, 4> proj{};      ///< x scale, y scale, z scale, z offset; ndc +y up the screen
         bool valid = false;
     };
 
@@ -131,7 +131,10 @@ private:
     std::array<float, 2> jitter{}, previous_jitter{};
     std::array<u32, 2> render_size{};
     VideoCore::ImageId depth_id{}, normals_id{};
-    float gbuffer_y_sign = 1.0f;
+    float gbuffer_y_sign = -1.0f;
+    u64 frame_depth_area = 0;     ///< pixels of the frame's largest G-buffer pass so far
+    bool pass_has_camera = false; ///< that pass's camera is in `current`
+    bool side_pass = false;       ///< in a smaller G-buffer pass
 
     vk::UniqueDescriptorSetLayout desc_layout;
     vk::UniquePipelineLayout pipeline_layout;

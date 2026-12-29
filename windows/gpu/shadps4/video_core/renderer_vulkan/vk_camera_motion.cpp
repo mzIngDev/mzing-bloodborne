@@ -291,10 +291,12 @@ void CameraMotion::OnConstants(const float* data) {
         std::abs(data[1] * data[0] - 1.0f) > 1e-3f) {
         return;
     }
-    if (frame_has_camera) {
-        return; // the first one of a frame is the main camera
+    if (pass_has_camera || side_pass) {
+        return; // the first one of the scene's pass is the main camera
     }
-    previous = current;
+    if (!frame_has_camera) {
+        previous = current;
+    }
     std::memcpy(current.view.data(), data + 8, 12 * sizeof(float));
     std::memcpy(current.inv_view.data(), data + 180, 12 * sizeof(float));
     // bbport: BB_CAMERA_LOG=<file>: one line per frame, "seconds x y z" of the main camera (the
@@ -310,20 +312,49 @@ void CameraMotion::OnConstants(const float* data) {
                      current.inv_view[7], current.inv_view[11]);
         std::fflush(camera_log);
     }
-    current.proj = {data[52], data[57], data[62], data[63]};
+    // bbport-pc, from the Linux port: the motion shaders take ndc as +y up the screen, true of the
+    // game's projection only where the G-buffer viewport flips y; in the areas where it does not
+    // (Cathedral Ward stairs, sewers) the motion was upside down.
+    current.proj = {data[52], data[57] * -gbuffer_y_sign, data[62], data[63]};
+    if (static float last_sign = 0.0f; last_sign != gbuffer_y_sign) {
+        last_sign = gbuffer_y_sign;
+        std::printf("Camera motion: projection y %.4f, G-buffer viewport y %s\n", data[57],
+                    gbuffer_y_sign < 0.0f ? "flipped" : "not flipped");
+    }
     current.valid = current.proj[0] != 0.0f && current.proj[1] != 0.0f;
     const std::array<u32, 2> size{u32(data[4]), u32(data[5])};
     if (size != render_size) {
         std::printf("Camera motion: scene render size %ux%u\n", size[0], size[1]);
         render_size = size;
     }
+    pass_has_camera = true;
     frame_has_camera = true;
 }
 
 void CameraMotion::OnGBufferPass(VideoCore::ImageId depth, VideoCore::ImageId normals,
                                  float y_sign) {
-    depth_id = depth;
-    normals_id = normals;
+    if (depth == depth_id) {
+        side_pass = false; // the scene's pass again (after a smaller one)
+    } else {
+        // bbport-pc, from the Linux port: another depth target is another G-buffer pass with its own
+        // camera. A smaller one is a side view (the sewers' water reflection): taking it gave the
+        // upscaler the reflection's depth.
+        const auto& size = texture_cache.GetImage(depth).info.size;
+        const u64 area = u64(size.width) * size.height;
+        if (depth_id && area < frame_depth_area) {
+            if (static bool logged = false; !logged) {
+                logged = true;
+                std::printf("Camera motion: side view %ux%u ignored\n", size.width, size.height);
+            }
+            side_pass = true;
+            return;
+        }
+        depth_id = depth;
+        normals_id = normals;
+        frame_depth_area = area;
+        side_pass = false;
+        pass_has_camera = false;
+    }
     gbuffer_y_sign = y_sign;
 }
 
@@ -333,6 +364,9 @@ void CameraMotion::OnDisplayPass(VideoCore::ImageId frame) {
     }
     if (!frame_has_camera) InvalidateHistory();
     frame_has_camera = false;
+    pass_has_camera = false;
+    side_pass = false;
+    frame_depth_area = 0;
     depth_id = {};
     normals_id = {};
 }
