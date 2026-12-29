@@ -38,6 +38,9 @@ extern "C" void (*ffxVkJobMark)(uint32_t, uint32_t, uint32_t);
 
 namespace {
 
+// The time between two input frames, for --fsr3 (MLFG_FRAME_MS, 33.3 for 30 FPS).
+const float kFrameMs = std::getenv("MLFG_FRAME_MS") ? std::atof(std::getenv("MLFG_FRAME_MS")) : 16.6f;
+
 struct Resource {
     VkBuffer buffer{};
     VkDeviceSize size{};
@@ -261,7 +264,7 @@ void RecordFsr3() {
     prepare.motionVectors = describe("motion", FFX_VK_PORTABLE_RESOURCE_STATE_GENERIC_READ);
     prepare.renderSize = {depth.w, depth.h};
     prepare.motionVectorScale = {1.0f, 1.0f};
-    prepare.frameTimeMilliseconds = 16.6f;
+    prepare.frameTimeMilliseconds = kFrameMs;
     prepare.cameraNear = 0.05f;
     prepare.cameraFar = 3000.0f;
     prepare.cameraVerticalFovRadians = 0.75f;
@@ -325,7 +328,7 @@ void RecordFsr3() {
     dispatch.output = describe("output", FFX_VK_PORTABLE_RESOURCE_STATE_UNORDERED_ACCESS);
     dispatch.displaySize = {output.w, output.h};
     dispatch.interpolationRect = {0, 0, output.w, output.h};
-    dispatch.frameTimeMilliseconds = 16.6f;
+    dispatch.frameTimeMilliseconds = kFrameMs;
     dispatch.cameraNear = prepare.cameraNear;
     dispatch.cameraFar = 3000.0f;
     dispatch.cameraVerticalFovRadians = prepare.cameraVerticalFovRadians;
