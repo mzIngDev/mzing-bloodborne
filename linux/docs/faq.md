@@ -53,7 +53,8 @@ L3 + R3) changes the key and the controller shortcut.
 
 It is in the AppImage: choose **FSR 4.1.2** in **Graphics → Upscaler**. In the game, the port's menu
 chooses the model (INT8 RDNA2 or INT8 Lite). The models come from AMD's FSR SDK 2.4.0 (MIT license).
-On an RX 9000, FSR 4.1.1's own FP8 model still has to be built from AMD's DLL with the button there.
+An RX 9000 uses the FP8 model, also in the package; if the picture looks wrong with it, choose INT8 there
+(the FP8 model has not been tried on an RX 9000 yet: please tell us how it goes).
 
 ## How do I get a log on the Steam Deck?
 

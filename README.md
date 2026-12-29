@@ -29,7 +29,7 @@ gains is carried to the other by hand. Their READMEs say what each does and who 
 - **Offline Chalice glyphs on both systems:** the same 2351 glyphs, searched at the Ritual Altar without a server.
 - **Seamless Co-op in Chalice Dungeons:** the guest enters the dungeon with the host.
 - **Summons that join at the first call:** a guest no longer has to wait about a minute for the host's second call.
-- **FSR 4.1.1 and 4.1.2 ready to use on Linux too:** the INT8 models come in the package, with nothing to build.
+- **FSR 4.1.1 and 4.1.2 ready to use on Linux too:** the models come in the package, with nothing to build (RX 9000 cards get their own FP8 model, not yet tried on one).
 - **One launcher for Linux and Windows:** the same look and pages on both, adapted to what each system offers.
 - **More graphics options on Windows too:** anti-aliasing (FXAA, SMAA), texture quality for cards with little memory, and
   GT-VBAO ambient occlusion, as on Linux.

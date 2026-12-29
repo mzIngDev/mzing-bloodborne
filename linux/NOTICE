@@ -32,7 +32,7 @@ Code bbport is built on, with its own notices kept in its files:
   (https://github.com/IFreemz/shadPS4-Bloodborne-DLSS-FSR).
 - AMD FidelityFX shaders and headers (MIT) in gpu/upscale/shaders/ffx, gpu/third_party and
   tools/fsr4cap/ffx, with AMD's notices.
-- FSR 4.1.x's INT8 models (fsr4_411 in the packages), converted from amd_fidelityfx_upscaler_dx12.dll
+- FSR 4.1.x's models (fsr4_411 in the packages), converted from amd_fidelityfx_upscaler_dx12.dll
   of AMD's FSR SDK 2.4.0 (MIT, listed in its license), with AMD's license file next to them.
 - The libraries in gpu/third_party (sirit, imgui, half, httplib, fsr-vulkan and others), each under
   its own license in its folder.

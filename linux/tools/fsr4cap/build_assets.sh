@@ -14,6 +14,7 @@
 # 2.4.0 and later hold them, under the MIT license), without the driver's. The AppImage's sets are
 # made this way (packaging/fsr41_models.sh), and never from the driver's DLL (another license).
 # BB_FSR4_DRIVER_MODELS: the models to build (default "navi2 lite", plus int8 without an INT8 set).
+# "fp8" (RX 9000's, with BB_FSR4_SDK=1, after another one) is recorded on any GPU.
 #
 # Builds the FSR 4.1.1 asset set (fsr4_411/: SPIR-V of every pass, model weights) from AMD's
 # upscaler DLL, for upscaler=fsr411 (gpu/.../fsr411). Nothing is downloaded here: the DLLs are the
@@ -189,6 +190,15 @@ if [[ -n $driver ]]; then
     fi
     for model in $models; do
         echo "FSR 4.1.2 $model: recording the driver's passes under Proton (20 sizes)..."
+        rm -f "$d"/standin*
+        if [[ $model == fp8 ]]; then
+            # RX 9000's model, recorded on any GPU: a pass of the model before stands for those that
+            # this one cannot run (capture.c).
+            pass=$(grep -m1 '^PSO' "$d/capture_1920x1080_1920x1080/trace.txt")
+            [[ $pass =~ cs=([0-9a-f]+)\ root=([0-9a-f]+) ]]
+            cp "$d/capture_1920x1080_1920x1080/cs_${BASH_REMATCH[1]}.dxil" "$d/standin.dxil"
+            cp "$d/capture_1920x1080_1920x1080/root_${BASH_REMATCH[2]}.bin" "$d/standin_root.bin"
+        fi
         rm -rf "$d"/capture_* "$d/fp8"
         [[ $upgrade == 0 ]] || "$python" "$here/driver_model.py" force "$dll" "$d/amdxcffx64.dll" "$model"
         # bbport: an upscaler DLL of 4.1.2 or later (4.1.2.4555) holds these models itself and runs its
@@ -198,12 +208,18 @@ if [[ -n $driver ]]; then
         fi
         FSR4_UPGRADE=$upgrade FSR4CAP_VERSION=4.1.2 BB_FSR4CAP_FP8=0 bash "$here/capture_all.sh" "$d"
         echo "FSR 4.1.2 $model: translating the passes to SPIR-V..."
+        if [[ $model == fp8 ]]; then
+            mkdir "$d/fp8"
+            mv "$d"/capture_* "$d/fp8/"
+            "$python" "$here/extract.py" "$dxil_spirv" "$d" "$work/driver-out"
+            continue
+        fi
         FSR4CAP_MODEL=$model "$python" "$here/extract.py" "$dxil_spirv" "$d" "$work/driver-out"
     done
     for model in $models; do
         case $model in int8) replace_sets "$work/driver-out" "" ;; *) replace_sets "$work/driver-out" "$model" ;; esac
     done
-    rm -rf "$work/driver-out" "$work/driver-unpack" "$d"/capture_*
+    rm -rf "$work/driver-out" "$work/driver-unpack" "$d"/capture_* "$d/fp8" "$d"/standin*
     [[ ${BB_FSR4CAP_CLEAN:-0} != 1 ]] || rm -rf "$d"
     echo "FSR 4.1.2 models ($models) in $out (the menu's FSR 4 model)"
     exit 0

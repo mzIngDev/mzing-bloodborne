@@ -123,7 +123,7 @@ static View* ViewAtGpu(UINT64 gpu, Heap** heap) {
 }
 
 // ---- pipelines and root signatures ----------------------------------------------------------
-typedef struct { void* obj; uint64_t hash; void* root; } Pso;
+typedef struct { void* obj; uint64_t hash; void* root; int stand_in; } Pso;
 static Pso psos[1024];
 static int pso_count;
 typedef struct { void* obj; uint64_t hash; } Root;
@@ -163,15 +163,57 @@ static void Patch(void** vtbl, size_t slot, void* hook, int store) {
 }
 
 // Device hooks use store slots 0..99, command list 100..299, resource 300..
+// mzing: a shader this GPU cannot run (the FP8 model's cooperative matrices, RDNA4 only) is still
+// recorded: with standin.dxil and standin_root.bin next to the program (any pass of an INT8
+// recording: build_assets.sh), its pipeline is made from that shader and never dispatched.
+static D3D12_COMPUTE_PIPELINE_STATE_DESC stand_in;
+
+static size_t ReadBeside(const char* name, void* data, size_t size) {
+    char path[MAX_PATH];
+    GetModuleFileNameA(NULL, path, MAX_PATH - 32);
+    strcpy(strrchr(path, '\\') + 1, name);
+    FILE* f = fopen(path, "rb");
+    if (!f) return 0;
+    const size_t n = fread(data, 1, size, f);
+    fclose(f);
+    return n;
+}
+
+// vkd3d-proton's ID3D12DeviceExt3::SupportsAGSExtension, by which Proton's amdxc64 tells AMD's DLL
+// whether the GPU has FP8 matrices.
+static BOOL STDMETHODCALLTYPE HookSupportsAGSExtension(IUnknown* This, UINT extension) {
+    return TRUE;
+}
+
+static void InstallStandIn(ID3D12Device* device) {
+    static char code[1 << 20], root[1 << 16];
+    const size_t code_size = ReadBeside("standin.dxil", code, sizeof(code));
+    const size_t root_size = ReadBeside("standin_root.bin", root, sizeof(root));
+    if (!code_size || !root_size) return;
+    static const GUID ext3 = {0x3aefa75c, 0xc9f3, 0x4b7f, {0xa1, 0x80, 0x5d, 0xf6, 0x95, 0xd0, 0x83, 0xbf}};
+    IUnknown* ext = NULL;
+    if (FAILED(ID3D12Device_CreateRootSignature(device, 0, root, root_size, &IID_ID3D12RootSignature,
+                                                (void**)&stand_in.pRootSignature)) ||
+        FAILED(ID3D12Device_QueryInterface(device, &ext3, (void**)&ext))) {
+        return;
+    }
+    stand_in.CS.pShaderBytecode = code;
+    stand_in.CS.BytecodeLength = code_size;
+    Patch(*(void***)ext, 16, HookSupportsAGSExtension, 9);
+    IUnknown_Release(ext);
+}
+
 typedef HRESULT (STDMETHODCALLTYPE* PfnCreateComputePipelineState)(ID3D12Device*, const D3D12_COMPUTE_PIPELINE_STATE_DESC*, REFIID, void**);
 static HRESULT STDMETHODCALLTYPE HookCreateComputePipelineState(ID3D12Device* This, const D3D12_COMPUTE_PIPELINE_STATE_DESC* desc, REFIID riid, void** out) {
     HRESULT hr = REAL(PfnCreateComputePipelineState, 0)(This, desc, riid, out);
+    const int stands = FAILED(hr) && stand_in.CS.BytecodeLength;
+    if (stands) hr = REAL(PfnCreateComputePipelineState, 0)(This, &stand_in, riid, out);
     if (SUCCEEDED(hr) && out && *out && pso_count < 1024) {
         const uint64_t h = Fnv(desc->CS.pShaderBytecode, desc->CS.BytecodeLength);
         char name[64];
         snprintf(name, sizeof(name), "cs_%016llx.dxil", (unsigned long long)h);
         WriteFile2(name, desc->CS.pShaderBytecode, desc->CS.BytecodeLength);
-        psos[pso_count++] = (Pso){*out, h, desc->pRootSignature};
+        psos[pso_count++] = (Pso){*out, h, desc->pRootSignature, stands};
         fprintf(trace, "PSO %p cs=%016llx root=%016llx\n", *out, (unsigned long long)h,
                 (unsigned long long)RootHash(desc->pRootSignature));
     }
@@ -373,6 +415,7 @@ static void STDMETHODCALLTYPE HookDispatch(ID3D12GraphicsCommandList* This, UINT
         }
         fprintf(trace, "\n");
     }
+    for (int i = 0; i < pso_count; ++i) if (psos[i].obj == s->pso && psos[i].stand_in) return;
     REAL(PfnDispatch, 108)(This, x, y, z);
 }
 
@@ -438,6 +481,7 @@ void CaptureInstall(ID3D12Device* device, ID3D12GraphicsCommandList* list, const
     snprintf(path, sizeof(path), "%s\\trace.txt", dir);
     trace = fopen(path, "w");
     setvbuf(trace, NULL, _IOFBF, 1 << 20);
+    InstallStandIn(device);
     device_vtbl = *(void***)device;
     list_vtbl = *(void***)list;
     Patch(device_vtbl, SLOT(ID3D12DeviceVtbl, CreateComputePipelineState), HookCreateComputePipelineState, 0);

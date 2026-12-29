@@ -51,7 +51,7 @@ done
 printf '%s%s %s %s\n' "$(git rev-parse --short=8 HEAD)" "$(git diff --quiet HEAD || echo -modified)" \
     "$(git rev-parse --abbrev-ref HEAD)" "$(date -u +%Y-%m-%d)" > "$d/BUILD"
 cp -r scripts patches extras fsr4_shaders launcher assets "$d/"
-# FSR 4.1.1's and 4.1.2's INT8 models, made from AMD's FSR SDK by packaging/fsr41_models.sh.
+# FSR 4.1.1's and 4.1.2's models, made from AMD's FSR SDK by packaging/fsr41_models.sh.
 if [[ -f fsr4_411/LICENSE-AMD-FSR-SDK.md ]]; then
     cp -r fsr4_411 "$d/"
 else
