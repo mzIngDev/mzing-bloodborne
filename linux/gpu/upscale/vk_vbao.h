@@ -42,7 +42,7 @@ public:
     /// The last pass of one of the game's AO paths drew `target`: overwrites the AO with VBAO
     /// when Enabled.
     /// `temporal`: a temporal upscaler accumulates the frame, the sample pattern may change.
-    /// `normals`: the G-buffer normals the game's SSAO reads (world space, unorm), or null.
+    /// `normals`: the G-buffer's normals (world space, unorm), or null.
     void OnAoPass(VideoCore::ImageId target, VideoCore::ImageId normals, bool temporal);
 
     /// The pass copying the finished frame to a display buffer: the AO-only debug view

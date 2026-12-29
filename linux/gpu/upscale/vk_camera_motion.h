@@ -54,6 +54,10 @@ public:
     [[nodiscard]] VideoCore::ImageId Depth() const noexcept {
         return depth_id;
     }
+    /// The world normals (unorm) of the G-buffer pass going with Depth (VBAO).
+    [[nodiscard]] VideoCore::ImageId Normals() const noexcept {
+        return normals_id;
+    }
     /// The projection (x scale, y scale, z scale, z offset; ndc +y down) of this frame's G-buffer
     /// pass, before the frame's camera is committed; else the last frame's; or zeros (VBAO).
     [[nodiscard]] std::array<float, 4> SceneProjection() const noexcept {
@@ -96,11 +100,13 @@ public:
     /// A bound constant buffer of 864 bytes: checks the scene constant signature.
     void OnConstants(const float* data);
 
-    /// The G-buffer pass (5+ color targets): its depth is the scene depth.
+    /// The G-buffer pass (5+ color targets): its depth is the scene depth, its
+    /// first color target the world normals (unorm).
     /// `x_sign`/`y_sign`: signs of the G-buffer pass's viewport x/y scale (window = ndc * scale +
     /// offset). The motion shaders take ndc as +y down the screen, so the projection's scales are
     /// multiplied by them: the game's viewport decides which way view +y goes, per frame.
-    void OnGBufferPass(VideoCore::ImageId depth, float x_sign = 1.0f, float y_sign = 1.0f);
+    void OnGBufferPass(VideoCore::ImageId depth, VideoCore::ImageId normals, float x_sign = 1.0f,
+                       float y_sign = 1.0f);
 
     /// The pass copying the finished frame (`frame`, the last target drawn) to the display: the
     /// frame's depth and camera are complete. Records the debug overlay, starts a new frame.
@@ -139,7 +145,7 @@ private:
     void CommitFrameCamera();
     std::array<float, 2> jitter{}, previous_jitter{};
     std::array<u32, 2> render_size{};
-    VideoCore::ImageId depth_id{};
+    VideoCore::ImageId depth_id{}, normals_id{};
     u64 frame_depth_area = 0; ///< bbport: width x height of depth_id (OnGBufferPass)
     bool side_pass = false;   ///< bbport: in a G-buffer pass smaller than the frame's (ignored)
     float gbuffer_x_sign = 1.0f; ///< bbport: signs of the G-buffer viewport scales (OnGBufferPass)

@@ -407,7 +407,8 @@ void CameraMotion::OnConstants(const float* data) {
     }
 }
 
-void CameraMotion::OnGBufferPass(VideoCore::ImageId depth, float x_sign, float y_sign) {
+void CameraMotion::OnGBufferPass(VideoCore::ImageId depth, VideoCore::ImageId normals, float x_sign,
+                                 float y_sign) {
     if (depth == depth_id) {
         side_pass = false; // the scene's pass again (after a smaller one)
     } else {
@@ -423,6 +424,7 @@ void CameraMotion::OnGBufferPass(VideoCore::ImageId depth, float x_sign, float y
             return;
         }
         depth_id = depth;
+        normals_id = normals;
         frame_depth_area = area;
         side_pass = false;
         pass_has_camera = false;

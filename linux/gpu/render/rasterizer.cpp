@@ -821,16 +821,7 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
     }
     // bbport: the game's AO is drawn (either path); VBAO overwrites its target (docs/vbao.md).
     if (ps_info && Vbao::AoShader(ps_info->pgm_hash)) {
-        // The G-buffer normals the game's SSAO reads (its texture 1): the normal-map detail.
-        VideoCore::ImageId normals{};
-        if (ps_info->images.size() > 1) {
-            const auto& res = ps_info->images[1];
-            const auto& entry = CachedImageDescEntry(res.GetSharp(*ps_info), res);
-            if (entry.found_generation == texture_cache.RegistryGeneration()) {
-                normals = entry.found_id;
-            }
-        }
-        vbao->OnAoPass(cb_descs[0].first, normals, upscaler->Accumulating());
+        vbao->OnAoPass(cb_descs[0].first, camera_motion->Normals(), upscaler->Accumulating());
     }
     if (FrameCapture::Active()) {
         const auto* ps = pipeline->GetStages()[u32(Shader::SwStage::Fragment)];
