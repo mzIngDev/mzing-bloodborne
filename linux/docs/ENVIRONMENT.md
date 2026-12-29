@@ -775,6 +775,7 @@ Read by the build and packaging scripts only.
 
 | Variable | What it does |
 |---|---|
+| `BB_FSR4_SDK` | =1: the FSR 4.1.x capture takes FSR 4.1.2's models from AMD's FSR SDK DLL |
 | `BB_FSR4CAP_CHECKED` | internal to tools/fsr4cap: the tools were checked |
 | `BB_FSR4CAP_FP8` | =1: also the FP8 FSR 4.1.1 variant through Proton's emulation; 0: never |
 | `BB_FSR4CAP_ON_HOST` | set: the FSR 4.1.1 capture runs without systemd-run |
@@ -786,7 +787,7 @@ Read by the build and packaging scripts only.
 | `BB_FSR4_TIERS` | FSR 4 v07 asset tiers to download (tools/fetch_fsr4_assets.sh) |
 | `BB_IN_NIX_SHELL` | internal to run.sh: already inside the nix shell |
 | `BB_LTO` | =1: link-time optimization (packaging) |
-| `BB_PACKAGE_FSR411` | =1: the AppImage carries FSR 4.1.1 models (never in public packages) |
+| `BB_PACKAGE_FSR411` | =1: the Nix package carries fsr4_411 (packaging/fsr41_models.sh) |
 | `BB_PGO` | =generate / use: profile-guided optimization (CMake option) |
 | `BB_PGO_DIR` | the PGO profile folder (CMake option) |
 | `BB_PUBLISH_BRANCH` | =1: tools/publish_guide.sh publishes the players' guide from a branch other than main |

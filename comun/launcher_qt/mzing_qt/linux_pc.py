@@ -204,7 +204,7 @@ class LinuxPc(PcPage, bbport_profile.ProfileMixin, bbport_save_manager.SaveManag
                 value, why = 'fsr3', "FSR 3.1: DLSS needs NVIDIA's driver and its library (chosen below)."
             elif key == 'upscaler' and value == 'fsr4' and not self.port.fsr411_problem(
                     self.port.fsr411_dir(), self.output_now(), int(preset)):
-                value = 'fsr411'  # built from the player's DLL
+                value = 'fsr411'  # the package's, or built from the player's DLL
             elif key == 'frame_cap':
                 mode = next(entry[2] for entry in entries if entry[1] == 'fps_mode')
                 rate = min(120, max((round(s.refreshRate()) for s in QGuiApplication.screens()), default=60))

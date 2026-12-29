@@ -30,8 +30,10 @@ export __GL_SHADER_DISK_CACHE_SKIP_CLEANUP=${__GL_SHADER_DISK_CACHE_SKIP_CLEANUP
 export __GL_SHADER_DISK_CACHE_SIZE=${__GL_SHADER_DISK_CACHE_SIZE:-10737418240}
 export MESA_SHADER_CACHE_MAX_SIZE=${MESA_SHADER_CACHE_MAX_SIZE:-4G}
 mkdir -p "$BB_GPU_USER_DIR"
-# FSR 4.1.1 assets (tools/fsr4cap/build_assets.sh): next to run.sh or in the data directory.
-if [[ -z ${BB_FSR411_DIR:-} && ! -d fsr4_411 && -d $data/fsr4_411 ]]; then
+# FSR 4.1.x assets (tools/fsr4cap/build_assets.sh): next to run.sh (the package has the INT8 models
+# there) or in the data directory, whose FP8 model (built on an RX 9000) the package does not have.
+if [[ -z ${BB_FSR411_DIR:-} && -d $data/fsr4_411 ]] &&
+   [[ ! -d fsr4_411 || ( -d $data/fsr4_411/fp8 && ! -d fsr4_411/fp8 ) ]]; then
     export BB_FSR411_DIR=$data/fsr4_411
 fi
 if [[ -z ${BB_PREBUILT:-} && -z ${BB_IN_NIX_SHELL:-} ]] && ! { command -v pkg-config >/dev/null && pkg-config --exists vulkan sdl3; } && command -v nix-shell >/dev/null; then

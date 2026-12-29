@@ -9,8 +9,8 @@
 let
   lib = pkgs.lib;
   root = ./..;
-  # FSR 4.1.1 models are extracted from AMD's DLLs: never in a public package. BB_PACKAGE_FSR411=1
-  # (appimage.sh runs nix with --impure) bundles the local fsr4_411 for one's own devices.
+  # BB_PACKAGE_FSR411=1 (appimage.sh runs nix with --impure) bundles the local fsr4_411. In a public
+  # package only packaging/fsr41_models.sh's (AMD's FSR SDK, MIT): not sets from the driver's DLL.
   fsr411 = builtins.getEnv "BB_PACKAGE_FSR411" == "1";
   assetDirs = [ "scripts" "patches" "fsr4_shaders" "launcher" "tools/fsr4cap" ]
     ++ lib.optional fsr411 "fsr4_411";

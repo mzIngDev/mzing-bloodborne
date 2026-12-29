@@ -594,7 +594,10 @@ def fsr411_dir():
     """Where the FSR 4.1.1 assets are looked up, as run.sh does."""
     if os.environ.get("BB_FSR411_DIR"):
         return Path(os.environ["BB_FSR411_DIR"])
-    return PORT_DIR / "fsr4_411" if (PORT_DIR / "fsr4_411").is_dir() else DATA_DIR / "fsr4_411"
+    port, data = PORT_DIR / "fsr4_411", DATA_DIR / "fsr4_411"
+    if not port.is_dir() or ((data / "fp8").is_dir() and not (port / "fp8").is_dir()):
+        return data
+    return port
 
 
 def fsr411_build_command(upscaler, loader=None):

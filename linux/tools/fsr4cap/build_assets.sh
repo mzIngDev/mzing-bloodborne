@@ -10,11 +10,14 @@
 # FSR4_UPGRADE=1): the 4.1.x upscaler DLL is needed as well (the second argument, or the one the
 # last 4.1.1 build left in the work folder). driver_model.py makes, per model, a copy of the
 # driver DLL that offers only that model; it sits next to fsr4cap.exe for the recording.
+# BB_FSR4_SDK=1 with the first form: the same models from the upscaler DLL itself (AMD FSR SDK
+# 2.4.0 and later hold them, under the MIT license), without the driver's. The AppImage's sets are
+# made this way (packaging/fsr41_models.sh), and never from the driver's DLL (another license).
 # BB_FSR4_DRIVER_MODELS: the models to build (default "navi2 lite", plus int8 without an INT8 set).
 #
 # Builds the FSR 4.1.1 asset set (fsr4_411/: SPIR-V of every pass, model weights) from AMD's
-# upscaler DLL, for upscaler=fsr411 (gpu/.../fsr411). Nothing of AMD's is downloaded or
-# shipped: the DLLs are the user's own (OptiScaler ships them, many games do). The launcher runs
+# upscaler DLL, for upscaler=fsr411 (gpu/.../fsr411). Nothing is downloaded here: the DLLs are the
+# user's own (OptiScaler ships them, many games do). The launcher runs
 # it from its "Build FSR 4.1.1 from an AMD DLL" button.
 #   0. dll_info.py checks the DLL (FSR 4.1.x with the model vk_fsr411.cpp replays). AMD's DLL
 #      exports the FidelityFX API itself and fsr4cap.exe loads it directly; only a DLL that does
@@ -151,6 +154,9 @@ replace_sets() {
         mv "$set" "$to/"
     done
 }
+if [[ ${BB_FSR4_SDK:-0} == 1 && -z $driver ]]; then
+    driver=$upscaler
+fi
 if [[ -n $driver ]]; then
     dll=$driver
     if [[ ${driver,,} == *.exe ]]; then
@@ -176,16 +182,21 @@ if [[ -n $driver ]]; then
     [[ $upscaler -ef $d/amd_fidelityfx_upscaler_dx12.dll ]] ||
         copy_in "$upscaler" "$d/amd_fidelityfx_upscaler_dx12.dll"
     rm -rf "$work/driver-out"
+    upgrade=1
+    if [[ $driver == "$upscaler" ]]; then
+        upgrade=0
+        rm -f "$d/amdxcffx64.dll"
+    fi
     for model in $models; do
         echo "FSR 4.1.2 $model: recording the driver's passes under Proton (20 sizes)..."
         rm -rf "$d"/capture_* "$d/fp8"
-        "$python" "$here/driver_model.py" force "$dll" "$d/amdxcffx64.dll" "$model"
+        [[ $upgrade == 0 ]] || "$python" "$here/driver_model.py" force "$dll" "$d/amdxcffx64.dll" "$model"
         # bbport: an upscaler DLL of 4.1.2 or later (4.1.2.4555) holds these models itself and runs its
         # own over the driver's, by this GPU's id: its copy is forced to the model too.
         if "$python" "$here/driver_model.py" info "$upscaler" >/dev/null; then
             "$python" "$here/driver_model.py" force "$upscaler" "$d/amd_fidelityfx_upscaler_dx12.dll" "$model"
         fi
-        FSR4_UPGRADE=1 FSR4CAP_VERSION=4.1.2 BB_FSR4CAP_FP8=0 bash "$here/capture_all.sh" "$d"
+        FSR4_UPGRADE=$upgrade FSR4CAP_VERSION=4.1.2 BB_FSR4CAP_FP8=0 bash "$here/capture_all.sh" "$d"
         echo "FSR 4.1.2 $model: translating the passes to SPIR-V..."
         FSR4CAP_MODEL=$model "$python" "$here/extract.py" "$dxil_spirv" "$d" "$work/driver-out"
     done

@@ -51,12 +51,9 @@ L3 + R3) changes the key and the controller shortcut.
 
 ## How do I get FSR 4.1.2 (INT8, for RDNA2 and the Steam Deck)?
 
-FSR 4.1.2's models are built from AMD's own files, which can't be shipped here. In
-**Graphics → Upscaler**, on **FSR 4.1.2 from AMD's driver**, press **Choose a file…** and pick
-AMD's Adrenalin 26.10.1 or newer installer (the `.exe`) or the `amdxcffx64.dll` inside it. It also
-needs AMD's FSR 4.1.x upscaler DLL (`amd_fidelityfx_upscaler_dx12.dll`, from OptiScaler or a game
-with FSR 4.1): if you built FSR 4.1.1 before, it uses that one, otherwise it asks for it. It takes
-about 4 minutes. In the game, the port's menu chooses the model (INT8 RDNA2 or INT8 Lite).
+It is in the AppImage: choose **FSR 4.1.2** in **Graphics → Upscaler**. In the game, the port's menu
+chooses the model (INT8 RDNA2 or INT8 Lite). The models come from AMD's FSR SDK 2.4.0 (MIT license).
+On an RX 9000, FSR 4.1.1's own FP8 model still has to be built from AMD's DLL with the button there.
 
 ## How do I get a log on the Steam Deck?
 

@@ -51,6 +51,12 @@ done
 printf '%s%s %s %s\n' "$(git rev-parse --short=8 HEAD)" "$(git diff --quiet HEAD || echo -modified)" \
     "$(git rev-parse --abbrev-ref HEAD)" "$(date -u +%Y-%m-%d)" > "$d/BUILD"
 cp -r scripts patches extras fsr4_shaders launcher assets "$d/"
+# FSR 4.1.1's and 4.1.2's INT8 models, made from AMD's FSR SDK by packaging/fsr41_models.sh.
+if [[ -f fsr4_411/LICENSE-AMD-FSR-SDK.md ]]; then
+    cp -r fsr4_411 "$d/"
+else
+    echo "fsr4_411 is not from packaging/fsr41_models.sh: the package goes without FSR 4.1.x's models" >&2
+fi
 # Rebirth at the Doll and the settings page of nine rows are the Windows port's
 # (scripts/doll_rebirth.py, scripts/option_pages.py).
 cp ../windows/scripts/{rebirth,esd,quit_menu,hud_layout,pc_menu}.py "$d/scripts/"

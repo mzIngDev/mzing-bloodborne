@@ -348,9 +348,9 @@ emulation of FP8 (`BB_FSR4CAP_FP8=1` records it there too, `fp8emu/`): bit-exact
 
 **AppImage** (Steam Deck): `bash build.sh && bash packaging/appimage.sh` →
 `dist/Bloodborne-bbport-x86_64.AppImage`; data in `~/.local/share/bbport`, `--play` starts the
-game without the launcher window (Game Mode). FSR 4.1.1 models are not packaged: build them with
-the launcher's button (see above); they go to `~/.local/share/bbport/fsr4_411`
-(`BB_PACKAGE_FSR411=1` bundles a local `fsr4_411` into an AppImage for your own devices). On the Steam Deck pick the 1280×720 output (the
+game without the launcher window (Game Mode). FSR 4.1.1's and 4.1.2's INT8 models are in the
+package (`packaging/fsr41_models.sh`, from AMD's FSR SDK); the FP8 one (RX 9000) is built with the
+launcher's button (see above) into `~/.local/share/bbport/fsr4_411`. On the Steam Deck pick the 1280×720 output (the
 game is 16:9; on the 1280×800 screen it gets thin bars).
 
 **Adding the AppImage to Steam** (*Add a Non-Steam Game*) needs no options; the compatibility tool

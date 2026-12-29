@@ -709,6 +709,7 @@ BB_ENV(BB_USER_DIR, INTERNAL, "the user folder (saves, settings; set by run.py)"
 BB_ENV(BB_VBLANK_HZ, INTERNAL, "=N (default 60, 0: 480): the guest vblank rate (1000 for uncapped; set by run.py)")
 
 // Build and packaging scripts (the game never reads these).
+BB_ENV(BB_FSR4_SDK, BUILD, "=1: the FSR 4.1.x capture takes FSR 4.1.2's models from AMD's FSR SDK DLL")
 BB_ENV(BB_FSR4CAP_CHECKED, BUILD, "internal to tools/fsr4cap: the tools were checked")
 BB_ENV(BB_FSR4CAP_FP8, BUILD, "=1: also the FP8 FSR 4.1.1 variant through Proton's emulation; 0: never")
 BB_ENV(BB_FSR4CAP_ON_HOST, BUILD, "set: the FSR 4.1.1 capture runs without systemd-run")
@@ -720,7 +721,7 @@ BB_ENV(BB_FSR4_DRIVER_MODELS, BUILD, "FSR 4 driver models to build (default: nav
 BB_ENV(BB_FSR4_TIERS, BUILD, "FSR 4 v07 asset tiers to download (tools/fetch_fsr4_assets.sh)")
 BB_ENV(BB_IN_NIX_SHELL, BUILD, "internal to run.sh: already inside the nix shell")
 BB_ENV(BB_LTO, BUILD, "=1: link-time optimization (packaging)")
-BB_ENV(BB_PACKAGE_FSR411, BUILD, "=1: the AppImage carries FSR 4.1.1 models (never in public packages)")
+BB_ENV(BB_PACKAGE_FSR411, BUILD, "=1: the Nix package carries fsr4_411 (packaging/fsr41_models.sh)")
 BB_ENV(BB_PGO, BUILD, "=generate / use: profile-guided optimization (CMake option)")
 BB_ENV(BB_PGO_DIR, BUILD, "the PGO profile folder (CMake option)")
 BB_ENV(BB_PUBLISH_BRANCH, BUILD, "=1: tools/publish_guide.sh publishes the players' guide from a branch other than main")
