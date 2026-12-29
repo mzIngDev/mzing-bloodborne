@@ -4648,10 +4648,11 @@ void TickBbscJoinTeleport() {
         stable_since_ms = 0;
         return;
     }
-    // The summon load into a Chalice Dungeon built our own altar's dungeon. As soon as the host's record is
-    // here (not once the host's character stands still: we may be falling) load again with the host's.
-    if (IsBbscChaliceMap(GetCurrentPackedMap()) && !warp_requested && GetLocalPlayerType() != 2 &&
-        ReloadBbscGuestIntoHostChalice(global)) {
+    // The summon load into a Chalice Dungeon built our own altar's dungeon, or none at all when that altar
+    // is empty (no map then: the guest fell and died without end, 2026-12-29). As soon as the host's record
+    // is here (not once the host's character stands still: we may be falling) load again with the host's.
+    if (const u32 here = GetCurrentPackedMap(); (here == 0 || IsBbscChaliceMap(here)) && !warp_requested &&
+        GetLocalPlayerType() != 2 && ReloadBbscGuestIntoHostChalice(global)) {
         warp_requested = true;
         warp_requested_ms = now;
         stable_since_ms = 0;
