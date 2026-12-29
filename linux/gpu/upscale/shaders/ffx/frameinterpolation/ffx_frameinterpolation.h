@@ -207,8 +207,9 @@ void computeInterpolatedColor(FfxUInt32x2 iPxPos, out FfxFloat32x3 fInterpolated
 // pixels and torn edges around whatever moves fast. Without the optical flow, which finds false
 // matches in flames and flashes (ffxVkGameMotionOnly leaves its search out). Numbers chosen against
 // a game's own frames (tools/mlfg/game_scene.py).
-const FfxFloat32 BB_AGREE     = 0.02; // the mean difference up to which a movement is right as it is
-const FfxFloat32 BB_SHARPNESS = 12.0; // how fast a movement loses weight as the frames differ
+const FfxFloat32 BB_AGREE     = 0.012; // the mean difference up to which a movement is right as it is
+const FfxFloat32 BB_CLOSE     = 0.007; // the difference from which a movement loses weight...
+const FfxFloat32 BB_POWER     = 1.35; // ...and how fast: by ratios, so that a good match wins clearly and none does in fire
 const FfxFloat32 BB_HIDDEN    = 0.04; // the difference counted for a place seen in one frame only...
 const FfxFloat32 BB_HIDDEN_OF = 0.8;  // ...and the part of the measured one (all is new in a flash)
 const FfxFloat32 BB_SAME      = 0.25; // movements this close, in pixels, are the same
@@ -281,7 +282,7 @@ FfxFloat32x4 bbAlong(FfxFloat32x2 fUv, FfxFloat32x2 fMv, FfxFloat32x2 fSeen)
         t = fSeen.y;
         fDifference = min(fDifference, BB_HIDDEN + BB_HIDDEN_OF * fDifference);
     }
-    return FfxFloat32x4(ffxLerp(fPrevious, fCurrent, t), 1.0) * exp(-BB_SHARPNESS * fDifference);
+    return FfxFloat32x4(ffxLerp(fPrevious, fCurrent, t), 1.0) * pow(BB_CLOSE / (BB_CLOSE + fDifference), BB_POWER);
 }
 
 FfxFloat32x3 bbInterpolate(FfxInt32x2 iPxPos)
@@ -308,7 +309,7 @@ FfxFloat32x3 bbInterpolate(FfxInt32x2 iPxPos)
         else
             fSum += bbAlong(fUv, fNearMv, fNearSeen);
     }
-    return fSum.rgb / fSum.w; // the weights are above e^-12
+    return fSum.rgb / fSum.w;
 }
 #endif
 
