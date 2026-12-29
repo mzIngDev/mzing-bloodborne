@@ -484,6 +484,10 @@ private:
         int view_slice = -1;
     };
     std::array<FindImageCacheEntry, 1024> find_image_cache{};
+    /// bbport: addresses whose textures keep every level (texture_quality).
+    std::unordered_set<VAddr> whole_textures;
+    /// bbport: texture_quality: the guest levels a new texture of `desc` leaves out (0, 1 or 2).
+    u32 SkipLevelsFor(const ImageDesc& desc) const;
     std::atomic<u64> registry_generation{0};
     std::mutex samplers_mutex;
     std::mutex download_images_mutex;

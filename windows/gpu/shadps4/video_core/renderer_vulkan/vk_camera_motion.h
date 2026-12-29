@@ -53,6 +53,10 @@ public:
     [[nodiscard]] VideoCore::ImageId Depth() const noexcept {
         return depth_id;
     }
+    /// The world normals (unorm) of the G-buffer pass going with Depth.
+    [[nodiscard]] VideoCore::ImageId Normals() const noexcept {
+        return normals_id;
+    }
     /// The render size in the scene constants (the game's viewport; its targets may be
     /// allocated larger, e.g. 1916x1080 for a 1916x1078 scene), or zero before the first camera.
     [[nodiscard]] std::array<u32, 2> RenderSize() const noexcept {
@@ -80,8 +84,22 @@ public:
     /// A bound constant buffer of 864 bytes: checks the scene constant signature.
     void OnConstants(const float* data);
 
-    /// The G-buffer pass (5+ color targets): its depth is the scene depth.
-    void OnGBufferPass(VideoCore::ImageId depth);
+    /// The projection of this frame's camera with ndc +y down the screen (VBAO): the G-buffer
+    /// pass's viewport decides which way view +y goes. Zeros before the first camera.
+    [[nodiscard]] std::array<float, 4> SceneProjection() const noexcept {
+        return current.valid ? std::array<float, 4>{current.proj[0], current.proj[1] * gbuffer_y_sign,
+                                                    current.proj[2], current.proj[3]}
+                             : std::array<float, 4>{};
+    }
+    /// The world-to-view matrix (3x4 rows) going with SceneProjection.
+    [[nodiscard]] const std::array<float, 12>& SceneView() const noexcept {
+        return current.view;
+    }
+
+    /// The G-buffer pass (5+ color targets): its depth is the scene depth, its first color
+    /// target the world normals (unorm). `y_sign`: the sign of its viewport's y scale
+    /// (SceneProjection).
+    void OnGBufferPass(VideoCore::ImageId depth, VideoCore::ImageId normals, float y_sign);
 
     /// The pass copying the finished frame (`frame`, the last target drawn) to the display: the
     /// frame's depth and camera are complete. Records the debug overlay, starts a new frame.
@@ -112,7 +130,8 @@ private:
     bool frame_has_camera = false;
     std::array<float, 2> jitter{}, previous_jitter{};
     std::array<u32, 2> render_size{};
-    VideoCore::ImageId depth_id{};
+    VideoCore::ImageId depth_id{}, normals_id{};
+    float gbuffer_y_sign = 1.0f;
 
     vk::UniqueDescriptorSetLayout desc_layout;
     vk::UniquePipelineLayout pipeline_layout;

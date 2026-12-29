@@ -77,6 +77,7 @@ Rasterizer::Rasterizer(const Instance& instance_, Scheduler& scheduler_, Runtime
     camera_motion->SetObjectMotion(object_motion.get());
     upscaler = std::make_unique<TemporalUpscaler>(instance, scheduler, texture_cache, runtime,
                                                   *camera_motion, *scene_targets);
+    vbao = std::make_unique<Vbao>(instance, scheduler, texture_cache, runtime, *camera_motion);
     if (!EmulatorSettings.IsNullGPU()) {
         liverpool->BindRasterizer(this);
     }
@@ -291,7 +292,8 @@ void Rasterizer::PrepareRenderState(const GraphicsPipeline* pipeline) {
     // main camera (shadow passes bind the same layout with the light's camera).
     gbuffer_draw = camera_motion->Enabled() && std::popcount(key.mrt_mask) >= 5 && db_desc.first;
     if (gbuffer_draw) {
-        camera_motion->OnGBufferPass(db_desc.first);
+        camera_motion->OnGBufferPass(db_desc.first, cb_descs[0].first,
+                                     regs.viewports[0].yscale < 0.0f ? -1.0f : 1.0f);
     }
     if (upscaler->Enabled() && cb_descs[0].first) {
         upscaler->OnColorTarget(cb_descs[0].first);
@@ -1171,6 +1173,10 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
         }
         Checkpoints::Finish(cmdbuf, checkpoint);
     });
+    // bbport: the game's AO is drawn (either path); VBAO overwrites its target (vk_vbao.h).
+    if (marked_ps && Vbao::AoShader(marked_ps->pgm_hash) && vbao->Enabled()) {
+        vbao->OnAoPass(cb_descs[0].first, upscaler->Accumulating());
+    }
     if (FrameCapture::Active()) {
         const auto* ps = pipeline->GetStages()[u32(Shader::SwStage::Fragment)];
         FrameCapture::Draw(vs_info.pgm_hash, ps ? ps->pgm_hash : 0, num_indices, num_instances);

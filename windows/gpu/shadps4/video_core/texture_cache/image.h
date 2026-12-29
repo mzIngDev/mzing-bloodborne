@@ -10,6 +10,7 @@
 #include "video_core/texture_cache/image_info.h"
 #include "video_core/texture_cache/image_view.h"
 
+#include <memory>
 #include <deque>
 #include <optional>
 #include <boost/container/small_vector.hpp>
@@ -173,6 +174,11 @@ public:
     u64 image_uid{};
 
     ImageInfo info;
+    /// bbport: the guest's description of an image without its largest levels (texture_quality).
+    std::unique_ptr<ImageInfo> whole;
+    const ImageInfo& GuestInfo() const {
+        return whole ? *whole : info;
+    }
     Vulkan::Runtime* runtime;
     Common::SlotVector<ImageView>* slot_image_views;
     vk::ImageAspectFlags aspect_mask = vk::ImageAspectFlagBits::eColor;

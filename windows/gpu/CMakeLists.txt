@@ -129,6 +129,10 @@ add_host_shader(taa_sharpen.comp taa_sharpen_comp)
 add_host_shader(taa_sharpen.comp taa_sharpen_ldr_comp LDR_OUTPUT=1)
 add_host_shader(taa_sharpen.comp taa_sharpen_direct_comp DIRECT_HALF_INPUT=1)
 add_host_shader(taa_sharpen.comp taa_sharpen_fused_comp DIRECT_HALF_INPUT=1 LDR_OUTPUT=1 FUSED_LDR_OUTPUT=1)
+# GT-VBAO (vk_vbao.cpp).
+add_host_shader(vbao.comp vbao_comp)
+add_host_shader(vbao_blur.comp vbao_blur_comp)
+add_host_shader(vbao_blur.comp vbao_blur_rgba_comp OUTPUT_RGBA=1)
 # SMAA 1x for anti_aliasing=smaa (vk_smaa.cpp; third_party/smaa, MIT).
 add_host_shader(smaa.comp smaa_edges_comp PASS=0)
 add_host_shader(smaa.comp smaa_weights_comp PASS=1)

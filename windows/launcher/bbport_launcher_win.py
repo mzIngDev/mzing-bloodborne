@@ -435,6 +435,7 @@ INI_DEFAULTS = {'upscaler': 'fsr3', 'preset': '1', 'sharpen': '1', 'sharpness': 
                 'camera_speed_x': '1.00', 'camera_speed_y': '1.00', 'pad_swap_sticks': '0', 'pad_invert_look_x': '0',
                 'pad_invert_look_y': '0', 'pad_camera_diagonal': '0', 'ui_2k': '0', 'mute_unfocused': '0',
                 'button_prompts': 'auto', 'anti_aliasing': 'game', 'effect_game_aa': '1',
+                'texture_quality': 'full', 'vbao': '0',
                 'frame_gen': 'off', 'frame_gen_multiplier': '2', 'frame_gen_fit_display': '0',
                 **{key: '1' if on else '0' for key, _t, on in EFFECTS + EXTRAS + CHEATS + TWEAKS}}
 APP_DEFAULTS = {'ui_language': '', 'game_dir': str(PORT_DIR.parent / 'CUSA03173'), 'user_dir': '', 'cache_dir': '',

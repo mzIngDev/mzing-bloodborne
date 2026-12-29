@@ -115,6 +115,12 @@ void Set(Values& v, const std::string& key, const std::string& value) {
         for (int d = 0; d < DisplayCount; ++d) {
             if (value == DisplayNames[d]) v.display_type = d;
         }
+    } else if (key == "vbao") {
+        v.vbao = value == "1";
+    } else if (key == "texture_quality") {
+        for (int q = 0; q < TqCount; ++q) {
+            if (value == TextureQualityNames[q]) v.texture_quality = q;
+        }
     } else if (key == "anti_aliasing") {
         for (int m = 0; m < AaCount; ++m) {
             if (value == AntiAliasingNames[m]) v.anti_aliasing = m;
@@ -431,6 +437,8 @@ void Save() {
     std::fprintf(file, "fsr_compatibility_options=%d\n", int(v.fsr_compatibility_options.load()));
     std::fprintf(file, "fsr41_version=%s\n", v.fsr41_version == UpscalerFsr411 ? "fsr411" : "fsr412");
     // Read by patches.py at start.
+    std::fprintf(file, "vbao=%d\n", int(v.vbao.load()));
+    std::fprintf(file, "texture_quality=%s\n", TextureQualityNames[std::clamp(v.texture_quality.load(), 0, TqCount - 1)]);
     std::fprintf(file, "anti_aliasing=%s\n", AntiAliasingNames[std::clamp(v.anti_aliasing.load(), 0, AaCount - 1)]);
     for (int e = 0; e < EffectCount; ++e) {
         std::fprintf(file, "%s=%d\n", Effects[e].key, int(v.effects[e].load()));

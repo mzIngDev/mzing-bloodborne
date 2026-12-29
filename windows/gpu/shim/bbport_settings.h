@@ -73,6 +73,11 @@ inline constexpr Effect Effects[] = {
     {"tweak_post_processors", "Third resource thread (experimental)", false},
 };
 inline constexpr int EffectCount = int(sizeof(Effects) / sizeof(Effects[0]));
+/// Texture quality (bbport.ini texture_quality), the Linux port's: new block-compressed textures
+/// without their largest level (half) or two (quarter), those of 512 pixels and more; auto =
+/// half on graphics cards with 3 GB or less.
+enum TextureQuality : int { TqAuto = 0, TqFull = 1, TqHalf = 2, TqQuarter = 3, TqCount };
+inline constexpr const char* TextureQualityNames[TqCount] = {"auto", "full", "half", "quarter"};
 /// The game's own anti-aliasing (Effects index), derived from anti_aliasing.
 inline constexpr int GameAaEffect = 4;
 static_assert(std::string_view{Effects[GameAaEffect].key} == "effect_game_aa");
@@ -178,6 +183,9 @@ struct Values {
     /// Applied at start (patches.py); the menu shows when a restart is needed.
     std::atomic<bool> effects[EffectCount]{};
     std::atomic<int> anti_aliasing{AaGame};
+    std::atomic<int> texture_quality{TqFull};
+    /// GT-VBAO in place of the game's SSAO (vk_vbao.h), live.
+    std::atomic<bool> vbao{false};
     std::atomic<int> model_lod{0}; ///< -2 highest .. 2 lowest, 0 the game's
     std::atomic<int> output_res{OutputDefault}; ///< index into OutputWidths
     /// Ultrawide outputs: the HUD's corner groups, 0 centred in 16:9 .. 100 at the screen edges

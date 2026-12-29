@@ -57,6 +57,13 @@ struct ImageInfo {
 
     bool IsCompatible(const ImageInfo& info) const;
     void UpdateSize();
+    /// bbport: the image without its `skip` largest levels (texture_quality): level 0 is level
+    /// `skip` of the guest's; the guest address and size stay.
+    ImageInfo Reduced(u32 skip) const;
+    /// bbport: about the memory the image takes: the guest's size without the levels left out.
+    u64 HostSize() const {
+        return skip_levels == 0 ? guest_size : u64(guest_size) - mips_layout[0].offset;
+    }
 
     struct {
         VAddr cmask_addr;
@@ -86,6 +93,7 @@ struct ImageInfo {
     u32 guest_size{};
     u8 bank_swizzle{};
     bool alt_tile{};
+    u8 skip_levels{}; ///< bbport: Reduced: the guest's levels left out
 
     VAddr stencil_addr{};
     u32 stencil_size{};

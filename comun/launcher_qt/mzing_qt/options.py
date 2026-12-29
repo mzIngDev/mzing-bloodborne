@@ -229,13 +229,13 @@ GRAPHICS = [
     GroupSpec('Game effects', 'Game patches; they apply when the game starts', [
         Option('model_lod', 'Model detail', '', 'combo',
                choices=[('0', 'As in the game'), ('-2', 'Highest (−2)'), ('1', 'Lower (1)'), ('2', 'Lowest (2)')]),
-        Option('texture_quality', 'Texture quality', 'Large textures in video memory', 'combo', platforms=('linux',),
+        Option('texture_quality', 'Texture quality', 'Large textures in video memory', 'combo',
                choices=[('auto', 'Auto'), ('full', 'Full'), ('half', 'Half'), ('quarter', 'Quarter')]),
         Option('anti_aliasing', 'Anti-aliasing', 'The upscalers smooth edges by themselves; SMAA only runs without one',
                'combo',
                choices=[('auto', 'Auto'), ('game', "The game's own"), ('fxaa', 'FXAA2_GS'), ('smaa', 'SMAA'),
                         ('off', 'Off')]),
-        Option('vbao', 'GT-VBAO ambient occlusion', "Instead of the game's SSAO (needs SSAO on)", platforms=('linux',)),
+        Option('vbao', 'GT-VBAO ambient occlusion', "Instead of the game's SSAO (needs SSAO on)"),
         *[Option(key, label, platforms=platforms) for key, label, platforms in EFFECTS],
     ]),
 ]

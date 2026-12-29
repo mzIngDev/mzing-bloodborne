@@ -14,6 +14,7 @@
 #include "bbport_overlay.h"
 #include "bbport_process_memory.h"
 #include "bbport_prompts.h"
+#include "bbport_settings.h"
 #include "bbport_toggles.h"
 #include "bbport_vram_warning.h"
 #include "common/assert.h"
@@ -678,6 +679,48 @@ static void ClampViewRange(TextureCache::ImageDesc& desc, const Image& image) {
         std::clamp<u32>(range.extent.layers, 1u, layers - layer));
 }
 
+u32 TextureCache::SkipLevelsFor(const ImageDesc& desc) const {
+    int quality = BbSettings::Get().texture_quality.load(std::memory_order_relaxed);
+    if (quality == BbSettings::TqAuto) {
+        quality = instance.GetTotalMemoryBudget() <= (u64{3} << 30) ? BbSettings::TqHalf
+                                                                     : BbSettings::TqFull;
+    }
+    const u32 wanted = quality == BbSettings::TqQuarter ? 2 : quality == BbSettings::TqHalf ? 1 : 0;
+    const ImageInfo& info = desc.info;
+    // Sampled, block-compressed, mipmapped 2D textures (the materials): not render targets,
+    // storage, depth or lookup tables (whose texel sizes shaders may rely on).
+    if (wanted == 0 || desc.type != BindingType::Texture || desc.view_info.is_storage ||
+        !info.props.is_block || info.props.is_depth || info.props.is_volume ||
+        info.num_samples != 1 || info.resources.levels < 3 ||
+        whole_textures.contains(info.guest_address)) {
+        return 0;
+    }
+    u32 skip = 0;
+    while (skip < wanted && info.resources.levels - skip >= 3 &&
+           std::min(info.size.width, info.size.height) >> skip >= 512) {
+        ++skip;
+    }
+    return skip;
+}
+
+/// bbport: guest levels [first, last] -> the image's: those it left out (texture_quality) become
+/// its level 0.
+static void AdjustView(const Image& image, ImageViewInfo& view) {
+    const u32 skip = image.info.skip_levels;
+    if (skip == 0) {
+        return;
+    }
+    auto& range = view.range;
+    const u32 first = range.base.level;
+    const u32 last = first + std::max<u32>(range.extent.levels, 1u) - 1;
+    const u32 levels = image.info.resources.levels;
+    const u32 new_first = std::min(first > skip ? first - skip : 0u, levels - 1);
+    const u32 new_last = std::min(last > skip ? last - skip : 0u, levels - 1);
+    range.base.level = static_cast<decltype(range.base.level)>(new_first);
+    range.extent.levels = static_cast<decltype(range.extent.levels)>(new_last - new_first + 1);
+    view.min_lod = view.min_lod > skip * 256 ? view.min_lod - skip * 256 : 0;
+}
+
 ImageId TextureCache::FindImage(ImageDesc& desc, bool exact_fmt) {
     const auto& info = desc.info;
     ASSERT(info.guest_address != 0);
@@ -698,10 +741,10 @@ ImageId TextureCache::FindImage(ImageDesc& desc, bool exact_fmt) {
             return false;
         }
         const Image& image = slot_images[cached.image_id];
+        const ImageInfo& had = image.GuestInfo();
         return True(image.flags & ImageFlagBits::Registered) &&
-               image.info.guest_address == info.guest_address &&
-               image.info.guest_size == info.guest_size && image.info.size == info.size &&
-               image.info.pixel_format == info.pixel_format;
+               had.guest_address == info.guest_address && had.guest_size == info.guest_size &&
+               had.size == info.size && had.pixel_format == info.pixel_format;
     };
     if ((cached.generation == registry_generation.load(std::memory_order_relaxed) || still_exact()) &&
         cached.address == info.guest_address &&
@@ -719,6 +762,7 @@ ImageId TextureCache::FindImage(ImageDesc& desc, bool exact_fmt) {
         if (cached.view_slice > 0) {
             desc.view_info.range.base.layer = cached.view_slice;
         }
+        AdjustView(image, desc.view_info);
         ClampViewRange(desc, image);
         return cached.image_id;
     }
@@ -727,25 +771,49 @@ ImageId TextureCache::FindImage(ImageDesc& desc, bool exact_fmt) {
     ForEachImageInRegion(info.guest_address, info.guest_size,
                          [&](ImageId image_id, Image& image) { image_ids.push_back(image_id); });
 
+    // bbport: a texture without its largest levels (texture_quality) serves only the sampled
+    // binding of that very texture: bound otherwise, or met by another image over it, it goes
+    // (made again whole) and its address keeps its textures whole from then on.
+    for (auto it = image_ids.begin(); it != image_ids.end();) {
+        Image& had = slot_images[*it];
+        if (!had.whole || (desc.type == BindingType::Texture && !exact_fmt &&
+                           had.whole->guest_address == info.guest_address &&
+                           had.whole->guest_size == info.guest_size &&
+                           had.whole->size == info.size && had.whole->type == info.type &&
+                           had.whole->resources.levels == info.resources.levels &&
+                           had.whole->resources.layers == info.resources.layers &&
+                           IsVulkanFormatCompatible(had.whole->pixel_format, info.pixel_format))) {
+            ++it;
+            continue;
+        }
+        whole_textures.insert(had.whole->guest_address);
+        if (had.binding.is_bound) {
+            had.binding.needs_rebind = 1u;
+        }
+        const ImageId id = *it;
+        it = image_ids.erase(it);
+        FreeImage(id);
+    }
+
     ImageId image_id{};
 
     // Check for a perfect match first
     for (const auto& cache_id : image_ids) {
-        auto& cache_image = slot_images[cache_id];
-        if (cache_image.info.guest_address != info.guest_address) {
+        const ImageInfo& had = slot_images[cache_id].GuestInfo();
+        if (had.guest_address != info.guest_address) {
             continue;
         }
-        if (cache_image.info.guest_size != info.guest_size) {
+        if (had.guest_size != info.guest_size) {
             continue;
         }
-        if (cache_image.info.size != info.size) {
+        if (had.size != info.size) {
             continue;
         }
-        if (!IsVulkanFormatCompatible(cache_image.info.pixel_format, info.pixel_format) ||
-            (cache_image.info.type != info.type && info.size != Extent3D{1, 1, 1})) {
+        if (!IsVulkanFormatCompatible(had.pixel_format, info.pixel_format) ||
+            (had.type != info.type && info.size != Extent3D{1, 1, 1})) {
             continue;
         }
-        if (exact_fmt && info.pixel_format != cache_image.info.pixel_format) {
+        if (exact_fmt && info.pixel_format != had.pixel_format) {
             continue;
         }
         image_id = cache_id;
@@ -775,7 +843,7 @@ ImageId TextureCache::FindImage(ImageDesc& desc, bool exact_fmt) {
         if (exact_fmt && info.pixel_format != image_resolved.info.pixel_format) {
             // Cannot reuse this image as we need the exact requested format.
             image_id = {};
-        } else if (!image_resolved.info.resources.Covers(info.resources)) {
+        } else if (!image_resolved.GuestInfo().resources.Covers(info.resources)) {
             // The image was clearly picked up wrong.
             // bbport: it may hold what the GPU drew into it (rainbow tiles on enemies being hit, once
             // it was freed and made again empty). When the GPU's copy is the current one
@@ -810,7 +878,12 @@ ImageId TextureCache::FindImage(ImageDesc& desc, bool exact_fmt) {
     }
     // Create and register a new image
     if (!image_id) {
-        image_id = InsertImage(info);
+        if (const u32 skip = SkipLevelsFor(desc)) {
+            image_id = InsertImage(info.Reduced(skip));
+            slot_images[image_id].whole = std::make_unique<ImageInfo>(info);
+        } else {
+            image_id = InsertImage(info);
+        }
         RegisterImage(image_id);
     }
 
@@ -825,6 +898,7 @@ ImageId TextureCache::FindImage(ImageDesc& desc, bool exact_fmt) {
     if (view_slice > 0) {
         desc.view_info.range.base.layer = view_slice;
     }
+    AdjustView(image, desc.view_info);
     ClampViewRange(desc, image);
 
     cached = FindImageCacheEntry{
@@ -848,7 +922,8 @@ ImageId TextureCache::FindImage(ImageDesc& desc, bool exact_fmt) {
 ImageId TextureCache::FindImageFromRange(VAddr address, size_t size, bool ensure_valid) {
     ImageIds image_ids;
     ForEachImageInRegion(address, size, [&](ImageId image_id, Image& image) {
-        if (image.info.guest_address != address) {
+        // Not a texture without its largest levels: the game's memory holds them all.
+        if (image.info.guest_address != address || image.whole) {
             return;
         }
         if (ensure_valid && !image.SafeToDownload()) {
@@ -989,8 +1064,9 @@ void TextureCache::RefreshImage(Image& image) {
 
     // bbport: the game's key-guide icons are found for button prompts that follow the input
     // device (bbport_prompts.cpp, which swaps them from the window thread).
-    BbPrompts::OnUpload(image.info.guest_address, image.info.mips_layout[0].size, image.info.size.width,
-                        image.info.size.height, image.info.resources.levels, image.info.num_bits);
+    const ImageInfo& guest = image.GuestInfo();
+    BbPrompts::OnUpload(guest.guest_address, guest.mips_layout[0].size, guest.size.width,
+                        guest.size.height, guest.resources.levels, guest.num_bits);
 
     const ImageFlagBits dirty_why = image.flags & ImageFlagBits::Dirty;
     if (True(image.flags & ImageFlagBits::MaybeCpuDirty) &&
@@ -1086,7 +1162,9 @@ void TextureCache::RefreshImage(Image& image) {
     const auto [in_buffer, in_offset] =
         buffer_cache.ObtainBufferForImage(image.info.guest_address, image.info.guest_size);
     const auto [buffer, offset] =
-        tile_manager.DetileImage(in_buffer, in_offset, image.info, front);
+        // shortcut: the levels texture_quality leaves out are detiled too; skip them if uploads
+        // of reduced textures ever cost (as the Linux port does).
+        tile_manager.DetileImage(in_buffer, in_offset, guest, front);
     for (auto& copy : image_copies) {
         copy.bufferOffset += offset;
     }
@@ -1124,9 +1202,9 @@ void TextureCache::RegisterImage(ImageId image_id) {
                "Trying to register an already registered image");
     image.flags |= ImageFlagBits::Registered;
     ++registry_generation;
-    total_used_memory += Common::AlignUp(image.info.guest_size, 1024);
+    total_used_memory += Common::AlignUp(image.info.HostSize(), 1024);
     ++image_count;
-    image_bytes += image.info.guest_size;
+    image_bytes += image.info.HostSize();
     image.lru_id = lru_cache.Insert(image_id, gc_tick);
     image.lru_touched_tick = gc_tick;
     ForEachPage(image.info.guest_address, image.info.guest_size, [this, image_id](u64 page) {
@@ -1145,9 +1223,9 @@ void TextureCache::UnregisterImage(ImageId image_id) {
     image.flags &= ~ImageFlagBits::Registered;
     ++registry_generation;
     lru_cache.Free(image.lru_id);
-    total_used_memory -= Common::AlignUp(image.info.guest_size, 1024);
+    total_used_memory -= Common::AlignUp(image.info.HostSize(), 1024);
     --image_count;
-    image_bytes -= image.info.guest_size;
+    image_bytes -= image.info.HostSize();
     ForEachPage(image.info.guest_address, image.info.guest_size, [this, image_id](u64 page) {
         const auto page_it = page_table.find(page);
         if (page_it == nullptr) {

@@ -953,6 +953,14 @@ void Menu() {
         Hint("The game is graded for a TV. PC monitor: the picture a TV would show (darker shadows, less washed out); TV: the signal as the PS4 sends it; Dark monitor: brighter mid tones, for monitors that show everything too dark. Applies at once.");
     }
     {
+        const char* qualities[] = {"Auto (half with 3 GB of video memory or less)", "Full", "Half", "Quarter"};
+        int quality = std::clamp(s.texture_quality.load(), 0, BbSettings::TqCount - 1);
+        if (ImGui::Combo("Texture quality", &quality, qualities, BbSettings::TqCount)) {
+            Store(s.texture_quality, quality, true);
+        }
+        Hint("Large textures in video memory at half or a quarter of their size, for cards with little memory. Applies to textures loaded from then on.");
+    }
+    {
         const char* modes[BbSettings::AaCount] = {"Auto (the game's, off with an upscaler)", "The game's own",
                                                   "FXAA (FXAA2_GS)", "Off", "SMAA (without an upscaler)"};
         int aa = std::clamp(s.anti_aliasing.load(), 0, BbSettings::AaCount - 1);
@@ -966,6 +974,8 @@ void Menu() {
         if (e == BbSettings::GameAaEffect) continue; // the choice above
         Checkbox(BbSettings::Effects[e].label, s.effects[e]);
     }
+    Checkbox("GT-VBAO ambient occlusion", s.vbao);
+    Hint("In place of the game's SSAO, at once; needs Ambient occlusion (SSAO) on.");
     Hint("Effects are applied through game patches at startup (patches/Bloodborne.xml). Motion blur and dynamic shadows can increase GPU load.");
     Hint("Free camera: hold Cross and press L3 (keyboard: Space + Z). Debug menu: left touchpad / Tab. Requires DbgFont14h.ccm and DbgFont14h.tpf in dvdroot_ps4/font from the debug-font mod. Right touchpad: Backspace.");
 

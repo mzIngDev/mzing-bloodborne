@@ -50,6 +50,11 @@ public:
         return enabled;
     }
 
+    /// A temporal upscaler accumulates frames: noise that changes each frame averages out.
+    [[nodiscard]] bool Accumulating() const {
+        return Active();
+    }
+
     /// bbport: frame generation (the Presenter's): its depth and motion vectors are taken at
     /// the upscaler's trigger, the picture before the UI at the frame's first UI draw.
     void SetFrameGenerator(FrameGenerator* generator) noexcept {

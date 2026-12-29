@@ -320,8 +320,11 @@ void CameraMotion::OnConstants(const float* data) {
     frame_has_camera = true;
 }
 
-void CameraMotion::OnGBufferPass(VideoCore::ImageId depth) {
+void CameraMotion::OnGBufferPass(VideoCore::ImageId depth, VideoCore::ImageId normals,
+                                 float y_sign) {
     depth_id = depth;
+    normals_id = normals;
+    gbuffer_y_sign = y_sign;
 }
 
 void CameraMotion::OnDisplayPass(VideoCore::ImageId frame) {
@@ -331,6 +334,7 @@ void CameraMotion::OnDisplayPass(VideoCore::ImageId frame) {
     if (!frame_has_camera) InvalidateHistory();
     frame_has_camera = false;
     depth_id = {};
+    normals_id = {};
 }
 
 void CameraMotion::Overlay(VideoCore::ImageId frame) {
