@@ -732,6 +732,13 @@ NOTES['0.1.10-windows.2'] = (
         'kept.',
     ])])
 
+NOTES['0.1.11-windows.1'] = (
+    None,
+    [('Graphics', [
+        "Fixed: with an upscaler, areas with water reflections (Central Yharnam's canals and sewers) gave it the "
+        "reflection's depth instead of the scene's, which could smear the picture when the camera turned.",
+    ])])
+
 NOTES['0.1.10-windows.3'] = (
     None,
     [('Graphics', [
