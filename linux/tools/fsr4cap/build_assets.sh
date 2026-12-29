@@ -180,6 +180,11 @@ if [[ -n $driver ]]; then
         echo "FSR 4.1.2 $model: recording the driver's passes under Proton (20 sizes)..."
         rm -rf "$d"/capture_* "$d/fp8"
         "$python" "$here/driver_model.py" force "$dll" "$d/amdxcffx64.dll" "$model"
+        # bbport: an upscaler DLL of 4.1.2 or later (4.1.2.4555) holds these models itself and runs its
+        # own over the driver's, by this GPU's id: its copy is forced to the model too.
+        if "$python" "$here/driver_model.py" info "$upscaler" >/dev/null; then
+            "$python" "$here/driver_model.py" force "$upscaler" "$d/amd_fidelityfx_upscaler_dx12.dll" "$model"
+        fi
         FSR4_UPGRADE=1 FSR4CAP_VERSION=4.1.2 BB_FSR4CAP_FP8=0 bash "$here/capture_all.sh" "$d"
         echo "FSR 4.1.2 $model: translating the passes to SPIR-V..."
         FSR4CAP_MODEL=$model "$python" "$here/extract.py" "$dxil_spirv" "$d" "$work/driver-out"
