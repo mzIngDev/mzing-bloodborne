@@ -245,7 +245,22 @@ void RecordFsr3() {
     prepare.cameraUp = {0, 1, 0};
     prepare.cameraRight = {1, 0, 0};
     prepare.cameraForward = {0, 0, 1};
-    prepare.reset = id == 0;
+    static std::ifstream cameras(std::getenv("MLFG_CAMERAS") ? std::getenv("MLFG_CAMERAS") : "");
+    bool restart = id == 0;
+    if (float v[17]; cameras.is_open()) { // a game's cameras (game_scene.py), as in fgcap.c
+        for (float& x : v) if (!(cameras >> x)) break;
+        if (cameras) {
+            restart = v[0] != 0;
+            prepare.jitterOffset = {v[1] * float(depth.w), v[2] * float(depth.h)};
+            prepare.cameraNear = v[3];
+            prepare.cameraVerticalFovRadians = v[4];
+            prepare.cameraPosition = {v[5], v[6], v[7]};
+            prepare.cameraUp = {v[8], v[9], v[10]};
+            prepare.cameraRight = {v[11], v[12], v[13]};
+            prepare.cameraForward = {v[14], v[15], v[16]};
+        }
+    }
+    prepare.reset = restart;
     prepare.frameId = id;
     FfxVkPortableFrameGenerationDispatchInfo dispatch{};
     dispatch.structSize = sizeof(dispatch);
@@ -256,12 +271,12 @@ void RecordFsr3() {
     dispatch.displaySize = {output.w, output.h};
     dispatch.interpolationRect = {0, 0, output.w, output.h};
     dispatch.frameTimeMilliseconds = 16.6f;
-    dispatch.cameraNear = 0.05f;
+    dispatch.cameraNear = prepare.cameraNear;
     dispatch.cameraFar = 3000.0f;
-    dispatch.cameraVerticalFovRadians = 0.75f;
+    dispatch.cameraVerticalFovRadians = prepare.cameraVerticalFovRadians;
     dispatch.viewSpaceToMeters = dispatch.maxLuminance = 1.0f;
     dispatch.transferFunction = FFX_VK_PORTABLE_TRANSFER_FUNCTION_SRGB;
-    dispatch.reset = id == 0;
+    dispatch.reset = restart;
     dispatch.frameId = id++;
     Check(ffxVkPortableFrameGenerationContextPrepare(fsr3, &prepare, &dispatch.currentColor), "prepare");
     Check(ffxVkPortableFrameGenerationContextRecordDispatch(fsr3, &dispatch), "dispatch");

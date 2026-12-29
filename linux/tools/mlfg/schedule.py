@@ -55,8 +55,9 @@ def main():
                 alive &= ~writes[n]
                 alive |= reads[n]
 
-    def levels(frame):
-        images = [touched_images(l.split()) for l in frame]
+    known = {}  # by the images' names, which take turns
+
+    def levels(images):
         level = {}
         for n in useful:
             touched, (seen, changed) = reads[n] | writes[n], images[n]
@@ -72,7 +73,8 @@ def main():
     result = lines[:marks[0]]
     for f, frame in enumerate(frames):
         result.append(f'mark frame{f}')
-        level = levels(frame)
+        images = tuple(tuple(map(frozenset, touched_images(l.split()))) for l in frame)
+        level = known[images] = known.get(images) or levels(images)
         order = sorted(useful, key=lambda n: level[n])
         for n, before in zip(order, [None] + order):
             if before is not None and level[n] != level[before]:

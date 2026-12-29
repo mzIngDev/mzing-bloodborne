@@ -44,7 +44,10 @@ int main(int argc, char** argv) {
     ID3D12Resource* motion = Texture(DXGI_FORMAT_R16G16_FLOAT, rw, rh, false);
     ID3D12Resource* output = Texture(DXGI_FORMAT_R8G8B8A8_UNORM, ow, oh, true);
     CaptureNoteResource(color, "color"); CaptureNoteResource(depth, "depth"); CaptureNoteResource(motion, "motion"); CaptureNoteResource(output, "output");
+    // MLFG_CAMERAS=file: a game's cameras (game_scene.py), a line a frame, in place of scene.py's.
+    FILE* cameras = getenv("MLFG_CAMERAS") ? fopen(getenv("MLFG_CAMERAS"), "r") : NULL;
     for (int f = 0; f < frames; ++f) {
+        int restart = f == 0;
         char mark[32]; snprintf(mark, sizeof mark, "frame %d", f); CaptureMark(mark);
         struct FfxApiRect2D rect = {0, 0, (int)ow, (int)oh};
         struct ffxConfigureDescFrameGeneration g = {0}; g.header.type = FFX_API_CONFIGURE_DESC_TYPE_FRAMEGENERATION;
@@ -61,10 +64,18 @@ int main(int argc, char** argv) {
             uint32_t fw = ow, fh = oh; if (getenv("MLFG_FRAME")) sscanf(getenv("MLFG_FRAME"), "%ux%u", &fw, &fh);
             float away = 2 * 9.967f * tanf(0.375f) / fh, right = 24 * away, down = 6 * away;
             q.cameraPosition[0] = right * f; q.cameraPosition[1] = -down * f; }
+        if (cameras) {
+            float v[16];
+            if (fscanf(cameras, "%d", &restart) != 1) { printf("no camera for frame %d\n", f); return 1; }
+            for (int i = 0; i < 16; ++i) if (fscanf(cameras, "%f", &v[i]) != 1) return 1;
+            q.jitterOffset.x = v[0] * rw; q.jitterOffset.y = v[1] * rh; q.cameraNear = v[2]; q.cameraFovAngleVertical = v[3];
+            for (int i = 0; i < 3; ++i) { q.cameraPosition[i] = v[4 + i]; q.cameraUp[i] = v[7 + i]; q.cameraRight[i] = v[10 + i]; q.cameraForward[i] = v[13 + i]; }
+            q.reset = restart;
+        }
         rc = ffx.Dispatch(&context, &q.header); if (rc) { printf("prepare %d\n", (int)rc); return 1; }
         CaptureMark("generate");
         struct ffxDispatchDescFrameGeneration d = {0}; d.header.type = FFX_API_DISPATCH_DESC_TYPE_FRAMEGENERATION;
-        d.commandList = list; d.frameID = f; d.numGeneratedFrames = 1; d.reset = f == 0; d.minMaxLuminance[1] = 1000; d.generationRect = rect;
+        d.commandList = list; d.frameID = f; d.numGeneratedFrames = 1; d.reset = restart; d.minMaxLuminance[1] = 1000; d.generationRect = rect;
         d.presentColor = Resource(color, FFX_API_SURFACE_FORMAT_R8G8B8A8_UNORM, FFX_API_RESOURCE_STATE_COMPUTE_READ);
         d.outputs[0] = Resource(output, FFX_API_SURFACE_FORMAT_R8G8B8A8_UNORM, FFX_API_RESOURCE_STATE_UNORDERED_ACCESS);
         rc = ffx.Dispatch(&context, &d.header); if (rc) { printf("generate %d\n", (int)rc); return 1; }
