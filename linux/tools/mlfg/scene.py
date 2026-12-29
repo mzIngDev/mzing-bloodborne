@@ -19,6 +19,7 @@ import numpy as np
 from PIL import Image
 
 PAN, OBJECT = (24, 6), (-30, 12)  # output pixels a frame
+SPECK = np.array([255, 190, 90])
 
 
 def sample(source, x, y):
@@ -29,24 +30,29 @@ def sample(source, x, y):
             + (at(y0 + 1, x0) * (1 - fx) + at(y0 + 1, x0 + 1) * fx) * fy)
 
 
-def unannounced(color, x, y, out, t):
-    """The specks, cloud and shadow of the hard scene over `color`."""
+def specks(rng, out, t):
+    """Centre and radius of each."""
+    return [(px * out[0] + vx * t, py * out[1] + vy * t, radius)
+            for px, py, vx, vy, radius in rng.uniform([0, 0, -40, -30, 2], [1, 1, 40, 30, 6], (150, 5))]
+
+
+def unannounced(color, x, y, out, t, lit):
+    """The specks (if lit), cloud and shadow of the hard scene over `color`."""
     rng = np.random.default_rng(7)
     shadow = np.clip(1 - np.hypot(x - out[0] * 0.25 - 28 * t, (y - out[1] * 0.7) * 2) / (out[0] * 0.12), 0, 1)
     color = color * (1 - 0.6 * np.minimum(shadow * 3, 1))[..., None]
     cloud = sum(np.exp(-(((x - cx * out[0] + 22 * t) / (w * out[0])) ** 2 + ((y - cy * out[1] - 5 * t) / (w * out[0])) ** 2))
                 for cx, cy, w in rng.uniform([0.1, 0.2, 0.02], [0.9, 0.8, 0.07], (12, 3)))
     color = color + (200 - color) * (0.5 * np.minimum(cloud, 1))[..., None]
-    for px, py, vx, vy, radius in rng.uniform([0, 0, -40, -30, 2], [1, 1, 40, 30, 6], (150, 5)):
-        cx, cy = px * out[0] + vx * t, py * out[1] + vy * t
+    for cx, cy, radius in specks(rng, out, t) if lit else ():
         x0, y0 = int(max(cx - 9, 0)), int(max(cy - 9, 0))
         box = np.s_[y0:max(int(cy) + 10, 0), x0:max(int(cx) + 10, 0)]
         light = np.clip(radius - np.hypot(x[box] - cx, y[box] - cy), 0, 1)[..., None]
-        color[box] += (np.array([255, 190, 90]) - color[box]) * light
+        color[box] += (SPECK - color[box]) * light
     return color
 
 
-def scene(source, width, height, out, t, hard=False):
+def scene(source, width, height, out, t, hard=False, lit=True):
     """Colour and the object's mask at time t, at width x height pixels of an `out`-sized view."""
     y, x = np.mgrid[0:height, 0:width].astype(np.float32)
     x, y = (x + 0.5) * out[0] / width - 0.5, (y + 0.5) * out[1] / height - 0.5
@@ -55,7 +61,38 @@ def scene(source, width, height, out, t, hard=False):
     back = sample(source, x + PAN[0] * t, y + PAN[1] * t)
     front = 255 - sample(source, x - OBJECT[0] * t + 700, y - OBJECT[1] * t + 300)
     color = np.where(mask[..., None], front, back)
-    return unannounced(color, x, y, out, t) if hard else color, mask
+    return unannounced(color, x, y, out, t, lit) if hard else color, mask
+
+
+def count_specks(made, dark, out, t):
+    """How the generated frame has the specks that are alone: where they are, elsewhere (or double), or missing.
+    `dark` is the real frame without them."""
+    rng = np.random.default_rng(7)
+    rng.uniform([0.1, 0.2, 0.02], [0.9, 0.8, 0.07], (12, 3))  # the clouds come first
+    towards = SPECK - dark
+    light = np.clip(((made - dark) * towards).sum(2) / np.maximum((towards ** 2).sum(2), 1), 0, 1)
+    light[np.linalg.norm(towards, axis=2) < 60] = 0
+    light[light < 0.15] = 0
+    all_of_them, counts = specks(rng, out, t), dict.fromkeys(('in place', 'elsewhere', 'missing'), 0)
+    y, x = np.mgrid[-40:41, -40:41]
+    for cx, cy, radius in all_of_them:
+        cx0, cy0 = round(cx), round(cy)
+        if not (60 <= cx0 < out[0] - 60 and 60 <= cy0 < out[1] - 60):
+            continue
+        if sum(np.hypot(cx - a, cy - b) < 80 for a, b, _ in all_of_them) > 1:
+            continue
+        near = np.s_[cy0 - 40:cy0 + 41, cx0 - 40:cx0 + 41]
+        here = np.hypot(x, y) <= radius
+        if np.linalg.norm(towards[near], axis=2)[here].min() < 60:
+            continue
+        area = here.sum()
+        if light[near][here].sum() > 0.6 * area:
+            counts['in place'] += 1
+        elif light[near].sum() > 0.25 * area:
+            counts['elsewhere'] += 1
+        else:
+            counts['missing'] += 1
+    return ', '.join(f'{v} {k}' for k, v in counts.items())
 
 
 def psnr(a, b):
@@ -87,6 +124,9 @@ def main():
             before, _ = scene(source, *out, out, f - 1, hard)
             ours, average = psnr(made, real), psnr((before + color) / 2, real)
             print(f'frame {f - 0.5}: generated {ours:.2f} dB, average {average:.2f} dB')
+            if hard:
+                dark, _ = scene(source, *out, out, f - 0.5, hard, lit=False)
+                print(f'specks: {count_specks(made, dark, out, f - 0.5)} (the real frame: {count_specks(real, dark, out, f - 0.5)})')
             good &= ours > average + (2 if hard else 6)
             Image.fromarray(made).save(f'{folder}/output{f}.png')
     sys.exit(0 if good else 1)

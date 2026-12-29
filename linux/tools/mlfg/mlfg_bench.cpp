@@ -3,6 +3,7 @@
 // Runs a recipe of recipe.py (AMD's ML frame generation as Vulkan passes) with no window, and times it.
 //
 //     mlfg_bench <recipe dir> [--fsr3] [--input dir] [--dump dir] [--repeat N] [--passes file.csv]
+//                [--trace file, with a recipe of trace_recipe.py]
 //
 // --input: color<F>.bin, depth<F>.bin, motion<F>.bin per recorded frame F (raw texels; the recipe's
 // sizes and formats). --dump: output<F>.bin after each. --repeat: the last frame N times more, timed
@@ -49,7 +50,7 @@ struct Shader {
     std::vector<std::pair<uint32_t, std::string>> bindings;
 };
 struct Step {
-    enum { Pass, Copy, Blit, Clear, Fsr3 } kind;
+    enum { Pass, Copy, Blit, Clear, Wait, Fsr3 } kind;
     std::string name; // shader, or the target
     std::string from;
     uint32_t groups[3];
@@ -367,7 +368,7 @@ void MakeShader(const std::string& dir, const std::string& name, bool subgroup32
 int main(int argc, char** argv) {
     std::string dir, input, dump, passes_file;
     int repeat = 0;
-    std::string waits;
+    std::string waits, trace;
     bool fsr3_mode = false;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
@@ -376,6 +377,7 @@ int main(int argc, char** argv) {
         else if (a == "--dump") dump = next();
         else if (a == "--repeat") repeat = std::atoi(next());
         else if (a == "--passes") passes_file = next();
+        else if (a == "--trace") trace = next();
         else if (a == "--waits") waits = next();
         else if (a == "--fsr3") fsr3_mode = true;
         else dir = a;
@@ -493,6 +495,8 @@ int main(int argc, char** argv) {
                 s.bindings.emplace_back(binding, kind);
             }
             building.emplace_back(name, subgroup != 0);
+        } else if (what == "wait") {
+            frames.back().push_back({Step::Wait, "wait", {}, {}, {}});
         } else if (what == "mark") {
             if (name.rfind("frame", 0) == 0) frames.emplace_back();
         } else if (what == "copy" || what == "blit" || what == "clear") {
@@ -575,12 +579,29 @@ int main(int argc, char** argv) {
     };
     for (const auto& [name, file] : data) upload(name, ReadFile(dir + "/" + file));
 
-    const auto run = [&](const std::vector<Step>& steps) {
-        for (const Step& s : steps) {
-            Barrier();
-            Record(s);
-        }
+    // With `wait` lines (schedule.py) only they wait; without, every step waits for the one before.
+    const auto run = [&](const std::vector<Step>& steps, const auto& after) {
+        const bool scheduled = std::any_of(steps.begin(), steps.end(), [](const Step& s) { return s.kind == Step::Wait; });
+        const auto only_passes = [&](size_t i, int way) { // from i to the next wait that way
+            for (; i < steps.size() && steps[i].kind != Step::Wait; i += size_t(way)) if (steps[i].kind != Step::Pass) return false;
+            return true;
+        };
         Barrier();
+        for (size_t i = 0; i < steps.size(); ++i) {
+            const Step& s = steps[i];
+            if (s.kind == Step::Wait) {
+                Barrier(only_passes(i - 1, -1) && only_passes(i + 1, 1));
+            } else {
+                if (!scheduled && i) {
+                    const bool passes = s.kind == Step::Pass && steps[i - 1].kind == Step::Pass;
+                    // The passes that only write a layer's margin: one row of groups.
+                    const bool margin = passes && s.groups[1] == 1 && s.groups[2] == 1;
+                    if (!(passes && waits == "none") && !(margin && waits == "margins")) Barrier(passes && waits != "all");
+                }
+                Record(s);
+            }
+            after();
+        }
     };
     for (size_t f = 0; f < frames.size(); ++f) {
         if (!input.empty()) {
@@ -589,7 +610,8 @@ int main(int argc, char** argv) {
             }
         }
         Begin();
-        run(frames[f]);
+        run(frames[f], [] {});
+        Barrier();
         Resource& output = resources.at(named.at("output"));
         CopyImage(output, staging, false);
         Submit();
@@ -599,6 +621,35 @@ int main(int argc, char** argv) {
         }
     }
 
+    if (!trace.empty()) {
+        // The last frame again, pass by pass: the scratch dwords each reads (R) and writes (W), as ranges.
+        std::ofstream list(trace);
+        Resource& bits = resources.at("trace");
+        const uint32_t half = uint32_t(bits.size / 8);
+        const auto* words = static_cast<const uint32_t*>(staging.mapped);
+        for (size_t p = 0; p < frames.back().size(); ++p) {
+            const Step& s = frames.back()[p];
+            Begin();
+            vkCmdFillBuffer(cmd, bits.buffer, 0, VK_WHOLE_SIZE, 0);
+            Barrier();
+            Record(s);
+            Barrier();
+            const VkBufferCopy c{0, 0, bits.size};
+            vkCmdCopyBuffer(cmd, bits.buffer, staging.buffer, 1, &c);
+            Submit();
+            for (uint32_t side = 0; side < 2; ++side) {
+                const auto set = [&](uint32_t d) { return words[side * half + d / 32] >> (d % 32) & 1; };
+                for (uint32_t d = 0; d < half * 32;) {
+                    if (!words[side * half + d / 32]) { d = (d / 32 + 1) * 32; continue; }
+                    if (!set(d)) { ++d; continue; }
+                    const uint32_t from = d;
+                    while (d < half * 32 && set(d)) ++d;
+                    list << p << (side ? " W " : " R ") << from << ' ' << d << '\n';
+                }
+            }
+        }
+        return 0;
+    }
     if (repeat <= 0) return 0;
     const auto& last = frames.back();
     const double period = properties.properties.limits.timestampPeriod / 1e6; // ms
@@ -618,14 +669,7 @@ int main(int argc, char** argv) {
         vkCmdResetQueryPool(cmd, queries, 0, query_info.queryCount);
         vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, queries, 0);
         uint32_t n = 1;
-        for (const Step& s : last) {
-            const bool passes = &s != &last.front() && s.kind == Step::Pass && (&s)[-1].kind == Step::Pass;
-            // The passes that only write a layer's margin: one row of groups.
-            const bool margin = passes && s.groups[1] == 1 && s.groups[2] == 1;
-            if (!(passes && waits == "none") && !(margin && waits == "margins")) Barrier(passes && waits != "all");
-            Record(s);
-            if (each) vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, queries, n++);
-        }
+        run(last, [&] { if (each) vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, queries, n++); });
         if (!each) vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, queries, n++);
         Submit();
         std::vector<uint64_t> t(n);
@@ -653,7 +697,7 @@ int main(int argc, char** argv) {
         csv << "step,kind,name,groups,ms\n";
         for (size_t p = 0; p < last.size(); ++p) {
             const Step& s = last[p];
-            csv << p << ',' << (s.kind == Step::Pass ? "pass" : s.kind == Step::Copy ? "copy" : s.kind == Step::Blit ? "blit" : "clear") << ',' << s.name
+            csv << p << ',' << (s.kind == Step::Pass ? "pass" : s.kind == Step::Copy ? "copy" : s.kind == Step::Blit ? "blit" : s.kind == Step::Wait ? "wait" : "clear") << ',' << s.name
                 << ',' << s.groups[0] << 'x' << s.groups[1] << 'x' << s.groups[2] << ',' << median(each[p]) << '\n';
         }
     }
