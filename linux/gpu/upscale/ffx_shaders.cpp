@@ -4,16 +4,19 @@
 // place of the packaged ones (the FFX Vulkan backend's ffxVkShaderOverride). The SDK's GLSL with
 // its resources and bindings unchanged; the changes make them faster on the GPUs the port runs
 // on, and the interpolation cleaner around what moves fast (BB_FI_NEIGHBOURS in
-// ffx_frameinterpolation.h; BB_FG_SDK_BLEND=1: the SDK's way). BB_FFX_OWN_SHADERS=0: the packaged ones.
+// ffx_frameinterpolation.h, with fi_*.comp before it; BB_FG_SDK_BLEND=1: the SDK's way). BB_FFX_OWN_SHADERS=0: the packaged ones.
 #include "upscale/ffx_shaders.h"
 #include "shim/bb_env.h"
 
 #include <cstdio>
 #include <cstdlib>
 
+#include "bbgpu/shaders/ffx_fi_field.h"
 #include "bbgpu/shaders/ffx_fi_interpolation.h"
 #include "bbgpu/shaders/ffx_fi_interpolation_check.h"
+#include "bbgpu/shaders/ffx_fi_mask.h"
 #include "bbgpu/shaders/ffx_fi_neighbours.h"
+#include "bbgpu/shaders/ffx_fi_setup.h"
 #include "bbgpu/shaders/ffx_of_v5.h"
 #include "bbgpu/shaders/ffx_of_v5_16.h"
 #include "bbgpu/shaders/ffx_of_v5_16_hdr.h"
@@ -39,7 +42,7 @@ constexpr uint32_t PermutationWave64 = 1u << 0, PermutationFp16 = 1u << 1, Permu
 // interpolation pass reads none of the permutation options except wave64 (no motion vectors, no
 // depth, no half types), so one build serves all.
 constexpr uint32_t EffectFrameInterpolation = 18;
-constexpr uint32_t PassInterpolation = 6;
+constexpr uint32_t PassSetup = 1, PassMotionField = 3, PassDisocclusionMask = 5, PassInterpolation = 6;
 constexpr uint32_t FiPermutationWave64 = 1u << 3;
 
 template <size_t N>
@@ -50,9 +53,9 @@ bool Use(const uint32_t (&code)[N], const uint32_t** words, size_t* size) {
 }
 
 bool Override(uint32_t effect, uint32_t pass, uint32_t options, const uint32_t** words, size_t* size) {
-    if (effect == EffectFrameInterpolation && pass == PassInterpolation && !(options & FiPermutationWave64)) {
+    if (effect == EffectFrameInterpolation && pass == PassInterpolation &&
+        (ffxVkGameMotionOnly || !(options & FiPermutationWave64))) {
         const bool check = bb_env_on("BB_FI_CHECK");
-        ffxVkGameMotionOnly = !check && !bb_env_on("BB_FG_SDK_BLEND");
         std::printf("Frame generation: interpolation pass built in the port%s\n",
                     ffxVkGameMotionOnly ? ", movements around each pixel" : "");
         if (ffxVkGameMotionOnly) {
@@ -61,6 +64,12 @@ bool Override(uint32_t effect, uint32_t pass, uint32_t options, const uint32_t**
         // BB_FI_CHECK=1: the filtered samples are drawn as their difference to the SDK's loads.
         return check ? Use(FFX_FI_INTERPOLATION_CHECK, words, size)
                                         : Use(FFX_FI_INTERPOLATION, words, size);
+    }
+    if (effect == EffectFrameInterpolation && ffxVkGameMotionOnly) {
+        return pass == PassSetup              ? Use(FFX_FI_SETUP, words, size)
+               : pass == PassMotionField      ? Use(FFX_FI_FIELD, words, size)
+               : pass == PassDisocclusionMask ? Use(FFX_FI_MASK, words, size)
+                                              : false;
     }
     if (effect != EffectOpticalflow || pass != PassComputeOpticalFlowV5 || (options & PermutationWave64)) {
         return false;
@@ -98,6 +107,7 @@ void Install() {
     if (bb_env_off("BB_FFX_OWN_SHADERS")) {
         return;
     }
+    ffxVkGameMotionOnly = !bb_env_on("BB_FI_CHECK") && !bb_env_on("BB_FG_SDK_BLEND");
     ffxVkShaderOverride = &Override;
 }
 

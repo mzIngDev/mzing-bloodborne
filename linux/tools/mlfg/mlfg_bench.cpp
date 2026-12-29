@@ -30,6 +30,7 @@
 #include "upscale/ffx_shaders.h"
 extern "C" bool (*ffxVkShaderOverride)(uint32_t, uint32_t, uint32_t, const uint32_t**, size_t*);
 extern "C" bool ffxVkGameMotionOnly;
+extern "C" void (*ffxVkJobMark)(uint32_t, uint32_t, uint32_t);
 #endif
 
 #define VK(x) do { VkResult r_ = (x); if (r_ != VK_SUCCESS) { \
@@ -186,23 +187,25 @@ void CopyImage(Resource& image, Resource& buffer, bool upload) {
 #ifdef MLFG_FSR3
 FfxVkPortableFrameGenerationContext* fsr3 = nullptr;
 
-std::vector<uint32_t> interpolation;
+std::map<uint32_t, std::vector<uint32_t>> own_passes;
 bool (*port_shaders)(uint32_t, uint32_t, uint32_t, const uint32_t**, size_t*) = nullptr;
 
-/// MLFG_INTERPOLATION=file.spv: another interpolation pass in place of the port's, to compare the two.
-void UseInterpolation(const char* path) {
-    std::ifstream in(path, std::ios::binary | std::ios::ate);
-    if (!in) {
-        std::fprintf(stderr, "no %s\n", path);
-        std::exit(1);
+/// MLFG_FI_PASSES="6=file.spv 3=...": other interpolation passes (FfxFrameInterpolationPass) in place of the
+/// port's, to compare them.
+void UseOwnPasses(const char* list) {
+    std::istringstream in(list);
+    for (std::string item; in >> item;) {
+        const auto code = ReadFile(item.substr(item.find('=') + 1));
+        auto& words = own_passes[uint32_t(std::stoul(item))];
+        words.resize(code.size() / 4);
+        std::memcpy(words.data(), code.data(), words.size() * 4);
     }
-    interpolation.resize(size_t(in.tellg()) / 4);
-    in.seekg(0).read(reinterpret_cast<char*>(interpolation.data()), std::streamsize(interpolation.size() * 4));
     port_shaders = ffxVkShaderOverride;
     ffxVkShaderOverride = [](uint32_t effect, uint32_t pass, uint32_t options, const uint32_t** words, size_t* size) {
-        if (effect != 18 || pass != 6) return port_shaders && port_shaders(effect, pass, options, words, size);
-        *words = interpolation.data();
-        *size = interpolation.size() * 4;
+        const auto own = own_passes.find(pass);
+        if (effect != 18 || own == own_passes.end()) return port_shaders && port_shaders(effect, pass, options, words, size);
+        *words = own->second.data();
+        *size = own->second.size() * 4;
         return true;
     };
 }
@@ -233,7 +236,7 @@ void RecordFsr3() {
     const Resource &output = resources.at(named.at("output")), &depth = resources.at(named.at("depth"));
     if (!fsr3) {
         FfxShaders::Install();
-        if (const char* path = std::getenv("MLFG_INTERPOLATION")) UseInterpolation(path);
+        if (const char* path = std::getenv("MLFG_FI_PASSES")) UseOwnPasses(path);
         if (const char* only = std::getenv("MLFG_GAME_MOTION")) ffxVkGameMotionOnly = *only == '1';
         FfxVkPortableDeviceInfo info{};
         info.structSize = sizeof(info);
@@ -292,6 +295,33 @@ void RecordFsr3() {
     dispatch.commandBuffer = cmd;
     dispatch.currentColor = describe("color", FFX_VK_PORTABLE_RESOURCE_STATE_GENERIC_READ);
     dispatch.hudlessColor.structSize = dispatch.distortionField.structSize = sizeof(FfxVkPortableImage);
+    // MLFG_HUD=1: the frame with a HUD beside the one without (pieces of the frame laid elsewhere).
+    static const bool hud = std::getenv("MLFG_HUD") != nullptr;
+    if (hud) {
+        const Resource& color = resources.at(named.at("color"));
+        static Resource with = MakeImage(color.w, color.h, 28);
+        VkImageMemoryBarrier b{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
+        b.dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT;
+        b.newLayout = VK_IMAGE_LAYOUT_GENERAL;
+        b.srcQueueFamilyIndex = b.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        b.image = with.image;
+        b.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 0, nullptr, 0,
+                             nullptr, 1, &b);
+        VkImageCopy whole{}, piece{};
+        whole.srcSubresource = whole.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+        whole.extent = {color.w, color.h, 1};
+        piece = whole;
+        piece.srcOffset = {int32_t(color.w / 2), int32_t(color.h / 2), 0};
+        piece.dstOffset = {int32_t(color.w / 20), int32_t(color.h / 20), 0};
+        piece.extent = {color.w / 4, color.h / 6, 1};
+        vkCmdCopyImage(cmd, color.image, VK_IMAGE_LAYOUT_GENERAL, with.image, VK_IMAGE_LAYOUT_GENERAL, 1, &whole);
+        Barrier();
+        vkCmdCopyImage(cmd, color.image, VK_IMAGE_LAYOUT_GENERAL, with.image, VK_IMAGE_LAYOUT_GENERAL, 1, &piece);
+        Barrier();
+        dispatch.hudlessColor = dispatch.currentColor;
+        dispatch.currentColor.image = with.image;
+    }
     dispatch.output = describe("output", FFX_VK_PORTABLE_RESOURCE_STATE_UNORDERED_ACCESS);
     dispatch.displaySize = {output.w, output.h};
     dispatch.interpolationRect = {0, 0, output.w, output.h};
@@ -303,7 +333,7 @@ void RecordFsr3() {
     dispatch.transferFunction = FFX_VK_PORTABLE_TRANSFER_FUNCTION_SRGB;
     dispatch.reset = restart;
     dispatch.frameId = id++;
-    Check(ffxVkPortableFrameGenerationContextPrepare(fsr3, &prepare, &dispatch.currentColor), "prepare");
+    Check(ffxVkPortableFrameGenerationContextPrepare(fsr3, &prepare, hud ? &dispatch.hudlessColor : &dispatch.currentColor), "prepare");
     Check(ffxVkPortableFrameGenerationContextRecordDispatch(fsr3, &dispatch), "dispatch");
 }
 #endif
@@ -727,6 +757,41 @@ int main(int argc, char** argv) {
     for (int i = 0; i < repeat; ++i) whole.push_back(timed(false)[0]);
     std::printf("frame: median %.3f ms, min %.3f, max %.3f (%d runs)\n", median(whole),
                 *std::min_element(whole.begin(), whole.end()), *std::max_element(whole.begin(), whole.end()), repeat);
+#ifdef MLFG_FSR3
+    if (!passes_file.empty() && fsr3_mode) {
+        // FSR 3.1's dispatches, each up to the next one (its barriers and copies with the one before).
+        static VkQueryPool marks;
+        static std::vector<std::string> names;
+        query_info.queryCount = 64;
+        VK(vkCreateQueryPool(device, &query_info, nullptr, &marks));
+        std::vector<std::vector<double>> each;
+        for (int i = 0; i < repeat; ++i) {
+            names.clear();
+            Begin();
+            for (int k = 0; k < 6; ++k) {
+                vkCmdFillBuffer(cmd, busy.buffer, 0, VK_WHOLE_SIZE, uint32_t(k));
+                Barrier();
+            }
+            vkCmdResetQueryPool(cmd, marks, 0, 64);
+            ffxVkJobMark = [](uint32_t x, uint32_t y, uint32_t z) {
+                vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, marks, uint32_t(names.size()));
+                names.push_back(std::to_string(x) + "x" + std::to_string(y) + "x" + std::to_string(z));
+            };
+            run(last, [] {});
+            ffxVkJobMark(0, 0, 0);
+            ffxVkJobMark = nullptr;
+            Submit();
+            std::vector<uint64_t> t(names.size());
+            VK(vkGetQueryPoolResults(device, marks, 0, uint32_t(t.size()), t.size() * 8, t.data(), 8, VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT));
+            each.resize(t.size() - 1);
+            for (size_t p = 0; p + 1 < t.size(); ++p) each[p].push_back(double(t[p + 1] - t[p]) * period);
+        }
+        std::ofstream csv(passes_file);
+        csv << "step,groups,ms\n";
+        for (size_t p = 0; p < each.size(); ++p) csv << p << ',' << names[p] << ',' << median(each[p]) << '\n';
+        return 0;
+    }
+#endif
     if (!passes_file.empty()) {
         std::vector<std::vector<double>> each(last.size());
         for (int i = 0; i < repeat; ++i) {

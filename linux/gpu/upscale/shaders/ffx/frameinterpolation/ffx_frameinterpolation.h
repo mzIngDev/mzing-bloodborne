@@ -113,6 +113,7 @@ void updateInPaintingWeight(inout FfxFloat32 fInPaintingWeight, FfxFloat32 fFact
     fInPaintingWeight = ffxSaturate(ffxMax(fInPaintingWeight, fFactor));
 }
 
+#if !BB_FI_NEIGHBOURS
 void computeInterpolatedColor(FfxUInt32x2 iPxPos, out FfxFloat32x3 fInterpolatedColor, inout FfxFloat32 fInPaintingWeight)
 {
     const FfxFloat32x2 fUvInInterpolationRect = (FfxFloat32x2(iPxPos - InterpolationRectBase()) + 0.5f) / InterpolationRectSize();
@@ -199,7 +200,7 @@ void computeInterpolatedColor(FfxUInt32x2 iPxPos, out FfxFloat32x3 fInterpolated
     }
 }
 
-#if BB_FI_NEIGHBOURS
+#else
 // bbport: a pixel's colour from its own movement and from those around it, each weighed by how well
 // the two frames agree along it. The SDK takes one movement a pixel, the game's or the optical
 // flow's, by comparing single pixels, and one of the frames wherever the other seems hidden: loose
@@ -257,14 +258,13 @@ FfxBoolean bbAgree(FfxFloat32x2 fUv, FfxFloat32x2 fMv)
     return dot(bbApart(fUv, fMv) + bbApart(fUv + fStep, fMv) + bbApart(fUv - fStep, fMv), BB_LUMA) < 3.0 * BB_AGREE;
 }
 
-// The game's movement at a place of the generated frame, and in which of the two frames it is seen.
+// The game's movement at a place of the generated frame, and in which of the two frames it is seen
+// (fi_mask.comp).
 void bbMovement(FfxFloat32x2 fUvInRect, out FfxFloat32x2 fMv, out FfxFloat32x2 fSeen)
 {
-    VectorFieldEntry gameMv;
-    LoadInpaintedGameFieldMv(fUvInRect, gameMv);
-    const FfxFloat32x2 fMask = SampleDisocclusionMask(fUvInRect * (FfxFloat32x2(RenderSize()) / GetMaxRenderSize())).xy;
-    fSeen = FfxFloat32x2(FFX_EQUAL(ffxSaturate(fMask), FfxFloat32x2(1.0, 1.0))) * FfxFloat32x2(!gameMv.bPosOutside, !gameMv.bNegOutside);
-    fMv = gameMv.fMotionVector * (FfxFloat32x2(InterpolationRectSize()) / DisplaySize());
+    const FfxFloat32x4 fHere = texelFetch(r_disocclusion_mask, FfxInt32x2(fUvInRect * RenderSize()), 0);
+    fSeen = fHere.zw;
+    fMv = fHere.xy * (FfxFloat32x2(InterpolationRectSize()) / DisplaySize());
 }
 
 // The colour along a movement, times its weight, and the weight.
@@ -334,6 +334,22 @@ void computeFrameinterpolation(FfxInt32x2 iPxPos)
 #if BB_FI_HARDWARE_BILINEAR == 2
     if (bb_field_mismatch)
         fColor = FfxFloat32x3(1.0f, 0.0f, 1.0f);
+#endif
+#if BB_FI_NEIGHBOURS
+    // The HUD, as the SDK's inpainting pass lays it: what differs from the frame without it.
+    if (GetHUDLessAttachedFactor() == 1)
+    {
+        const FfxFloat32x3 fWithout = LoadCurrentBackbuffer(iPxPos).rgb, fWith = LoadPresentBackbuffer(iPxPos).rgb;
+        if (fWithout != fWith)
+        {
+            const FfxFloat32 fHud = CalculateStaticContentFactor(RawRGBToLinear(fWithout), RawRGBToLinear(fWith));
+            if (fHud > FFX_FRAMEINTERPOLATION_EPSILON)
+            {
+                fColor = ffxLerp(fColor, fWith, fHud);
+                fInPaintingWeight = 1.0f; // the alpha it leaves there
+            }
+        }
+    }
 #endif
     StoreFrameinterpolationOutput(FfxInt32x2(iPxPos), FfxFloat32x4(fColor, fInPaintingWeight));
 }
