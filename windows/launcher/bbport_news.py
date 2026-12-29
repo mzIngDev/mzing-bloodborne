@@ -732,6 +732,13 @@ NOTES['0.1.10-windows.2'] = (
         'kept.',
     ])])
 
+NOTES['0.1.12-windows.1'] = (
+    None,
+    [('Seamless Co-op', [
+        'Fixed: a summoned friend could take more than a minute to join. They now join at the first call.',
+        "Fixed: the Parting Blank's 'End co-op' no longer says that the function is not available.",
+    ])])
+
 NOTES['0.1.11-windows.1'] = (
     None,
     [('Graphics', [
