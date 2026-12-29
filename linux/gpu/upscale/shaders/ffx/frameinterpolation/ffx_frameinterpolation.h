@@ -213,10 +213,11 @@ const FfxFloat32 BB_POWER     = 1.35; // ...and how fast: by ratios, so that a g
 const FfxFloat32 BB_HIDDEN    = 0.04; // the difference counted for a place seen in one frame only...
 const FfxFloat32 BB_HIDDEN_OF = 0.8;  // ...and the part of the measured one (all is new in a flash)
 const FfxFloat32 BB_SAME      = 0.25; // movements this close, in pixels, are the same
-const FfxFloat32 BB_UNSEEN    = 0.1;  // the difference counted for a place seen in neither, the least trusted
 const FfxFloat32 BB_CUBIC     = -0.8; // the bicubic filter's sharpness (-0.5: Catmull-Rom)
 const FfxFloat32 BB_DETAIL    = 0.066; // the most detail given back for each ms between the game's frames...
 const FfxFloat32 BB_DETAIL_MAX = 2.2;  // ...and in all: 1 doubles it
+const FfxFloat32 BB_DOUBLED   = 0.1;  // the pixel's difference from which it is not: sparks would show twice, and bright
+const FfxFloat32 BB_FAR       = 3.0;  // how much farther away movement is looked for at the screen's edge
 const FfxInt32 BB_FI_POINTS = 8;
 
 FfxFloat32x3 bbLoad(FfxBoolean isCurrent, FfxFloat32x2 fUv)
@@ -270,20 +271,11 @@ void bbMovement(FfxFloat32x2 fUvInRect, out FfxFloat32x2 fMv, out FfxFloat32x2 f
     fMv = fHere.xy * (FfxFloat32x2(InterpolationRectSize()) / DisplaySize());
 }
 
-// What a place seen in neither frame gets, hidden in one and out of the screen in the other: the
-// other's own side of that edge, mirrored and blurred, as a sharp guess would show as an object.
-FfxFloat32x3 bbBeyond(FfxBoolean isCurrent, FfxFloat32x2 fThere)
-{
-    const FfxFloat32x2 fMirrored = 1.0 - abs(1.0 - abs(fThere));
-    const FfxFloat32x2 fIn = 0.05 * (FfxFloat32x2(lessThan(fThere, FfxFloat32x2(0.0))) - FfxFloat32x2(greaterThan(fThere, FfxFloat32x2(1.0))));
-    return 0.25 * (bbLoad(isCurrent, fMirrored) + bbLoad(isCurrent, fMirrored + fIn)
-        + bbLoad(isCurrent, fMirrored + 2.0 * fIn) + bbLoad(isCurrent, fMirrored + 3.0 * fIn));
-}
-
 struct BbColour
 {
     FfxFloat32x4 fColour; // times its weight, and the weight
     FfxFloat32x4 fDetail; // what it has over the pixels around, and that squared: the same weight
+    FfxFloat32 fApart;    // the pixel's own difference between the frames
 };
 
 // The colour along a movement.
@@ -309,17 +301,9 @@ BbColour bbAlong(FfxFloat32x2 fUv, FfxFloat32x2 fMv, FfxFloat32x2 fSeen)
         t = fSeen.y;
         fDifference = min(fDifference, BB_HIDDEN + BB_HIDDEN_OF * fDifference);
     }
-    else if (fSeen.x + fSeen.y == 0.0)
-    {
-        const FfxBoolean bInPrevious = IsUvInside(fUv + fMv), bInCurrent = IsUvInside(fUv - fMv);
-        if (bInPrevious != bInCurrent)
-        {
-            fPrevious = fCurrent = bbBeyond(bInPrevious, bInPrevious ? fUv - fMv : fUv + fMv);
-            fDifference = BB_UNSEEN;
-        }
-    }
     const FfxFloat32 fWeight = pow(BB_CLOSE / (BB_CLOSE + fDifference), BB_POWER);
     BbColour along;
+    along.fApart = dot(abs(fPrevious - fCurrent), BB_LUMA);
     along.fColour = FfxFloat32x4(ffxLerp(fPrevious, fCurrent, t), 1.0) * fWeight;
     along.fDetail = FfxFloat32x4(ffxLerp(fDetailPrevious, fDetailCurrent, t),
         ffxLerp(dot(fDetailPrevious * fDetailPrevious, BB_LUMA), dot(fDetailCurrent * fDetailCurrent, BB_LUMA), t)) * fWeight;
@@ -337,10 +321,13 @@ FfxFloat32x3 bbInterpolate(FfxInt32x2 iPxPos)
     const BbColour own = bbAlong(fUv, fMv, fSeen);
     const FfxFloat32x2 fInRect = FfxFloat32x2(DisplaySize()) / FfxFloat32x2(InterpolationRectSize());
     FfxFloat32x4 fSum = 2.0 * own.fColour, fDetail = 2.0 * own.fDetail;
+    // What leaves the screen has no movement of its own in this frame: looked for farther away.
+    const FfxBoolean bLeaves = !IsUvInside(fUvInRect + fMv * fInRect) || !IsUvInside(fUvInRect - fMv * fInRect);
+    const FfxFloat32 fReach = bLeaves ? BB_FAR : 1.0;
     for (FfxInt32 i = 0; i < BB_FI_POINTS; i++) // three and six render pixels away in turn
     {
         const FfxFloat32 a = 6.2831853 * (FfxFloat32(i) + 0.25) / FfxFloat32(BB_FI_POINTS);
-        const FfxFloat32x2 fNear = fUvInRect + FfxFloat32x2(cos(a), sin(a)) * (3.0 + 3.0 * FfxFloat32(i & 1)) / RenderSize();
+        const FfxFloat32x2 fNear = fUvInRect + FfxFloat32x2(cos(a), sin(a)) * fReach * (3.0 + 3.0 * FfxFloat32(i & 1)) / RenderSize();
         if (!IsUvInside(fNear))
             continue;
         FfxFloat32x2 fNearMv, fNearSeen;
@@ -355,13 +342,13 @@ FfxFloat32x3 bbInterpolate(FfxInt32x2 iPxPos)
         fDetail += near.fDetail;
     }
     const FfxFloat32x3 fColour = fSum.rgb / fSum.w;
-    // Nothing to give back to what enters or leaves the screen: a single frame shows it.
-    if (!IsUvInside(fUvInRect + fMv * fInRect) || !IsUvInside(fUvInRect - fMv * fInRect))
+    if (bLeaves) // nothing to give back: a single frame shows it
         return fColour;
     // A mean of colours that differ is softer than each of them, grass above all: what is left of the
     // detail is raised to what they had, or every other frame shown would be a softer one.
     fDetail /= fSum.w;
-    const FfxFloat32 fLost = sqrt(fDetail.w / max(dot(fDetail.rgb * fDetail.rgb, BB_LUMA), 1e-9)) - 1.0;
+    FfxFloat32 fLost = sqrt(fDetail.w / max(dot(fDetail.rgb * fDetail.rgb, BB_LUMA), 1e-9)) - 1.0;
+    fLost *= 1.0 - smoothstep(BB_DOUBLED, 3.0 * BB_DOUBLED, own.fApart);
     return max(fColour + min(fLost, min(BB_DETAIL * cbFI.deltaTime, BB_DETAIL_MAX)) * fDetail.rgb, FfxFloat32x3(0.0));
 }
 #endif
