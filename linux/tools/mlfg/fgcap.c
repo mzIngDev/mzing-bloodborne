@@ -57,7 +57,9 @@ int main(int argc, char** argv) {
         q.depth = Resource(depth, FFX_API_SURFACE_FORMAT_R32_FLOAT, FFX_API_RESOURCE_STATE_COMPUTE_READ);
         q.motionVectors = Resource(motion, FFX_API_SURFACE_FORMAT_R16G16_FLOAT, FFX_API_RESOURCE_STATE_COMPUTE_READ);
         q.cameraUp[1] = q.cameraRight[0] = q.cameraForward[2] = 1; { // scene.py's pan as the camera's own movement (its background's depth is 0.995, 9.967 away)
-            float right = 2 * 24.f / ow * 9.967f * tanf(0.375f) * ow / oh, down = 2 * 6.f / oh * 9.967f * tanf(0.375f);
+            // MLFG_FRAME=WxH: the frames the pan is of, when the network's are smaller (smaller_net.py).
+            uint32_t fw = ow, fh = oh; if (getenv("MLFG_FRAME")) sscanf(getenv("MLFG_FRAME"), "%ux%u", &fw, &fh);
+            float away = 2 * 9.967f * tanf(0.375f) / fh, right = 24 * away, down = 6 * away;
             q.cameraPosition[0] = right * f; q.cameraPosition[1] = -down * f; }
         rc = ffx.Dispatch(&context, &q.header); if (rc) { printf("prepare %d\n", (int)rc); return 1; }
         CaptureMark("generate");

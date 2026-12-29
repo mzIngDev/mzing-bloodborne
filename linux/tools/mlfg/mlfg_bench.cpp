@@ -7,7 +7,9 @@
 // --input: color<F>.bin, depth<F>.bin, motion<F>.bin per recorded frame F (raw texels; the recipe's
 // sizes and formats). --dump: output<F>.bin after each. --repeat: the last frame N times more, timed
 // as a whole. --fsr3: the port's own FSR 3.1 frame generation instead, with the recipe's images and
-// sizes (built with MLFG_FSR3, build_bench.sh). --passes: then each pass alone (with a wait after each, so their sum is larger).
+// sizes (built with MLFG_FSR3, build_bench.sh). --waits, only for the times (the picture would be wrong):
+// "all" waits for every kind of work between passes, "margins" does not wait before the passes that
+// clear a layer's margin, "none" never waits: what the waits cost. --passes: then each pass alone (with a wait after each, so their sum is larger).
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -47,7 +49,7 @@ struct Shader {
     std::vector<std::pair<uint32_t, std::string>> bindings;
 };
 struct Step {
-    enum { Pass, Copy, Clear, Fsr3 } kind;
+    enum { Pass, Copy, Blit, Clear, Fsr3 } kind;
     std::string name; // shader, or the target
     std::string from;
     uint32_t groups[3];
@@ -156,10 +158,16 @@ void Submit() {
     VK(vkQueueWaitIdle(queue));
 }
 
-void Barrier() {
+/// Between two passes only the shaders' caches need care; around copies and clears, everything.
+void Barrier(bool passes = false) {
     VkMemoryBarrier b{VK_STRUCTURE_TYPE_MEMORY_BARRIER, nullptr, VK_ACCESS_MEMORY_WRITE_BIT,
                       VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT};
-    const VkPipelineStageFlags stages = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT;
+    VkPipelineStageFlags stages = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT;
+    if (passes) {
+        b.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+        b.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
+        stages = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
+    }
     vkCmdPipelineBarrier(cmd, stages, stages, 0, 1, &b, 0, nullptr, 0, nullptr);
 }
 
@@ -271,6 +279,15 @@ void Record(const Step& step) {
         vkCmdCopyImage(cmd, resources.at(step.from).image, VK_IMAGE_LAYOUT_GENERAL, to.image, VK_IMAGE_LAYOUT_GENERAL, 1, &c);
         return;
     }
+    if (step.kind == Step::Blit) {
+        const Resource &to = resources.at(step.name), &from = resources.at(step.from);
+        VkImageBlit b{};
+        b.srcSubresource = b.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+        b.srcOffsets[1] = {int32_t(from.w), int32_t(from.h), 1};
+        b.dstOffsets[1] = {int32_t(to.w), int32_t(to.h), 1};
+        vkCmdBlitImage(cmd, from.image, VK_IMAGE_LAYOUT_GENERAL, to.image, VK_IMAGE_LAYOUT_GENERAL, 1, &b, VK_FILTER_LINEAR);
+        return;
+    }
     if (step.kind == Step::Clear) {
         const VkClearColorValue zero{};
         const VkImageSubresourceRange all{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
@@ -350,6 +367,7 @@ void MakeShader(const std::string& dir, const std::string& name, bool subgroup32
 int main(int argc, char** argv) {
     std::string dir, input, dump, passes_file;
     int repeat = 0;
+    std::string waits;
     bool fsr3_mode = false;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
@@ -358,6 +376,7 @@ int main(int argc, char** argv) {
         else if (a == "--dump") dump = next();
         else if (a == "--repeat") repeat = std::atoi(next());
         else if (a == "--passes") passes_file = next();
+        else if (a == "--waits") waits = next();
         else if (a == "--fsr3") fsr3_mode = true;
         else dir = a;
     }
@@ -476,8 +495,8 @@ int main(int argc, char** argv) {
             building.emplace_back(name, subgroup != 0);
         } else if (what == "mark") {
             if (name.rfind("frame", 0) == 0) frames.emplace_back();
-        } else if (what == "copy" || what == "clear") {
-            Step s{what == "copy" ? Step::Copy : Step::Clear, name, {}, {}, {}};
+        } else if (what == "copy" || what == "blit" || what == "clear") {
+            Step s{what == "copy" ? Step::Copy : what == "blit" ? Step::Blit : Step::Clear, name, {}, {}, {}};
             in >> s.from;
             if (!frames.empty()) frames.back().push_back(s);
         } else if (what == "pass") {
@@ -600,7 +619,10 @@ int main(int argc, char** argv) {
         vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, queries, 0);
         uint32_t n = 1;
         for (const Step& s : last) {
-            Barrier();
+            const bool passes = &s != &last.front() && s.kind == Step::Pass && (&s)[-1].kind == Step::Pass;
+            // The passes that only write a layer's margin: one row of groups.
+            const bool margin = passes && s.groups[1] == 1 && s.groups[2] == 1;
+            if (!(passes && waits == "none") && !(margin && waits == "margins")) Barrier(passes && waits != "all");
             Record(s);
             if (each) vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, queries, n++);
         }
@@ -631,7 +653,7 @@ int main(int argc, char** argv) {
         csv << "step,kind,name,groups,ms\n";
         for (size_t p = 0; p < last.size(); ++p) {
             const Step& s = last[p];
-            csv << p << ',' << (s.kind == Step::Pass ? "pass" : s.kind == Step::Copy ? "copy" : "clear") << ',' << s.name
+            csv << p << ',' << (s.kind == Step::Pass ? "pass" : s.kind == Step::Copy ? "copy" : s.kind == Step::Blit ? "blit" : "clear") << ',' << s.name
                 << ',' << s.groups[0] << 'x' << s.groups[1] << 'x' << s.groups[2] << ',' << median(each[p]) << '\n';
         }
     }
