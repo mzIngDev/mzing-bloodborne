@@ -29,6 +29,8 @@ gains is carried to the other by hand. Their READMEs say what each does and who 
 - **Offline Chalice glyphs on both systems:** the same 2351 glyphs, searched at the Ritual Altar without a server.
 - **Seamless Co-op in Chalice Dungeons:** the guest enters the dungeon with the host.
 - **One launcher for Linux and Windows:** the same look and pages on both, adapted to what each system offers.
+- **More graphics options on Windows too:** anti-aliasing (FXAA, SMAA), texture quality for cards with little memory, and
+  GT-VBAO ambient occlusion, as on Linux.
 - **Updates from the launcher** on both systems: it tells you when a new version is out and installs it.
 - **Mz UI 2K:** mzing's own sharper menus and HUD. One switch downloads and turns it on.
 - **Jump on L3** and the **gestures menu without the motion-control (gyro) icons**, built in as launcher options

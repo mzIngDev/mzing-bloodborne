@@ -46,6 +46,9 @@ start `Bloodborne.exe`, pick your game folder and press **PLAY**.
   physics, the Japanese/Asian button layout with Circle to confirm and Cross to dodge).
 - **Game effects** on and off: chromatic aberration, depth of field, motion blur, SSAO, the
   game's own AA, dynamic light shadows, screen-space reflections, model detail.
+- **Anti-aliasing without an upscaler:** the game's own, FXAA, SMAA or off.
+- **Texture quality** (full, half, quarter or auto) for cards with little memory, and **GT-VBAO**
+  ambient occlusion in place of the game's SSAO: in the launcher and the Insert menu.
 - **Field of view** wider than the game's, for every camera, changed while you play.
 - **Mute in the background:** optionally silent while the game window is not in focus; the
   mouse is released then too.
@@ -162,6 +165,10 @@ a guest load the host's, is a finding of
 
 The low-VRAM profile for 4 GB graphics cards comes from the 4 GB mod by **fixdag** and
 **bashiku**.
+
+GT-VBAO comes from the Linux port, contributed there by **redditor69**.
+[SMAA](https://github.com/iryoku/smaa) is by Jorge Jimenez, Jose I. Echevarria, Belen Masia, Fernando
+Navarro and Diego Gutierrez (its license is in `licenses`).
 
 Also used: [FSR-Vulkan](https://github.com/FireBurn/FSR-Vulkan) and the AMD FidelityFX SDK
 (FSR), FSR 4 assets from [FireBurn/Q2RTX](https://github.com/FireBurn/Q2RTX), the DLSS bridge

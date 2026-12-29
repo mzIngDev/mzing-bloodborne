@@ -132,15 +132,25 @@ def load_glyphs(path):
     return found
 
 
+def with_chalice(form_data):
+    """The same dungeon with a chalice: one with chalice 0 (cut bosses, test rooms) leaves the altar dead until
+    the game restarts. It gets the root chalice of its map's level and type, the developers' rooms Pthumeru's."""
+    raw = bytearray(base64.b64decode(form_data))
+    where, chalice = struct.unpack_from("<2I", raw, 8)
+    if chalice == 0:
+        key = where >> 16 & 0xFF
+        mark = 128 + 7 * (key // 10 - 1) + key % 10 if key >= 10 else 128
+        chalice = min(row for row, (_level, _kind, number) in CHALICES.items() if number == mark)
+        struct.pack_into("<I", raw, 12, chalice)
+    return base64.b64encode(raw).decode("ascii")
+
+
 def keep(row):
     """A dungeon's fields: chalice and rites from its FormData, not from what the row says of them."""
-    kind, level = dungeon(row["FormData"])
+    form_data = with_chalice(row["FormData"])
+    kind, level = dungeon(form_data)
     kept = {key: row[key] for key in FIELDS if type(row.get(key)) is int}
-    if not level:  # chalice 0 (cut bosses, test rooms) says nothing: what the dungeon came with stays
-        kind, level = (row[key] if type(row.get(key)) is int else default
-                       for key, default in (("HolyGrailTypeId", 0), ("RitualLevel", 1)))
-    kept.update(HolyGrailTypeId=kind, RitualLevel=level, SubFeatureFlag=_rites(row["FormData"]),
-                FormData=row["FormData"])
+    kept.update(HolyGrailTypeId=kind, RitualLevel=level, SubFeatureFlag=_rites(form_data), FormData=form_data)
     return kept
 
 
