@@ -288,6 +288,7 @@ BB_ENV(BB_NVIDIA_MAILBOX, TUNING, "set: keep Mailbox presentation on NVIDIA Wind
 BB_ENV(BB_OCCLUSION_INTERVALS, TUNING, "=0: occlusion samples counted all the time, not only while a query is open")
 BB_ENV(BB_OCCLUSION_LABEL_ORDER, TUNING, "=0: occlusion labels may go ahead")
 BB_ENV(BB_OCCLUSION_QUERIES, TUNING, "=0: a fixed occlusion result sequence instead of real queries")
+BB_ENV(BB_FG_SDK_BLEND, TUNING, "=1: FSR frame generation blends as AMD's SDK does, with its optical flow")
 BB_ENV(BB_OF_FAST, TUNING, "=1: optical flow without a search on the finest level")
 BB_ENV(BB_PACE_CATCHUP, TUNING, "=1: frame pacing catches up after a late frame")
 BB_ENV(BB_PAD_CENTER, TUNING, "=lx,ly,rx,ry: the sticks' neutral position")

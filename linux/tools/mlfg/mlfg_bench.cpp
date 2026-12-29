@@ -28,6 +28,8 @@
 #ifdef MLFG_FSR3
 #include "ffx_vk_portable.h"
 #include "upscale/ffx_shaders.h"
+extern "C" bool (*ffxVkShaderOverride)(uint32_t, uint32_t, uint32_t, const uint32_t**, size_t*);
+extern "C" bool ffxVkGameMotionOnly;
 #endif
 
 #define VK(x) do { VkResult r_ = (x); if (r_ != VK_SUCCESS) { \
@@ -184,6 +186,27 @@ void CopyImage(Resource& image, Resource& buffer, bool upload) {
 #ifdef MLFG_FSR3
 FfxVkPortableFrameGenerationContext* fsr3 = nullptr;
 
+std::vector<uint32_t> interpolation;
+bool (*port_shaders)(uint32_t, uint32_t, uint32_t, const uint32_t**, size_t*) = nullptr;
+
+/// MLFG_INTERPOLATION=file.spv: another interpolation pass in place of the port's, to compare the two.
+void UseInterpolation(const char* path) {
+    std::ifstream in(path, std::ios::binary | std::ios::ate);
+    if (!in) {
+        std::fprintf(stderr, "no %s\n", path);
+        std::exit(1);
+    }
+    interpolation.resize(size_t(in.tellg()) / 4);
+    in.seekg(0).read(reinterpret_cast<char*>(interpolation.data()), std::streamsize(interpolation.size() * 4));
+    port_shaders = ffxVkShaderOverride;
+    ffxVkShaderOverride = [](uint32_t effect, uint32_t pass, uint32_t options, const uint32_t** words, size_t* size) {
+        if (effect != 18 || pass != 6) return port_shaders && port_shaders(effect, pass, options, words, size);
+        *words = interpolation.data();
+        *size = interpolation.size() * 4;
+        return true;
+    };
+}
+
 void Check(FfxVkPortableResult result, const char* what) {
     if (result == FFX_VK_PORTABLE_OK) return;
     std::fprintf(stderr, "FSR 3.1: %s failed (%d)\n", what, int(result));
@@ -210,6 +233,8 @@ void RecordFsr3() {
     const Resource &output = resources.at(named.at("output")), &depth = resources.at(named.at("depth"));
     if (!fsr3) {
         FfxShaders::Install();
+        if (const char* path = std::getenv("MLFG_INTERPOLATION")) UseInterpolation(path);
+        if (const char* only = std::getenv("MLFG_GAME_MOTION")) ffxVkGameMotionOnly = *only == '1';
         FfxVkPortableDeviceInfo info{};
         info.structSize = sizeof(info);
         info.instance = instance;

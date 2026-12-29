@@ -12,6 +12,7 @@ range is a scene. "make" writes mlfg_bench's inputs from each scene's even frame
 60 FPS from frames recorded at 120), and the middle one is compared. "check" compares each generated frame with the real one that was left out.
 """
 import glob
+import multiprocessing
 import os
 import sys
 from concurrent.futures import ProcessPoolExecutor
@@ -20,6 +21,7 @@ from pathlib import Path
 import numpy as np
 
 
+FORK = multiprocessing.get_context("fork")
 STEP = int(os.environ.get('STEP', 2))
 
 
@@ -102,14 +104,14 @@ def main():
                 rw, rh = map(float, s[s.index('render') + 1:][:2])
                 jitter = float(s[at + 1]) / rw, float(s[at + 2]) / rh
                 out.write(' '.join(map(str, [int(first), *jitter, s[at + 4], s[at + 6], *s[at + 7:at + 19]])) + '\n')
-        with ProcessPoolExecutor(8) as pool:
+        with ProcessPoolExecutor(8, FORK) as pool:
             list(pool.map(write_input, [(dump, folder, size, f, n, first) for f, (n, first) in enumerate(inputs)]))
         print(len(inputs), 'inputs')
         return
     f = 0
     for r in sys.argv[4:]:
         inputs = frames([r])
-        with ProcessPoolExecutor(8) as pool:
+        with ProcessPoolExecutor(8, FORK) as pool:
             result = np.array(list(pool.map(measure, [(dump, folder, f + i, n) for i, (n, first) in enumerate(inputs) if not first])))
         f += len(inputs)
         db = 10 * np.log10(255 ** 2 / np.maximum(result[:, :3].mean(0), 1e-3))

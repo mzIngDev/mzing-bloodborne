@@ -20,3 +20,6 @@ patches here to its working tree when they are not applied yet:
   a record go, and the port makes new views whenever it recreates its images: after a few area
   loads every registration failed with `VK_ERROR_OUT_OF_POOL_MEMORY` and FSR 4 stopped (#50).
   The table is kept in order of use and a full one drops the record unused the longest.
+- `0006-...`: `ffxVkGameMotionOnly`, set with the port's own interpolation pass (`BB_FI_NEIGHBOURS`):
+  FSR 3.1 frame generation without the optical flow's search and the colour inpainting, which that
+  pass does not read.

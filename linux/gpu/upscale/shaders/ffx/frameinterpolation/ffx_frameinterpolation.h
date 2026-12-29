@@ -199,6 +199,119 @@ void computeInterpolatedColor(FfxUInt32x2 iPxPos, out FfxFloat32x3 fInterpolated
     }
 }
 
+#if BB_FI_NEIGHBOURS
+// bbport: a pixel's colour from its own movement and from those around it, each weighed by how well
+// the two frames agree along it. The SDK takes one movement a pixel, the game's or the optical
+// flow's, by comparing single pixels, and one of the frames wherever the other seems hidden: loose
+// pixels and torn edges around whatever moves fast. Without the optical flow, which finds false
+// matches in flames and flashes (ffxVkGameMotionOnly leaves its search out). Numbers chosen against
+// a game's own frames (tools/mlfg/game_scene.py).
+const FfxFloat32 BB_AGREE     = 0.02; // the mean difference up to which a movement is right as it is
+const FfxFloat32 BB_SHARPNESS = 12.0; // how fast a movement loses weight as the frames differ
+const FfxFloat32 BB_HIDDEN    = 0.04; // the difference counted for a place seen in one frame only...
+const FfxFloat32 BB_HIDDEN_OF = 0.8;  // ...and the part of the measured one (all is new in a flash)
+const FfxFloat32 BB_SAME      = 0.25; // movements this close, in pixels, are the same
+#ifndef BB_FI_POINTS
+#define BB_FI_POINTS 8
+#endif
+
+FfxFloat32x3 bbLoad(FfxBoolean isCurrent, FfxFloat32x2 fUv)
+{
+    return isCurrent ? textureLod(sampler2D(r_current_interpolation_source, bb_s_LinearClamp), fUv, 0.0).rgb
+                     : textureLod(sampler2D(r_previous_interpolation_source, bb_s_LinearClamp), fUv, 0.0).rgb;
+}
+
+// Catmull-Rom in five filtered samples (the corners left out), kept within what it reads: the
+// generated frame as sharp as the real ones, where a bilinear sample would soften it.
+FfxFloat32x3 bbSample(FfxBoolean isCurrent, FfxFloat32x2 fUv)
+{
+    const FfxFloat32x2 fSize = DisplaySize();
+    const FfxFloat32x2 fPos = fUv * fSize;
+    const FfxFloat32x2 fCentre = floor(fPos - 0.5) + 0.5;
+    const FfxFloat32x2 f = fPos - fCentre;
+    const FfxFloat32x2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
+    const FfxFloat32x2 w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+    const FfxFloat32x2 w2 = f * (0.5 + f * (2.0 - 1.5 * f));
+    const FfxFloat32x2 w3 = f * f * (-0.5 + 0.5 * f);
+    const FfxFloat32x2 w12 = w1 + w2;
+    const FfxFloat32x2 p0 = (fCentre - 1.0) / fSize, p3 = (fCentre + 2.0) / fSize, p12 = (fCentre + w2 / w12) / fSize;
+    const FfxFloat32x3 c = bbLoad(isCurrent, p12);
+    const FfxFloat32x3 l = bbLoad(isCurrent, FfxFloat32x2(p0.x, p12.y)), r = bbLoad(isCurrent, FfxFloat32x2(p3.x, p12.y));
+    const FfxFloat32x3 t = bbLoad(isCurrent, FfxFloat32x2(p12.x, p0.y)), b = bbLoad(isCurrent, FfxFloat32x2(p12.x, p3.y));
+    const FfxFloat32 wc = w12.x * w12.y, wl = w0.x * w12.y, wr = w3.x * w12.y, wt = w12.x * w0.y, wb = w12.x * w3.y;
+    const FfxFloat32x3 fSum = (c * wc + l * wl + r * wr + t * wt + b * wb) / (wc + wl + wr + wt + wb);
+    return clamp(fSum, min(c, min(min(l, r), min(t, b))), max(c, max(max(l, r), max(t, b))));
+}
+
+FfxFloat32x3 bbApart(FfxFloat32x2 fUv, FfxFloat32x2 fMv)
+{
+    return abs(bbLoad(false, fUv + fMv) - bbLoad(true, fUv - fMv));
+}
+
+const FfxFloat32x3 BB_LUMA = FfxFloat32x3(0.3, 0.5, 0.2);
+
+// The first look, enough for most of the frame: the pixel and two others.
+FfxBoolean bbAgree(FfxFloat32x2 fUv, FfxFloat32x2 fMv)
+{
+    const FfxFloat32x2 fStep = FfxFloat32x2(1.5, 0.75) / FfxFloat32x2(DisplaySize());
+    return dot(bbApart(fUv, fMv) + bbApart(fUv + fStep, fMv) + bbApart(fUv - fStep, fMv), BB_LUMA) < 3.0 * BB_AGREE;
+}
+
+// The game's movement at a place of the generated frame, and in which of the two frames it is seen.
+void bbMovement(FfxFloat32x2 fUvInRect, out FfxFloat32x2 fMv, out FfxFloat32x2 fSeen)
+{
+    VectorFieldEntry gameMv;
+    LoadInpaintedGameFieldMv(fUvInRect, gameMv);
+    const FfxFloat32x2 fMask = SampleDisocclusionMask(fUvInRect * (FfxFloat32x2(RenderSize()) / GetMaxRenderSize())).xy;
+    fSeen = FfxFloat32x2(FFX_EQUAL(ffxSaturate(fMask), FfxFloat32x2(1.0, 1.0))) * FfxFloat32x2(!gameMv.bPosOutside, !gameMv.bNegOutside);
+    fMv = gameMv.fMotionVector * (FfxFloat32x2(InterpolationRectSize()) / DisplaySize());
+}
+
+// The colour along a movement, times its weight, and the weight.
+FfxFloat32x4 bbAlong(FfxFloat32x2 fUv, FfxFloat32x2 fMv, FfxFloat32x2 fSeen)
+{
+    const FfxFloat32x2 fStep = 3.0 / FfxFloat32x2(DisplaySize());
+    const FfxFloat32x3 fPrevious = bbLoad(false, fUv + fMv), fCurrent = bbLoad(true, fUv - fMv);
+    FfxFloat32 fDifference = dot(2.0 * abs(fPrevious - fCurrent)
+        + bbApart(fUv + FfxFloat32x2(-1.0, -0.4) * fStep, fMv) + bbApart(fUv + FfxFloat32x2(0.4, -1.0) * fStep, fMv)
+        + bbApart(fUv + FfxFloat32x2(1.0, 0.4) * fStep, fMv) + bbApart(fUv + FfxFloat32x2(-0.4, 1.0) * fStep, fMv), BB_LUMA) / 6.0;
+    FfxFloat32 t = 0.5;
+    if (fSeen.x + fSeen.y == 1.0) // hidden in one frame: the other one alone
+    {
+        t = fSeen.y;
+        fDifference = min(fDifference, BB_HIDDEN + BB_HIDDEN_OF * fDifference);
+    }
+    return FfxFloat32x4(ffxLerp(fPrevious, fCurrent, t), 1.0) * exp(-BB_SHARPNESS * fDifference);
+}
+
+FfxFloat32x3 bbInterpolate(FfxInt32x2 iPxPos)
+{
+    const FfxFloat32x2 fUvInRect = (FfxFloat32x2(iPxPos - InterpolationRectBase()) + 0.5f) / InterpolationRectSize();
+    const FfxFloat32x2 fUv       = (FfxFloat32x2(iPxPos) + 0.5f) / DisplaySize();
+    FfxFloat32x2 fMv, fSeen;
+    bbMovement(fUvInRect, fMv, fSeen);
+    if (fSeen.x + fSeen.y == 2.0 && bbAgree(fUv, fMv))
+        return 0.5 * (bbSample(false, fUv + fMv) + bbSample(true, fUv - fMv));
+    const FfxFloat32x4 fOwn = bbAlong(fUv, fMv, fSeen);
+    FfxFloat32x4 fSum = 2.0 * fOwn;
+    for (FfxInt32 i = 0; i < BB_FI_POINTS; i++) // three and six render pixels away in turn
+    {
+        const FfxFloat32 a = 6.2831853 * (FfxFloat32(i) + 0.25) / FfxFloat32(BB_FI_POINTS);
+        const FfxFloat32x2 fNear = fUvInRect + FfxFloat32x2(cos(a), sin(a)) * (3.0 + 3.0 * FfxFloat32(i & 1)) / RenderSize();
+        if (!IsUvInside(fNear))
+            continue;
+        FfxFloat32x2 fNearMv, fNearSeen;
+        bbMovement(fNear, fNearMv, fNearSeen);
+        const FfxFloat32x2 fApart = abs(fNearMv - fMv) * DisplaySize();
+        if (max(fApart.x, fApart.y) < BB_SAME && fNearSeen == fSeen)
+            fSum += fOwn;
+        else
+            fSum += bbAlong(fUv, fNearMv, fNearSeen);
+    }
+    return fSum.rgb / fSum.w; // the weights are above e^-12
+}
+#endif
+
 void computeFrameinterpolation(FfxInt32x2 iPxPos)
 {
     FfxFloat32x3 fColor            = FfxFloat32x3(0, 0, 0);
@@ -211,7 +324,11 @@ void computeFrameinterpolation(FfxInt32x2 iPxPos)
     }
     else
     {
+#if BB_FI_NEIGHBOURS
+        fColor = bbInterpolate(iPxPos);
+#else
         computeInterpolatedColor(iPxPos, fColor, fInPaintingWeight);
+#endif
     }
 
 #if BB_FI_HARDWARE_BILINEAR == 2

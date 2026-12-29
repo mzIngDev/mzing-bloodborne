@@ -1,0 +1,60 @@
+From: mzing
+Subject: [PATCH] ffxVkGameMotionOnly, frame generation without the optical flow's search
+
+For an interpolation pass that reads the game's movement alone
+(gpu/upscale/ffx_shaders.cpp): the search, its vector field and the colour
+inpainting pyramid are not dispatched. The scene cut detection stays.
+
+--- a/upstream/ffx-1.1.4/sdk/src/components/opticalflow/ffx_opticalflow.cpp
++++ b/upstream/ffx-1.1.4/sdk/src/components/opticalflow/ffx_opticalflow.cpp
+@@ -462,6 +462,8 @@
+     return FFX_OK;
+ }
+ 
++extern "C" bool ffxVkGameMotionOnly; // bbport: ffx_frameinterpolation.cpp
++
+ static void scheduleDispatch(FfxOpticalflowContext_Private* context, const FfxPipelineState* pipeline, const wchar_t* pipelineName, uint32_t dispatchX, uint32_t dispatchY, uint32_t dispatchZ = 1)
+ {
+     FfxComputeJobDescription jobDescriptor = {};
+@@ -723,7 +725,7 @@
+                 };
+             }
+ 
+-            for (int level = pyramidMaxIterations - 1; level >= 0; level--)
++            for (int level = ffxVkGameMotionOnly ? -1 : pyramidMaxIterations - 1; level >= 0; level--)
+             {
+                 bool isOddLevel = !!(level & 1);
+ 
+--- a/upstream/ffx-1.1.4/sdk/src/components/frameinterpolation/ffx_frameinterpolation.cpp
++++ b/upstream/ffx-1.1.4/sdk/src/components/frameinterpolation/ffx_frameinterpolation.cpp
+@@ -567,6 +567,12 @@
+     return FFX_OK;
+ }
+ 
++// bbport: set by the port when its interpolation pass reads the game's movement alone: the optical
++// flow's search (not its scene cut detection) and the colour inpainting are left out.
++extern "C" {
++bool ffxVkGameMotionOnly = false;
++}
++
+ static void scheduleDispatch(FfxFrameInterpolationContext_Private* context, const FfxPipelineState* pipeline, uint32_t dispatchX, uint32_t dispatchY)
+ {
+     FfxComputeJobDescription jobDescriptor = {};
+@@ -1156,7 +1162,8 @@
+ 
+             scheduleDispatchGameVectorFieldInpaintingPyramid();
+ 
+-            scheduleDispatch(contextPrivate, &contextPrivate->pipelineFiOpticalFlowVectorField, opticalFlowDispatchSizeX, opticalFlowDispatchSizeY);
++            if (!ffxVkGameMotionOnly)
++                scheduleDispatch(contextPrivate, &contextPrivate->pipelineFiOpticalFlowVectorField, opticalFlowDispatchSizeX, opticalFlowDispatchSizeY);
+ 
+             scheduleDispatch(contextPrivate, &contextPrivate->pipelineFiDisocclusionMask, renderDispatchSizeX, renderDispatchSizeY);
+         }
+@@ -1164,6 +1171,7 @@
+         scheduleDispatch(contextPrivate, &contextPrivate->pipelineFiScfi, displayDispatchSizeX, displayDispatchSizeY);
+ 
+         // inpainting pyramid
++        if (!ffxVkGameMotionOnly)
+         {
+             // Auto exposure
+             uint32_t dispatchThreadGroupCountXY[2];

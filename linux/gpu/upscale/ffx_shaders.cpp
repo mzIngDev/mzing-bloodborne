@@ -3,7 +3,8 @@
 // bbport upscale: FSR 3.1 frame generation passes built in this tree (CMake add_ffx_shader) in
 // place of the packaged ones (the FFX Vulkan backend's ffxVkShaderOverride). The SDK's GLSL with
 // its resources and bindings unchanged; the changes make them faster on the GPUs the port runs
-// on. BB_FFX_OWN_SHADERS=0: the packaged ones.
+// on, and the interpolation cleaner around what moves fast (BB_FI_NEIGHBOURS in
+// ffx_frameinterpolation.h; BB_FG_SDK_BLEND=1: the SDK's way). BB_FFX_OWN_SHADERS=0: the packaged ones.
 #include "upscale/ffx_shaders.h"
 #include "shim/bb_env.h"
 
@@ -12,6 +13,7 @@
 
 #include "bbgpu/shaders/ffx_fi_interpolation.h"
 #include "bbgpu/shaders/ffx_fi_interpolation_check.h"
+#include "bbgpu/shaders/ffx_fi_neighbours.h"
 #include "bbgpu/shaders/ffx_of_v5.h"
 #include "bbgpu/shaders/ffx_of_v5_16.h"
 #include "bbgpu/shaders/ffx_of_v5_16_hdr.h"
@@ -23,6 +25,7 @@
 
 extern "C" bool (*ffxVkShaderOverride)(uint32_t effect, uint32_t pass, uint32_t permutationOptions,
                                        const uint32_t** words, size_t* size);
+extern "C" bool ffxVkGameMotionOnly;
 
 namespace FfxShaders {
 
@@ -48,9 +51,15 @@ bool Use(const uint32_t (&code)[N], const uint32_t** words, size_t* size) {
 
 bool Override(uint32_t effect, uint32_t pass, uint32_t options, const uint32_t** words, size_t* size) {
     if (effect == EffectFrameInterpolation && pass == PassInterpolation && !(options & FiPermutationWave64)) {
-        std::printf("Frame generation: interpolation pass built in the port\n");
+        const bool check = bb_env_on("BB_FI_CHECK");
+        ffxVkGameMotionOnly = !check && !bb_env_on("BB_FG_SDK_BLEND");
+        std::printf("Frame generation: interpolation pass built in the port%s\n",
+                    ffxVkGameMotionOnly ? ", movements around each pixel" : "");
+        if (ffxVkGameMotionOnly) {
+            return Use(FFX_FI_NEIGHBOURS, words, size);
+        }
         // BB_FI_CHECK=1: the filtered samples are drawn as their difference to the SDK's loads.
-        return bb_env_on("BB_FI_CHECK") ? Use(FFX_FI_INTERPOLATION_CHECK, words, size)
+        return check ? Use(FFX_FI_INTERPOLATION_CHECK, words, size)
                                         : Use(FFX_FI_INTERPOLATION, words, size);
     }
     if (effect != EffectOpticalflow || pass != PassComputeOpticalFlowV5 || (options & PermutationWave64)) {
