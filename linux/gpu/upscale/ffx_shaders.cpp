@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <cstdlib>
 
+#include "bbgpu/shaders/ffx_fi_dilate.h"
 #include "bbgpu/shaders/ffx_fi_field.h"
 #include "bbgpu/shaders/ffx_fi_interpolation.h"
 #include "bbgpu/shaders/ffx_fi_interpolation_check.h"
@@ -42,7 +43,7 @@ constexpr uint32_t PermutationWave64 = 1u << 0, PermutationFp16 = 1u << 1, Permu
 // interpolation pass reads none of the permutation options except wave64 (no motion vectors, no
 // depth, no half types), so one build serves all.
 constexpr uint32_t EffectFrameInterpolation = 18;
-constexpr uint32_t PassSetup = 1, PassMotionField = 3, PassDisocclusionMask = 5, PassInterpolation = 6;
+constexpr uint32_t PassDilate = 0, PassSetup = 1, PassMotionField = 3, PassDisocclusionMask = 5, PassInterpolation = 6;
 constexpr uint32_t FiPermutationWave64 = 1u << 3;
 
 template <size_t N>
@@ -66,7 +67,9 @@ bool Override(uint32_t effect, uint32_t pass, uint32_t options, const uint32_t**
                                         : Use(FFX_FI_INTERPOLATION, words, size);
     }
     if (effect == EffectFrameInterpolation && ffxVkGameMotionOnly) {
-        return pass == PassSetup              ? Use(FFX_FI_SETUP, words, size)
+        // The first pass is built for the port's inputs: low resolution movements, depth not inverted.
+        return pass == PassDilate && (options & 7u) == 1u ? Use(FFX_FI_DILATE, words, size)
+               : pass == PassSetup              ? Use(FFX_FI_SETUP, words, size)
                : pass == PassMotionField      ? Use(FFX_FI_FIELD, words, size)
                : pass == PassDisocclusionMask ? Use(FFX_FI_MASK, words, size)
                                               : false;

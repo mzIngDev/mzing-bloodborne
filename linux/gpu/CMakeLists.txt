@@ -186,6 +186,7 @@ add_ffx_shader(upscale/shaders/ffx/of_v5.comp ffx_of_v5_16_hdr_fast FFX_HALF=1 F
 add_ffx_shader(upscale/shaders/ffx/fi_interpolation.comp ffx_fi_interpolation FFX_HALF=0)
 add_ffx_shader(upscale/shaders/ffx/fi_interpolation.comp ffx_fi_neighbours FFX_HALF=0 BB_FI_NEIGHBOURS=1)
 add_ffx_shader(upscale/shaders/ffx/fi_setup.comp ffx_fi_setup FFX_HALF=0)
+add_ffx_shader(upscale/shaders/ffx/fi_dilate.comp ffx_fi_dilate FFX_HALF=0 FFX_FRAMEINTERPOLATION_OPTION_LOW_RES_MOTION_VECTORS=1)
 add_ffx_shader(upscale/shaders/ffx/fi_field.comp ffx_fi_field FFX_HALF=0)
 add_ffx_shader(upscale/shaders/ffx/fi_mask.comp ffx_fi_mask FFX_HALF=0)
 add_ffx_shader(upscale/shaders/ffx/fi_interpolation.comp ffx_fi_interpolation_check FFX_HALF=0 BB_FI_HARDWARE_BILINEAR=2)

@@ -294,6 +294,7 @@ FfxFloat32x3 bbInterpolate(FfxInt32x2 iPxPos)
     if (fSeen.x + fSeen.y == 2.0 && bbAgree(fUv, fMv))
         return 0.5 * (bbSample(false, fUv + fMv) + bbSample(true, fUv - fMv));
     const FfxFloat32x4 fOwn = bbAlong(fUv, fMv, fSeen);
+    const FfxFloat32x2 fInRect = FfxFloat32x2(DisplaySize()) / FfxFloat32x2(InterpolationRectSize());
     FfxFloat32x4 fSum = 2.0 * fOwn;
     for (FfxInt32 i = 0; i < BB_FI_POINTS; i++) // three and six render pixels away in turn
     {
@@ -303,6 +304,10 @@ FfxFloat32x3 bbInterpolate(FfxInt32x2 iPxPos)
             continue;
         FfxFloat32x2 fNearMv, fNearSeen;
         bbMovement(fNear, fNearMv, fNearSeen);
+        // Seen where it was read may be out of the screen from here.
+        const FfxFloat32x2 fFromMiddle = abs(fUvInRect - 0.5), fToSide = fFromMiddle + abs(fNearMv * fInRect);
+        if (max(fToSide.x, fToSide.y) > 0.5)
+            fNearSeen *= FfxFloat32x2(IsUvInside(fUvInRect + fNearMv * fInRect), IsUvInside(fUvInRect - fNearMv * fInRect));
         const FfxFloat32x2 fApart = abs(fNearMv - fMv) * DisplaySize();
         if (max(fApart.x, fApart.y) < BB_SAME && fNearSeen == fSeen)
             fSum += fOwn;
