@@ -180,6 +180,7 @@
 {201, 302110, u"Stop calling other players."}, // Silence Bell and cease requesting co-op.
 {201, 302111, u"Stop looking for a host."}, // Silence Bell and stop helping other Hunters.
 {201, 302112, u"Stop looking for a world to invade."}, // Silence Bell and cease threat.
+{201, 302123, u"Ends the co-op in progress."}, // This function is not currently available.
 {204, 269001, u"Find a host and join their game?"}, // Quick-search a Beckoning Bell chime and begin co-op?
 {204, 269002, u"Find a world to invade?"}, // Quick-search a Sinister Bell chime and become an adversary?
 {204, 302200, u"Kin Bell rung.\nLooking for a host to join..."}, // Searching for the chime of a Beckoning Bell...
