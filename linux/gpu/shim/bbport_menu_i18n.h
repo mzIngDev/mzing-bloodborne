@@ -833,7 +833,7 @@ inline const char* MenuTranslation(MenuLanguage language, const char* english) {
       "Profundidade de campo (DoF)",
       "景深（DoF）"}},
     {"Motion blur",
-     {"Desenfoque cinético",
+     {"Desenfoque de movimiento",
       "Motion blur",
       "Flou de mouvement",
       "Bewegungsunschärfe",
