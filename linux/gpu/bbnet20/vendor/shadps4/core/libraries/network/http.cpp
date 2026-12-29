@@ -2227,9 +2227,11 @@ int PS4_SYSV_ABI sceHttpSendRequest(int reqId, const void* postData, u64 size) {
         // and a cross-map summon needs three or four of those round trips with the broker
         // (advertised -> preparing with the host's placement -> re-advertised in the host's map ->
         // claimed and delivered): about 2 minutes against 5 s on the same map. So the guest's own
-        // post is repeated here every 3 s, with the host's map written in as soon as the broker
+        // post is repeated here every second, with the host's map written in as soon as the broker
         // names it, until the broker hands back the claim or 15 s have passed. The game receives
-        // the last reply as the answer to the post it made.
+        // the last reply as the answer to the post it made. Every 3 s was too slow for a guest in
+        // another map: the claim came 4.7 s after the host's call, the guest's link closed, and the
+        // host called again only 64 s later (server log, 2026-12-22).
         const bool seamless_route =
             std::any_of(plan.headers.begin(), plan.headers.end(), [](const auto& header) {
                 return HeaderNameMatches(header.first, "X-ShadPS4-Bloodborne-Seamless");
@@ -2242,8 +2244,8 @@ int PS4_SYSV_ABI sceHttpSendRequest(int reqId, const void* postData, u64 size) {
                                             res.body.size()};
                 return body.find("\"SessionId\"") != std::string_view::npos;
             };
-            constexpr int FastSignTries = 5;
-            constexpr auto FastSignPause = std::chrono::seconds(3);
+            constexpr int FastSignTries = 15;
+            constexpr auto FastSignPause = std::chrono::seconds(1);
             for (int attempt = 1; attempt <= FastSignTries; ++attempt) {
                 if (local_res.status_code != 200 || delivered(local_res) ||
                     g_state.shutting_down.load() || req_ptr->deleted) {
