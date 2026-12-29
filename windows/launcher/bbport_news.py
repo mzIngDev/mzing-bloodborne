@@ -732,6 +732,15 @@ NOTES['0.1.10-windows.2'] = (
         'kept.',
     ])])
 
+NOTES['0.1.13-windows.1'] = (
+    None,
+    [('Seamless Co-op', [
+        "Arreglado: un invitado con su propio altar vacío caía y moría sin parar al entrar a la mazmorra de cáliz del "
+        'anfitrión. Ahora la carga y juega en ella.',
+        "Fixed: a guest whose own altar is empty fell and died without end when entering the host's Chalice Dungeon. It "
+        'now loads and they play in it.',
+    ])])
+
 NOTES['0.1.12-windows.1'] = (
     None,
     [('Seamless Co-op', [
