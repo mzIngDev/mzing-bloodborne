@@ -1,0 +1,525 @@
+// SPDX-FileCopyrightText: Copyright 2026 mzing contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Runs a recipe of recipe.py (AMD's ML frame generation as Vulkan passes) with no window, and times it.
+//
+//     mlfg_bench <recipe dir> [--input dir] [--dump dir] [--repeat N] [--passes file.csv] [--info]
+//
+// --input: color<F>.bin, depth<F>.bin, motion<F>.bin per recorded frame F (raw texels; the recipe's
+// sizes and formats). --dump: output<F>.bin after each. --repeat: the last frame N times more, timed
+// as a whole; --passes: then each pass alone (with a wait after each, so their sum is larger).
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <map>
+#include <sstream>
+#include <string>
+#include <thread>
+#include <vector>
+#include <vulkan/vulkan.h>
+
+#define VK(x) do { VkResult r_ = (x); if (r_ != VK_SUCCESS) { \
+    std::fprintf(stderr, "%s:%d: %s = %d\n", __FILE__, __LINE__, #x, r_); std::exit(1); } } while (0)
+
+namespace {
+
+struct Resource {
+    VkBuffer buffer{};
+    VkDeviceSize size{};
+    void* mapped{};
+    VkImage image{};
+    VkFormat format{};
+    uint32_t w{}, h{}, texel{};
+    std::map<VkFormat, VkImageView> views;
+};
+struct Shader {
+    VkPipeline pipeline{};
+    VkPipelineLayout layout{};
+    std::vector<std::pair<uint32_t, std::string>> bindings;
+};
+struct Step {
+    enum { Pass, Copy, Clear } kind;
+    std::string name; // shader, or the target
+    std::string from;
+    uint32_t groups[3];
+    std::map<uint32_t, std::string> bound;
+};
+
+VkPhysicalDevice gpu;
+VkDevice device;
+VkQueue queue;
+VkCommandBuffer cmd;
+VkSampler sampler;
+VkPhysicalDeviceMemoryProperties memory;
+PFN_vkCmdPushDescriptorSetKHR push;
+std::map<std::string, Resource> resources;
+std::map<std::string, Shader> shaders;
+
+std::vector<char> ReadFile(const std::string& path, bool needed = true) {
+    std::ifstream f(path, std::ios::binary);
+    if (!f) {
+        if (needed) { std::fprintf(stderr, "cannot read %s\n", path.c_str()); std::exit(1); }
+        return {};
+    }
+    return {std::istreambuf_iterator<char>(f), {}};
+}
+
+VkDeviceMemory Allocate(VkMemoryRequirements req, VkMemoryPropertyFlags flags) {
+    for (uint32_t i = 0; i < memory.memoryTypeCount; ++i) {
+        if (!(req.memoryTypeBits >> i & 1) || (memory.memoryTypes[i].propertyFlags & flags) != flags) continue;
+        VkMemoryAllocateInfo info{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, nullptr, req.size, i};
+        VkDeviceMemory m;
+        VK(vkAllocateMemory(device, &info, nullptr, &m));
+        return m;
+    }
+    std::fprintf(stderr, "no memory type\n");
+    std::exit(1);
+}
+
+Resource MakeBuffer(VkDeviceSize size, bool host) {
+    Resource r;
+    r.size = size;
+    VkBufferCreateInfo info{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
+    info.size = size;
+    info.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT |
+                 VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+    VK(vkCreateBuffer(device, &info, nullptr, &r.buffer));
+    VkMemoryRequirements req;
+    vkGetBufferMemoryRequirements(device, r.buffer, &req);
+    const VkDeviceMemory m = Allocate(req, host ? VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT
+                                                : VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+    VK(vkBindBufferMemory(device, r.buffer, m, 0));
+    if (host) VK(vkMapMemory(device, m, 0, VK_WHOLE_SIZE, 0, &r.mapped));
+    return r;
+}
+
+Resource MakeImage(uint32_t w, uint32_t h, int dxgi) {
+    static const std::map<int, std::pair<VkFormat, uint32_t>> formats{
+        {28, {VK_FORMAT_R8G8B8A8_UNORM, 4}}, {34, {VK_FORMAT_R16G16_SFLOAT, 4}}, {41, {VK_FORMAT_R32_SFLOAT, 4}},
+        {17, {VK_FORMAT_R32G32_UINT, 8}}, {49, {VK_FORMAT_R8G8_UNORM, 2}}};
+    Resource r;
+    r.w = w;
+    r.h = h;
+    std::tie(r.format, r.texel) = formats.at(dxgi);
+    VkImageCreateInfo info{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
+    info.flags = VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT;
+    info.imageType = VK_IMAGE_TYPE_2D;
+    info.format = r.format;
+    info.extent = {w, h, 1};
+    info.mipLevels = info.arrayLayers = 1;
+    info.samples = VK_SAMPLE_COUNT_1_BIT;
+    info.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
+                 VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+    VK(vkCreateImage(device, &info, nullptr, &r.image));
+    VkMemoryRequirements req;
+    vkGetImageMemoryRequirements(device, r.image, &req);
+    VK(vkBindImageMemory(device, r.image, Allocate(req, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT), 0));
+    return r;
+}
+
+VkImageView View(Resource& r, bool wide) {
+    const VkFormat format = wide ? VK_FORMAT_R64_UINT : r.format;
+    VkImageView& view = r.views[format];
+    if (!view) {
+        VkImageViewCreateInfo info{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
+        info.image = r.image;
+        info.viewType = VK_IMAGE_VIEW_TYPE_2D;
+        info.format = format;
+        info.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+        VK(vkCreateImageView(device, &info, nullptr, &view));
+    }
+    return view;
+}
+
+void Begin() {
+    VkCommandBufferBeginInfo info{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+    VK(vkBeginCommandBuffer(cmd, &info));
+}
+
+void Submit() {
+    VK(vkEndCommandBuffer(cmd));
+    VkSubmitInfo info{VK_STRUCTURE_TYPE_SUBMIT_INFO};
+    info.commandBufferCount = 1;
+    info.pCommandBuffers = &cmd;
+    VK(vkQueueSubmit(queue, 1, &info, VK_NULL_HANDLE));
+    VK(vkQueueWaitIdle(queue));
+}
+
+void Barrier() {
+    VkMemoryBarrier b{VK_STRUCTURE_TYPE_MEMORY_BARRIER, nullptr, VK_ACCESS_MEMORY_WRITE_BIT,
+                      VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT};
+    const VkPipelineStageFlags stages = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT;
+    vkCmdPipelineBarrier(cmd, stages, stages, 0, 1, &b, 0, nullptr, 0, nullptr);
+}
+
+/// Copies between an image and a mapped buffer, or two images.
+void CopyImage(Resource& image, Resource& buffer, bool upload) {
+    VkBufferImageCopy c{};
+    c.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+    c.imageExtent = {image.w, image.h, 1};
+    if (upload) vkCmdCopyBufferToImage(cmd, buffer.buffer, image.image, VK_IMAGE_LAYOUT_GENERAL, 1, &c);
+    else vkCmdCopyImageToBuffer(cmd, image.image, VK_IMAGE_LAYOUT_GENERAL, buffer.buffer, 1, &c);
+}
+
+void Record(const Step& step) {
+    if (step.kind == Step::Copy) {
+        VkImageCopy c{};
+        c.srcSubresource = c.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+        Resource& to = resources.at(step.name);
+        c.extent = {to.w, to.h, 1};
+        vkCmdCopyImage(cmd, resources.at(step.from).image, VK_IMAGE_LAYOUT_GENERAL, to.image, VK_IMAGE_LAYOUT_GENERAL, 1, &c);
+        return;
+    }
+    if (step.kind == Step::Clear) {
+        const VkClearColorValue zero{};
+        const VkImageSubresourceRange all{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+        vkCmdClearColorImage(cmd, resources.at(step.name).image, VK_IMAGE_LAYOUT_GENERAL, &zero, 1, &all);
+        return;
+    }
+    const Shader& shader = shaders.at(step.name);
+    VkDescriptorBufferInfo buffers[16];
+    VkDescriptorImageInfo images[16];
+    VkWriteDescriptorSet writes[16];
+    uint32_t n = 0;
+    for (const auto& [binding, kind] : shader.bindings) {
+        VkWriteDescriptorSet& w = writes[n];
+        w = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
+        w.dstBinding = binding;
+        w.descriptorCount = 1;
+        w.pBufferInfo = &buffers[n];
+        w.pImageInfo = &images[n];
+        if (kind == "sampler") {
+            w.descriptorType = VK_DESCRIPTOR_TYPE_SAMPLER;
+            images[n] = {sampler, VK_NULL_HANDLE, VK_IMAGE_LAYOUT_UNDEFINED};
+        } else {
+            Resource& r = resources.at(step.bound.at(binding));
+            if (r.buffer) {
+                w.descriptorType = kind == "uniform" ? VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER : VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+                buffers[n] = {r.buffer, 0, VK_WHOLE_SIZE};
+            } else {
+                w.descriptorType = binding >= 32 ? VK_DESCRIPTOR_TYPE_STORAGE_IMAGE : VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
+                images[n] = {VK_NULL_HANDLE, View(r, kind == "image64"), VK_IMAGE_LAYOUT_GENERAL};
+            }
+        }
+        ++n;
+    }
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, shader.pipeline);
+    push(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, shader.layout, 0, n, writes);
+    vkCmdDispatch(cmd, step.groups[0], step.groups[1], step.groups[2]);
+}
+
+void MakeShader(const std::string& dir, const std::string& name, bool subgroup32, Shader& s) {
+    std::vector<VkDescriptorSetLayoutBinding> layout;
+    for (const auto& [binding, kind] : s.bindings) {
+        const VkDescriptorType type = kind == "sampler" ? VK_DESCRIPTOR_TYPE_SAMPLER
+                                      : kind == "uniform" ? VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER
+                                      : kind == "buffer" ? VK_DESCRIPTOR_TYPE_STORAGE_BUFFER
+                                      : binding >= 32 ? VK_DESCRIPTOR_TYPE_STORAGE_IMAGE : VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
+        layout.push_back({binding, type, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr});
+    }
+    VkDescriptorSetLayoutCreateInfo set_info{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, nullptr,
+        VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR, uint32_t(layout.size()), layout.data()};
+    VkDescriptorSetLayout set;
+    VK(vkCreateDescriptorSetLayout(device, &set_info, nullptr, &set));
+    VkPipelineLayoutCreateInfo layout_info{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
+    layout_info.setLayoutCount = 1;
+    layout_info.pSetLayouts = &set;
+    VK(vkCreatePipelineLayout(device, &layout_info, nullptr, &s.layout));
+    const auto code = ReadFile(dir + "/shaders/" + name + ".spv");
+    VkShaderModuleCreateInfo module_info{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
+    module_info.codeSize = code.size();
+    module_info.pCode = reinterpret_cast<const uint32_t*>(code.data());
+    VkPipelineShaderStageRequiredSubgroupSizeCreateInfo size{
+        VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_REQUIRED_SUBGROUP_SIZE_CREATE_INFO, nullptr, 32};
+    VkComputePipelineCreateInfo info{VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO};
+    info.layout = s.layout;
+    info.stage = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO};
+    info.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT;
+    info.stage.pName = "main";
+    if (subgroup32) {
+        info.stage.pNext = &size;
+        info.stage.flags = VK_PIPELINE_SHADER_STAGE_CREATE_REQUIRE_FULL_SUBGROUPS_BIT;
+    }
+    VK(vkCreateShaderModule(device, &module_info, nullptr, &info.stage.module));
+    VK(vkCreateComputePipelines(device, VK_NULL_HANDLE, 1, &info, nullptr, &s.pipeline));
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    std::string dir, input, dump, passes_file;
+    int repeat = 0;
+    for (int i = 1; i < argc; ++i) {
+        const std::string a = argv[i];
+        const auto next = [&] { return i + 1 < argc ? argv[++i] : ""; };
+        if (a == "--input") input = next();
+        else if (a == "--dump") dump = next();
+        else if (a == "--repeat") repeat = std::atoi(next());
+        else if (a == "--passes") passes_file = next();
+        else dir = a;
+    }
+    if (dir.empty()) { std::fprintf(stderr, "usage: mlfg_bench <recipe dir> [options]\n"); return 1; }
+
+    VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};
+    app.apiVersion = VK_API_VERSION_1_3;
+    VkInstanceCreateInfo instance_info{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
+    instance_info.pApplicationInfo = &app;
+    VkInstance instance;
+    VK(vkCreateInstance(&instance_info, nullptr, &instance));
+    uint32_t count = 16;
+    VkPhysicalDevice gpus[16];
+    vkEnumeratePhysicalDevices(instance, &count, gpus);
+    if (!count) { std::fprintf(stderr, "no GPU\n"); return 1; }
+    gpu = gpus[0]; // a discrete one first
+    for (uint32_t i = count; i-- > 0;) {
+        VkPhysicalDeviceProperties p;
+        vkGetPhysicalDeviceProperties(gpus[i], &p);
+        if (p.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU) gpu = gpus[i];
+    }
+    VkPhysicalDeviceDriverProperties driver{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};
+    VkPhysicalDeviceProperties2 properties{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &driver};
+    vkGetPhysicalDeviceProperties2(gpu, &properties);
+    std::printf("gpu: %s\ndriver: %s %s\n", properties.properties.deviceName, driver.driverName, driver.driverInfo);
+    vkGetPhysicalDeviceMemoryProperties(gpu, &memory);
+
+    // Every feature the GPU has, on; the extensions the shaders can use.
+    uint32_t extension_count = 0;
+    vkEnumerateDeviceExtensionProperties(gpu, nullptr, &extension_count, nullptr);
+    std::vector<VkExtensionProperties> extensions(extension_count);
+    vkEnumerateDeviceExtensionProperties(gpu, nullptr, &extension_count, extensions.data());
+    const auto has = [&](const char* name) {
+        return std::any_of(extensions.begin(), extensions.end(),
+                           [&](const auto& e) { return !std::strcmp(e.extensionName, name); });
+    };
+    VkPhysicalDeviceCooperativeMatrixFeaturesKHR matrix{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_FEATURES_KHR};
+    VkPhysicalDeviceShaderFloatControls2FeaturesKHR controls2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_FLOAT_CONTROLS_2_FEATURES_KHR};
+    VkPhysicalDeviceShaderImageAtomicInt64FeaturesEXT atomic{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_IMAGE_ATOMIC_INT64_FEATURES_EXT};
+    VkPhysicalDeviceShaderMixedFloatDotProductFeaturesVALVE mixed{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_MIXED_FLOAT_DOT_PRODUCT_FEATURES_VALVE, &atomic};
+    VkPhysicalDeviceVulkan13Features v13{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES, &mixed};
+    VkPhysicalDeviceVulkan12Features v12{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, &v13};
+    VkPhysicalDeviceVulkan11Features v11{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES, &v12};
+    VkPhysicalDeviceFeatures2 features{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, &v11};
+    std::vector<const char*> enabled{VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME, VK_EXT_SHADER_IMAGE_ATOMIC_INT64_EXTENSION_NAME,
+                                     VK_VALVE_SHADER_MIXED_FLOAT_DOT_PRODUCT_EXTENSION_NAME, VK_AMD_SHADER_BALLOT_EXTENSION_NAME};
+    void** tail = &atomic.pNext;
+    if (has(VK_KHR_COOPERATIVE_MATRIX_EXTENSION_NAME)) {
+        enabled.push_back(VK_KHR_COOPERATIVE_MATRIX_EXTENSION_NAME);
+        *tail = &matrix;
+        tail = &matrix.pNext;
+    }
+    if (has(VK_KHR_SHADER_FLOAT_CONTROLS_2_EXTENSION_NAME)) {
+        enabled.push_back(VK_KHR_SHADER_FLOAT_CONTROLS_2_EXTENSION_NAME);
+        *tail = &controls2;
+    }
+    vkGetPhysicalDeviceFeatures2(gpu, &features);
+    features.features.robustBufferAccess = VK_FALSE;
+    std::printf("cooperative matrices: %s\n", matrix.cooperativeMatrix ? "yes" : "no");
+    const float priority = 1;
+    VkDeviceQueueCreateInfo queue_info{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, nullptr, 0, 0, 1, &priority};
+    VkDeviceCreateInfo device_info{VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, &features};
+    device_info.queueCreateInfoCount = 1;
+    device_info.pQueueCreateInfos = &queue_info;
+    device_info.enabledExtensionCount = uint32_t(enabled.size());
+    device_info.ppEnabledExtensionNames = enabled.data();
+    VK(vkCreateDevice(gpu, &device_info, nullptr, &device));
+    vkGetDeviceQueue(device, 0, 0, &queue);
+    push = reinterpret_cast<PFN_vkCmdPushDescriptorSetKHR>(vkGetDeviceProcAddr(device, "vkCmdPushDescriptorSetKHR"));
+    VkCommandPoolCreateInfo pool_info{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO, nullptr,
+                                      VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT, 0};
+    VkCommandPool pool;
+    VK(vkCreateCommandPool(device, &pool_info, nullptr, &pool));
+    VkCommandBufferAllocateInfo cmd_info{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, nullptr, pool,
+                                         VK_COMMAND_BUFFER_LEVEL_PRIMARY, 1};
+    VK(vkAllocateCommandBuffers(device, &cmd_info, &cmd));
+    // One sampler serves: the "nearest" one is not used by the recorded passes' code paths that
+    // matter for size, and linear at texel centres is the same.
+    VkSamplerCreateInfo sampler_info{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
+    sampler_info.magFilter = sampler_info.minFilter = VK_FILTER_LINEAR;
+    sampler_info.addressModeU = sampler_info.addressModeV = sampler_info.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+    VK(vkCreateSampler(device, &sampler_info, nullptr, &sampler));
+
+    std::vector<std::vector<Step>> frames;
+    std::map<std::string, std::string> named;
+    std::vector<std::pair<std::string, std::string>> data;
+    std::vector<std::pair<std::string, bool>> building;
+    std::ifstream recipe(dir + "/recipe.txt");
+    if (!recipe) { std::fprintf(stderr, "no recipe.txt in %s\n", dir.c_str()); return 1; }
+    for (std::string line; std::getline(recipe, line);) {
+        std::istringstream in(line);
+        std::string what, name;
+        in >> what >> name;
+        if (what == "buffer") {
+            uint64_t size;
+            in >> size;
+            resources[name] = MakeBuffer((size + 3) & ~3ull, false);
+        } else if (what == "image") {
+            uint32_t w, h;
+            int format;
+            std::string role;
+            in >> w >> h >> format >> role;
+            resources[name] = MakeImage(w, h, format);
+            named[role] = name;
+        } else if (what == "data") {
+            std::string file;
+            in >> file;
+            data.emplace_back(name, file);
+        } else if (what == "shader") {
+            int subgroup, n;
+            in >> subgroup >> n;
+            Shader& s = shaders[name];
+            for (uint32_t binding; n-- > 0;) {
+                std::string kind;
+                in >> binding >> kind;
+                s.bindings.emplace_back(binding, kind);
+            }
+            building.emplace_back(name, subgroup != 0);
+        } else if (what == "mark") {
+            if (name.rfind("frame", 0) == 0) frames.emplace_back();
+        } else if (what == "copy" || what == "clear") {
+            Step s{what == "copy" ? Step::Copy : Step::Clear, name, {}, {}, {}};
+            in >> s.from;
+            if (!frames.empty()) frames.back().push_back(s);
+        } else if (what == "pass") {
+            Step s{Step::Pass, name, {}, {}, {}};
+            int n;
+            in >> s.groups[0] >> s.groups[1] >> s.groups[2] >> n;
+            for (uint32_t binding; n-- > 0;) {
+                std::string r;
+                in >> binding >> r;
+                s.bound[binding] = r;
+                if (r.rfind("data_", 0) == 0 && !resources.count(r)) {
+                    const auto bytes = ReadFile(dir + "/" + r);
+                    resources[r] = MakeBuffer(bytes.size(), true);
+                    std::memcpy(resources[r].mapped, bytes.data(), bytes.size());
+                }
+            }
+            frames.back().push_back(s);
+        }
+    }
+
+    {
+        std::atomic<size_t> next{0};
+        std::vector<std::thread> threads;
+        for (unsigned t = 0; t < std::max(1u, std::thread::hardware_concurrency()); ++t) {
+            threads.emplace_back([&] {
+                for (size_t i; (i = next++) < building.size();) {
+                    const auto start = std::chrono::steady_clock::now();
+                    MakeShader(dir, building[i].first, building[i].second, shaders.at(building[i].first));
+                    const double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+                    if (s > 5) std::printf("slow to compile: %s, %.1f s\n", building[i].first.c_str(), s);
+                }
+            });
+        }
+        for (auto& t : threads) t.join();
+    }
+
+    Resource staging = MakeBuffer(64 << 20, true);
+    Begin();
+    for (auto& [name, r] : resources) {
+        if (r.image) {
+            VkImageMemoryBarrier b{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
+            b.dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT;
+            b.newLayout = VK_IMAGE_LAYOUT_GENERAL;
+            b.srcQueueFamilyIndex = b.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+            b.image = r.image;
+            b.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+            vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 0,
+                                 nullptr, 0, nullptr, 1, &b);
+            Record({Step::Clear, name, {}, {}, {}});
+        } else if (!r.mapped) {
+            vkCmdFillBuffer(cmd, r.buffer, 0, VK_WHOLE_SIZE, 0);
+        }
+    }
+    Submit();
+    const auto upload = [&](const std::string& name, const std::vector<char>& bytes) {
+        Resource& r = resources.at(name);
+        const size_t need = r.image ? size_t(r.w) * r.h * r.texel : bytes.size();
+        if (bytes.size() < need) { std::fprintf(stderr, "%s: %zu bytes, %zu needed\n", name.c_str(), bytes.size(), need); std::exit(1); }
+        std::memcpy(staging.mapped, bytes.data(), need);
+        Begin();
+        if (r.image) CopyImage(r, staging, true);
+        else {
+            const VkBufferCopy c{0, 0, need};
+            vkCmdCopyBuffer(cmd, staging.buffer, r.buffer, 1, &c);
+        }
+        Submit();
+    };
+    for (const auto& [name, file] : data) upload(name, ReadFile(dir + "/" + file));
+
+    const auto run = [&](const std::vector<Step>& steps) {
+        for (const Step& s : steps) {
+            Barrier();
+            Record(s);
+        }
+        Barrier();
+    };
+    for (size_t f = 0; f < frames.size(); ++f) {
+        if (!input.empty()) {
+            for (const char* role : {"color", "depth", "motion"}) {
+                upload(named.at(role), ReadFile(input + "/" + role + std::to_string(f) + ".bin"));
+            }
+        }
+        Begin();
+        run(frames[f]);
+        Resource& output = resources.at(named.at("output"));
+        CopyImage(output, staging, false);
+        Submit();
+        if (!dump.empty()) {
+            std::ofstream(dump + "/output" + std::to_string(f) + ".bin", std::ios::binary)
+                .write(static_cast<const char*>(staging.mapped), std::streamsize(output.w) * output.h * output.texel);
+        }
+    }
+
+    if (repeat <= 0) return 0;
+    const auto& last = frames.back();
+    const double period = properties.properties.limits.timestampPeriod / 1e6; // ms
+    VkQueryPoolCreateInfo query_info{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
+    query_info.queryType = VK_QUERY_TYPE_TIMESTAMP;
+    query_info.queryCount = uint32_t(last.size()) + 1;
+    VkQueryPool queries;
+    VK(vkCreateQueryPool(device, &query_info, nullptr, &queries));
+    const auto timed = [&](bool each) {
+        Begin();
+        vkCmdResetQueryPool(cmd, queries, 0, query_info.queryCount);
+        vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, queries, 0);
+        uint32_t n = 1;
+        for (const Step& s : last) {
+            Barrier();
+            Record(s);
+            if (each) vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, queries, n++);
+        }
+        if (!each) vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, queries, n++);
+        Submit();
+        std::vector<uint64_t> t(n);
+        VK(vkGetQueryPoolResults(device, queries, 0, n, n * 8, t.data(), 8, VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT));
+        std::vector<double> ms;
+        for (uint32_t i = 1; i < n; ++i) ms.push_back(double(t[i] - t[i - 1]) * period);
+        return ms;
+    };
+    const auto median = [](std::vector<double> v) {
+        std::sort(v.begin(), v.end());
+        return v[v.size() / 2];
+    };
+    for (int i = 0; i < 20; ++i) timed(false); // the clocks go up
+    std::vector<double> whole;
+    for (int i = 0; i < repeat; ++i) whole.push_back(timed(false)[0]);
+    std::printf("frame: median %.3f ms, min %.3f, max %.3f (%d runs)\n", median(whole),
+                *std::min_element(whole.begin(), whole.end()), *std::max_element(whole.begin(), whole.end()), repeat);
+    if (!passes_file.empty()) {
+        std::vector<std::vector<double>> each(last.size());
+        for (int i = 0; i < repeat; ++i) {
+            const auto t = timed(true);
+            for (size_t p = 0; p < t.size(); ++p) each[p].push_back(t[p]);
+        }
+        std::ofstream csv(passes_file);
+        csv << "step,kind,name,groups,ms\n";
+        for (size_t p = 0; p < last.size(); ++p) {
+            const Step& s = last[p];
+            csv << p << ',' << (s.kind == Step::Pass ? "pass" : s.kind == Step::Copy ? "copy" : "clear") << ',' << s.name
+                << ',' << s.groups[0] << 'x' << s.groups[1] << 'x' << s.groups[2] << ',' << median(each[p]) << '\n';
+        }
+    }
+}
