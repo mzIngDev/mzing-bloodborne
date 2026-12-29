@@ -1,5 +1,7 @@
 # mzing — Bloodborne for Linux and Windows
 
+**English** | [Español](README.es.md)
+
 Play Bloodborne on your PC, natively, on **Linux, Steam Deck and Windows**. **[Download](../../releases)**
 
 > **No game files are included.** You need your own decrypted dump of Bloodborne. This project is

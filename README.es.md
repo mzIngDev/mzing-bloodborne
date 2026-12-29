@@ -1,0 +1,73 @@
+# mzing — Bloodborne para Linux y Windows
+
+[English](README.md) | **Español**
+
+Juega Bloodborne en tu PC, de forma nativa, en **Linux, Steam Deck y Windows**. **[Descargar](../../releases)**
+
+> **No incluye archivos del juego.** Necesitas tu propia copia descifrada de Bloodborne. Este proyecto
+> no tiene relación con Sony Interactive Entertainment ni FromSoftware.
+
+## Lo que agrega mzing
+
+**Jugar juntos**
+
+- **Cooperativo en las mazmorras de cáliz:** invoca a un amigo en Seamless Co-op y exploren la mazmorra juntos.
+- **Invocaciones que entran al primer llamado:** ya no hay que esperar cerca de un minuto a que aparezca tu amigo.
+- **Un servidor en línea propio, listo para usar:** el juego en línea y Seamless Co-op (BBSC) usan Mz Server (bb.mzing.dev)
+  desde el principio; puedes elegir otro en la página Multijugador del launcher.
+- **Arreglos de Seamless Co-op traídos de
+  [Yharnam Together](https://github.com/Amanises-Yharnam-Together/BBSC-Yharnam-Together):** los mensajeros del baño
+  vuelven a vender las armas y los objetos de tu propio personaje, los invitados conservan el avance de su propio Sueño
+  del Cazador y los personajes vuelven a entregar sus gestos.
+
+**Glifos de cáliz**
+
+- **2351 glifos de la comunidad, con o sin internet:** búscalos en el altar ritual, en los dos sistemas
+  ([créditos](windows/docs/LOCAL_CHALICE.md), en inglés).
+
+**Más fluido y más nítido**
+
+- **Una generación de fotogramas FSR 3.1 mejorada (Linux):** la versión propia de mzing de su interpolación, con menos
+  halos alrededor de lo que se mueve, bordes de pantalla más limpios y más detalle en el follaje que la de AMD en nuestras
+  escenas de prueba, y más rápida en RDNA 2. Funciona en cualquier tarjeta gráfica compatible con FSR 3.1.
+- **FSR 4.1.1 y 4.1.2 listos para usar en Linux:** los modelos vienen en el paquete, sin nada que compilar (las RX 9000
+  tienen su propio modelo FP8, aún sin probar en una de ellas).
+- **Más opciones gráficas también en Windows:** suavizado de bordes (FXAA, SMAA), calidad de texturas para tarjetas con
+  poca memoria y oclusión ambiental GT-VBAO, igual que en Linux.
+- **Mz UI 2K:** menús y HUD más nítidos, hechos por mzing. Se descargan y activan con un solo interruptor.
+
+**Comodidad**
+
+- **Un mismo launcher para Linux y Windows:** el mismo aspecto y las mismas páginas en ambos, y te instala las versiones nuevas.
+- **Saltar con L3** y un **menú de gestos sin los iconos del control por movimiento (giroscopio)**, como opciones del
+  launcher (mira [Mods incluidos](#mods-incluidos)).
+
+## Mods incluidos
+
+Todos vienen desactivados y no modifican los archivos de tu juego.
+
+| Mod | Autor | Qué hace |
+|---|---|---|
+| Mz UI 2K | mzing | Menús y HUD más nítidos. Lo descarga el launcher. |
+| [Jump on L3 - Modern](https://www.nexusmods.com/bloodborne/mods/156) (Enhanced) | su autor en Nexus Mods ([n3r4_ en Ko-fi](https://ko-fi.com/n3r4_)) | L3 salta, R1 ataca en el aire y puedes soltarte de las escaleras. Su script de acciones va sin cambios (`extras/jump_on_l3`) y es el único archivo del juego editado que incluye mzing. |
+| [Stripped down gesture menu](https://www.nexusmods.com/bloodborne/mods/30) | Dommo, subido a Nexus Mods por goomab | El menú de gestos sin los iconos del control por movimiento. También funciona con Mz UI 2K. |
+
+## Los dos ports
+
+Dos ports nativos de Bloodborne (versión 1.09 del juego) en un solo repositorio:
+
+| Carpeta | Port | Basado en |
+|---|---|---|
+| [linux/](linux/) | **mzing para Linux** (AppImage, Steam Deck) | [ayozetr/bloodborne_linux](https://github.com/ayozetr/bloodborne_linux), a su vez basado en [bbport](https://github.com/deadinside28/bloodborne_pc) |
+| [windows/](windows/) | **mzing para Windows** (Windows 10 y 11) | [Supermedo/bloodborne_pc](https://github.com/Supermedo/bloodborne_pc) |
+| [comun/](comun/) | Lo que comparten: el arte, la aplicación de Discord y el aspecto | |
+
+Cada port conserva su propio código e historial (cada carpeta entró con `git subtree`); lo que gana uno se
+lleva al otro a mano. Sus README explican, en inglés, qué hace cada uno y quién lo hizo:
+[linux/README.md](linux/README.md), [windows/README.md](windows/README.md).
+
+**Versiones.** Los dos ports comparten un número de versión, seguido del sistema y su propia cuenta:
+`0.1.7-linux.1`, `0.1.7-windows.1`. Una versión que cambia un solo port sube su cuenta (`0.1.7-linux.2`).
+
+Todas las demás personas cuyo trabajo está en los ports: [créditos de Linux](linux/docs/CREDITS.md) y
+[créditos de Windows](windows/README.md#credits), en inglés.
