@@ -1216,3 +1216,31 @@ TEXTS = {
     ),
 }
 TRANSLATIONS = {language: dict(zip(KEYS, texts, strict=True)) for language, texts in TEXTS.items()}
+
+# Anti-aliasing (All graphics): its title and its help.
+_AA = 'Anti-aliasing'
+_AA_HELP = ('The upscalers smooth edges by themselves. SMAA runs on the finished picture, before the interface, only '
+            'without an upscaler.')
+for _language, (_title, _help) in {
+    'ru': ('Сглаживание', 'Апскейлеры сами сглаживают края. SMAA работает по готовой картинке, до интерфейса, и только '
+                          'без апскейлера.'),
+    'ar': ('تنعيم الحواف', 'محسّنات الدقة تنعّم الحواف بنفسها. يعمل SMAA على الصورة النهائية قبل الواجهة، وفقط من دون محسّن دقة.'),
+    'es': ('Suavizado de bordes', 'Los escaladores ya suavizan los bordes. SMAA actúa sobre la imagen terminada, antes de '
+                                  'la interfaz, y solo sin escalador.'),
+    'pt': ('Suavização de bordas', 'Os upscalers já suavizam as bordas. O SMAA atua na imagem pronta, antes da interface, '
+                                   'e só sem upscaler.'),
+    'fr': ('Anticrénelage', "Les upscalers lissent déjà les bords. Le SMAA agit sur l'image terminée, avant l'interface, "
+                            'et seulement sans upscaler.'),
+    'de': ('Kantenglättung', 'Die Upscaler glätten Kanten selbst. SMAA läuft auf dem fertigen Bild vor der Oberfläche, '
+                             'nur ohne Upscaler.'),
+    'it': ('Antialiasing', "Gli upscaler smussano già i bordi. L'SMAA agisce sull'immagine finita, prima "
+                           "dell'interfaccia, e solo senza upscaler."),
+    'pl': ('Wygładzanie krawędzi', 'Upscalery same wygładzają krawędzie. SMAA działa na gotowym obrazie, przed '
+                                   'interfejsem, tylko bez upscalera.'),
+    'tr': ('Kenar yumuşatma', 'Ölçekleyiciler kenarları kendileri yumuşatır. SMAA, arayüzden önce bitmiş görüntüde ve '
+                              'yalnızca ölçekleyici yokken çalışır.'),
+    'zh': ('抗锯齿', '超分辨率本身会平滑边缘。SMAA 在界面绘制前处理完成的画面，仅在未使用超分辨率时生效。'),
+    'ja': ('アンチエイリアス', 'アップスケーラーは自ら輪郭を滑らかにします。SMAA は UI の前の完成画像に適用され、アップスケーラーなしの場合のみ動作します。'),
+    'ko': ('안티 앨리어싱', '업스케일러는 스스로 가장자리를 다듬습니다. SMAA는 인터페이스를 그리기 전 완성된 화면에 적용되며 업스케일러가 없을 때만 작동합니다.'),
+}.items():
+    TRANSLATIONS[_language].update({_AA: _title, _AA_HELP: _help})

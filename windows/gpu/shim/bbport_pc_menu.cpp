@@ -65,7 +65,7 @@ constexpr int UPSCALER_TEXT = 119100, PRESET_TEXT = 119110, SHARPNESS_TEXT = 119
               FRAME_GEN_TEXT = 119140, MULTIPLIER_TEXT = 119150, OUTPUT_TEXT = 119160,
               FRAME_RATE_TEXT = 119180, FRAME_CAP_TEXT = 119190, FOV_TEXT = 119200,
               LOD_TEXT = 119220, HUD_TEXT = 119230, PROMPTS_TEXT = 119250, RESTART_TEXT = 119260,
-              DISPLAY_TEXT = 119270;
+              DISPLAY_TEXT = 119270, AA_TEXT = 119280;
 static_assert(UPSCALER_TEXT + BbSettings::UpscalerCount <= RETRY_UPSCALER_TEXT &&
               RETRY_UPSCALER_TEXT < PRESET_TEXT,
               "Upscaler/retry text IDs overlap the PC-menu choice blocks");
@@ -97,7 +97,7 @@ struct EffectLine {
 constexpr EffectLine EffectLines[] = {
     {Chromatic, "effect_chromatic_aberration", false}, {DepthOfField, "effect_dof", false},
     {MotionBlur, "effect_motion_blur", false},         {AmbientOcclusion, "effect_ssao", false},
-    {GameAa, "effect_game_aa", false},                 {Shadows, "effect_dynamic_shadows", false},
+    {Shadows, "effect_dynamic_shadows", false},
     {Reflections, "effect_ssr", false},                {CameraDistance, "tweak_camera_distance", false},
     {CameraRotation, "tweak_no_camera_rotation", true}, {SkipIntro, "skip_intro", false},
 };
@@ -132,7 +132,7 @@ uint8_t switches[LineCount], switch_defaults[LineCount];
 
 bool IsSwitch(Line line) {
     switch (line) {
-    case AmbientOcclusion: case Shadows: case Reflections: case GameAa: case MotionBlur:
+    case AmbientOcclusion: case Shadows: case Reflections: case MotionBlur:
     case DepthOfField: case Chromatic: case CameraDistance: case CameraRotation: case ShowFps:
     case Mute: case SkipIntro: case CameraFade:
         return true;
@@ -269,6 +269,7 @@ void ReadSettings(int32_t* out) {
     out[Mute] = s.mute_unfocused;
     out[Display] = std::clamp(s.display_type.load(), 0, BbSettings::DisplayCount - 1);
     out[CameraFade] = s.camera_fade;
+    out[GameAa] = s.anti_aliasing;
     out[Restart] = 0;
 }
 
@@ -293,6 +294,7 @@ void DefaultSettings(int32_t* out) {
     out[Mute] = 0;
     out[Display] = BbSettings::DisplayMonitor;
     out[CameraFade] = 1;
+    out[GameAa] = BbSettings::AaGame;
     out[Restart] = 0;
 }
 
@@ -359,6 +361,10 @@ bool Apply(Line line, int32_t v) {
     case Mute: s.mute_unfocused = v != 0; return true;
     case Display: s.display_type = std::clamp(v, 0, BbSettings::DisplayCount - 1); return true;
     case CameraFade: s.camera_fade = v != 0; return true;
+    case GameAa:
+        s.anti_aliasing = std::clamp(v, 0, BbSettings::AaCount - 1);
+        BbSettings::SyncAntiAliasing();
+        return true;
     case Restart:
         if (v) {
             SetValue(Restart, 0);
@@ -472,6 +478,15 @@ void LineChoices(Line line, const int32_t* now, Choices& c) {
         break;
     case Display:
         for (int d = 0; d < BbSettings::DisplayCount; ++d) c.Add(d, DISPLAY_TEXT + d);
+        break;
+    case GameAa:
+        for (int m : {BbSettings::AaAuto, BbSettings::AaGame, BbSettings::AaFxaa, BbSettings::AaSmaa,
+                      BbSettings::AaOff}) {
+            // SMAA runs without an upscaler only.
+            if (m != BbSettings::AaSmaa || s.upscaler == BbSettings::UpscalerOff || m == now[GameAa]) {
+                c.Add(m, AA_TEXT + m);
+            }
+        }
         break;
     case Restart:
         c.Add(0, RESTART_TEXT);

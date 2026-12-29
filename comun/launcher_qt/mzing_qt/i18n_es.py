@@ -78,7 +78,9 @@ ES = {
     'Model detail': 'Detalle de los modelos', 'As in the game': 'Como en el juego', 'Highest (−2)': 'Máximo (−2)',
     'Lower (1)': 'Menor (1)', 'Lowest (2)': 'Mínimo (2)', 'Texture quality': 'Calidad de las texturas',
     'Large textures in video memory': 'Texturas grandes en la memoria de video', 'Full': 'Completa',
-    'Half': 'Mitad', 'Quarter': 'Cuarto', 'Anti-aliasing': 'Suavizado de bordes', "The game's own": 'El del juego',
+    'Half': 'Mitad', 'Quarter': 'Cuarto', 'Anti-aliasing': 'Suavizado de bordes',
+    'The upscalers smooth edges by themselves; SMAA only runs without one':
+        'Los escaladores ya suavizan los bordes; SMAA solo funciona sin escalador', "The game's own": 'El del juego',
     'FXAA2_GS': 'FXAA2_GS', 'SMAA': 'SMAA', 'GT-VBAO ambient occlusion': 'Oclusión ambiental GT-VBAO',
     "Instead of the game's SSAO (needs SSAO on)": 'En lugar del SSAO del juego (necesita SSAO activado)',
     'Chromatic aberration': 'Aberración cromática', 'Depth of field (DoF)': 'Profundidad de campo (DoF)',

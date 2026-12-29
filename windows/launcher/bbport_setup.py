@@ -129,7 +129,7 @@ class SetupMixin(bbport_profile.ProfileMixin, bbport_save_manager.SaveManager):
                 'fsr411_backend': (_('FSR 4.1 backend'), L.FSR411_BACKENDS),
                 'preset': (_('Quality preset'), L.PRESETS), 'fps_mode': (_('Frame rate', 'Частота кадров'), L.FPS_MODES),
                 'frame_cap': (_('Frame cap (unlocked mode)'), L.FRAME_CAPS),
-                'effect_game_aa': (_(*flags['effect_game_aa']), 'flag'),
+                'anti_aliasing': (_('Anti-aliasing'), L.ANTI_ALIASING),
                 'effect_ssao': (_(*flags['effect_ssao']), 'flag'),
                 'effect_dynamic_shadows': (_(*flags['effect_dynamic_shadows']), 'flag'),
                 'effect_ssr': (_(*flags['effect_ssr']), 'flag'),
@@ -268,7 +268,7 @@ class SetupMixin(bbport_profile.ProfileMixin, bbport_save_manager.SaveManager):
     TESTED = ('upscaler', 'preset', 'object_motion', 'effect_ssao', 'effect_dynamic_shadows', 'model_lod')
     COMPARABLE = ('preset', 'upscaler', 'output_res', 'model_lod', 'effect_ssao', 'effect_dynamic_shadows',
                   'object_motion', 'effect_motion_blur', 'effect_dof', 'effect_chromatic_aberration', 'effect_ssr',
-                  'effect_game_aa', 'sharpen')
+                  'anti_aliasing', 'sharpen')
 
     def tests_dir(self):
         return L.CONFIG_DIR / 'tests'
@@ -289,6 +289,8 @@ class SetupMixin(bbport_profile.ProfileMixin, bbport_save_manager.SaveManager):
                     (v == 'dlss' and vendor == 'nvidia')]
         if key == 'model_lod':
             return [(v, _(*t)) for v, t in L.LODS]
+        if key == 'anti_aliasing':
+            return [(v, _(*t)) for v, t in L.ANTI_ALIASING]
         if key == 'output_res':
             w, h = self.display_size()
             own = f'{w}x{h}'

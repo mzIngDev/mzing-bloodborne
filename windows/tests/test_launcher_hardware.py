@@ -180,7 +180,7 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual((settings['upscaler'], settings['preset'], settings['fps_mode']), ('fsr4', '1', 'uncap'))
         self.assertEqual(settings['model_lod'], '0')
         self.assertTrue(settings['object_motion'] and settings['effect_ssao'])
-        self.assertFalse(settings['effect_game_aa'])
+        self.assertEqual(settings['anti_aliasing'], 'off')
 
     def test_highest_model_detail_is_never_chosen_automatically(self):
         for card in hardware.GPU_LIST:
@@ -200,7 +200,7 @@ class ProfileTests(unittest.TestCase):
         settings = profile(rate('intel-arc-a770-16-gb', 'Intel(R) Core(TM) i5-13400F', 16))
         self.assertEqual(settings['upscaler'], 'off')
         self.assertNotIn('preset', settings)
-        self.assertTrue(settings['effect_game_aa'])
+        self.assertEqual(settings['anti_aliasing'], 'game')
 
     def test_dlss_only_on_a_geforce(self):
         for card in hardware.GPU_LIST:

@@ -71,6 +71,8 @@ EFFECTS={
     'tweak_fast_deflate':(None,'Fast Run-time Deflate'),
     'tweak_post_processors':(None,'All Resource Post-Processors In Play'),
 }
+# The game's AA step forced to FXAA2_GS (anti_aliasing=fxaa).
+FORCE_FXAA='FXAA2_GS'
 # On when bbport.ini does not name them (files from before they existed).
 DEFAULT_ON={'tweak_quick_reentry','tweak_fast_deflate'}
 # model_lod: -2 highest, 0 the game's, 1 lower, 2 lowest.
@@ -150,8 +152,21 @@ def fair_play(names, playing_online):
     return [n for n in names if n not in OFFLINE_ONLY],[n for n in names if n in OFFLINE_ONLY]
 
 
+def anti_aliasing(settings):
+    """(the game's own AA on, its AA step forced to FXAA2_GS) of bbport.ini anti_aliasing
+    (BbSettings::SyncAntiAliasing): auto = the game's own without an upscaler; game; fxaa; off; smaa (the
+    port's SMAA, the game's AA off). Without the key (older settings) effect_game_aa as it is."""
+    mode=settings.get('anti_aliasing')
+    if mode is None: return settings.get('effect_game_aa','1')=='1',False
+    upscaling=settings.get('upscaler','fsr3')!='off'
+    return mode in ('game','fxaa') or (mode=='auto' and not upscaling),mode=='fxaa'
+
+
 def effect_patches(settings):
     names=[]
+    game_aa,fxaa=anti_aliasing(settings)
+    settings=dict(settings,effect_game_aa='1' if game_aa else '0')
+    if fxaa: names.append(FORCE_FXAA)
     for key,(off,on) in EFFECTS.items():
         if key not in settings and key not in DEFAULT_ON: continue
         name=on if settings.get(key,'1')=='1' else off
@@ -338,7 +353,7 @@ SHARES_FPS_CODE={'Enemy Control'}
 PATCH_GROUPS={
     'fps':sorted({n for names in FPS_PRESETS.values() for n in names}|SHARES_FPS_CODE),
     'resolution':sorted({RESOLUTION_TEMPLATE,ULTRAWIDE_TEMPLATE,HEAP_PATCH}),
-    'effects':sorted(({n for pair in EFFECTS.values() for n in pair if n}|set(MODEL_LOD.values()))-SHARES_FPS_CODE),
+    'effects':sorted(({n for pair in EFFECTS.values() for n in pair if n}|set(MODEL_LOD.values())|{FORCE_FXAA})-SHARES_FPS_CODE),
 }
 GROUP_OF={name:group for group,names in PATCH_GROUPS.items() for name in names}
 GROUP_TEXT={'fps':'frame rate','resolution':'resolution (ultrawide)','effects':'effect options'}
@@ -352,7 +367,7 @@ FINGERPRINT_PATCHES=sorted({n for names in FPS_PRESETS.values() for n in names}|
 PATCH_FINGERPRINTS={'01.09':{
     'fps':'6a0f9b8e586dfb9e8cbfe15a852b72d07404589a4728497ebee5568f01bb1197',
     'resolution':'47357d5f72288b628769eb3f7b7a77b6cc60b29acfd215c9e259a6940c9d77f4',
-    'effects':'7055d6e46719e9bad70f8fb9b45836eeefe3c4e5f14e9ea7a52cade0aef08cb6',
+    'effects':'3b2a674bb53d7c22f8188e3e9631157a3659f16f4a28adaa02abf156584180d2',
 }}
 
 

@@ -497,6 +497,7 @@ bool RestartPending() {
     for (int e = 0; e < BbSettings::EffectCount; ++e) {
         restart |= s.effects[e] != s.startup_effects[e];
     }
+    restart |= (s.anti_aliasing == BbSettings::AaFxaa) != s.startup_fxaa;
     return restart;
 }
 
@@ -506,7 +507,7 @@ uint64_t RestartSignature() {
     uint64_t h = 1469598103934665603ull;
     auto mix = [&h](int64_t v) { h = (h ^ uint64_t(v)) * 1099511628211ull; };
     mix(s.object_motion); mix(s.model_lod); mix(s.live_resolution); mix(s.fps_mode); mix(s.frame_cap);
-    mix(s.upscaler); mix(s.preset); mix(s.output_res);
+    mix(s.upscaler); mix(s.preset); mix(s.output_res); mix(s.anti_aliasing);
     for (int e = 0; e < BbSettings::EffectCount; ++e) {
         mix(s.effects[e]);
     }
@@ -951,7 +952,18 @@ void Menu() {
         }
         Hint("The game is graded for a TV. PC monitor: the picture a TV would show (darker shadows, less washed out); TV: the signal as the PS4 sends it; Dark monitor: brighter mid tones, for monitors that show everything too dark. Applies at once.");
     }
+    {
+        const char* modes[BbSettings::AaCount] = {"Auto (the game's, off with an upscaler)", "The game's own",
+                                                  "FXAA (FXAA2_GS)", "Off", "SMAA (without an upscaler)"};
+        int aa = std::clamp(s.anti_aliasing.load(), 0, BbSettings::AaCount - 1);
+        if (ImGui::Combo("Anti-aliasing", &aa, modes, BbSettings::AaCount)) {
+            Store(s.anti_aliasing, aa, true);
+            BbSettings::SyncAntiAliasing();
+        }
+        Hint("The upscalers smooth edges by themselves. SMAA (1x) runs on the finished scene before the interface and applies at once, only with the upscaler off; the others are game patches, after a restart.");
+    }
     for (int e = 0; e < BbSettings::EffectCount; ++e) {
+        if (e == BbSettings::GameAaEffect) continue; // the choice above
         Checkbox(BbSettings::Effects[e].label, s.effects[e]);
     }
     Hint("Effects are applied through game patches at startup (patches/Bloodborne.xml). Motion blur and dynamic shadows can increase GPU load.");

@@ -30,7 +30,7 @@ class PcMenuTests(unittest.TestCase):
         used = {text for strings in english.values() for text in strings.values()}
         self.assertEqual(set(pc_menu.SPANISH) - used, set(), 'a Spanish text no line uses any more')
         for text in used - set(pc_menu.SPANISH):  # left in English: names, numbers and sizes only
-            self.assertRegex(text, r'^(?:[-\d.x :()%]+|[-\d.x :()%]*(?:FPS|FSR|AMD ML|DLSS|TAA|Auto|PlayStation|Xbox|Switch|Retry FSR)[-\d.x :()%]*)$')
+            self.assertRegex(text, r'^(?:[-\d.x :()%]+|[-\d.x :()%]*(?:FPS|FSR|AMD ML|DLSS|TAA|FXAA|SMAA|Auto|PlayStation|Xbox|Switch|Retry FSR)[-\d.x :()%]*)$')
 
     def test_code_fits_its_page_and_leaves_the_other_menus_alone(self):
         writes = dict(pc_menu.code_writes())

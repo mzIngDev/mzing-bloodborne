@@ -65,7 +65,7 @@ WORDS = {
     'effect_ssao': 'ssao umgebungsverdeckung schatten ambient occlusion',
     'effect_dynamic_shadows': 'schatten shadows licht',
     'effect_ssr': 'spiegelungen reflections ssr',
-    'effect_game_aa': 'kantenglattung anti aliasing aa treppen',
+    'anti_aliasing': 'kantenglattung anti aliasing aa treppen',
     'language': 'textsprache sprache language deutsch englisch untertitel text subtitles',
     'voice_language': 'japanisch japanese englisch english deutsch voices sprachausgabe stimmen voice sprache synchro audio',
     'player_name': 'player psn-name name psn spielername',

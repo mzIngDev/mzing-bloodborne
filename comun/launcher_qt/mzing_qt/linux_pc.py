@@ -212,7 +212,7 @@ class LinuxPc(PcPage, bbport_profile.ProfileMixin, bbport_save_manager.SaveManag
                     continue
                 key, value, why = 'fps_limit', rate, ("The display's refresh rate, at most 120 (the game's timing "
                                                       'breaks above).')
-            elif key == 'effect_game_aa':
+            elif key == 'anti_aliasing':
                 continue  # this port's anti-aliasing follows the upscaler by itself (auto)
             elif key == 'frame_gen':
                 key = 'frame_generation'

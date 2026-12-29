@@ -82,7 +82,7 @@ PRESETS = [('0', 'Native AA (×1.0)'), ('1', 'Quality (×1.5)'), ('2', 'Balanced
            ('4', 'Ultra Performance (×3)')]
 EFFECTS = [('effect_chromatic_aberration', 'Chromatic aberration', BOTH),
            ('effect_dof', 'Depth of field (DoF)', BOTH), ('effect_motion_blur', 'Motion blur', BOTH),
-           ('effect_ssao', 'SSAO', BOTH), ('effect_game_aa', "The game's own anti-aliasing", WINDOWS), ('effect_bloom', 'Bloom', BOTH),
+           ('effect_ssao', 'SSAO', BOTH), ('effect_bloom', 'Bloom', BOTH),
            ('effect_dynamic_shadows', 'Dynamic light shadows', BOTH),
            ('effect_ssr', 'SSR reflections (not in the original game)', BOTH)]
 
@@ -231,7 +231,8 @@ GRAPHICS = [
                choices=[('0', 'As in the game'), ('-2', 'Highest (−2)'), ('1', 'Lower (1)'), ('2', 'Lowest (2)')]),
         Option('texture_quality', 'Texture quality', 'Large textures in video memory', 'combo', platforms=('linux',),
                choices=[('auto', 'Auto'), ('full', 'Full'), ('half', 'Half'), ('quarter', 'Quarter')]),
-        Option('anti_aliasing', 'Anti-aliasing', '', 'combo', platforms=('linux',),
+        Option('anti_aliasing', 'Anti-aliasing', 'The upscalers smooth edges by themselves; SMAA only runs without one',
+               'combo',
                choices=[('auto', 'Auto'), ('game', "The game's own"), ('fxaa', 'FXAA2_GS'), ('smaa', 'SMAA'),
                         ('off', 'Off')]),
         Option('vbao', 'GT-VBAO ambient occlusion', "Instead of the game's SSAO (needs SSAO on)", platforms=('linux',)),

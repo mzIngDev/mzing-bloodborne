@@ -112,6 +112,12 @@ class DebugPatchTests(unittest.TestCase):
         self.assertEqual(effect_patches({'debug_camera': '0', 'debug_menu': '0',
                                          'tweak_quick_reentry': '0', 'tweak_fast_deflate': '0'}), [])
         self.assertEqual(effect_patches({}), ['Quick Re-entry', 'Fast Run-time Deflate'])  # on unless turned off
+        fxaa = effect_patches({'anti_aliasing': 'fxaa'})
+        self.assertIn('FXAA2_GS', fxaa)
+        self.assertNotIn('Disable AA', fxaa)
+        self.assertIn('Disable AA', effect_patches({'anti_aliasing': 'smaa', 'effect_game_aa': '1'}))
+        # main() drops a patch of no group.
+        self.assertIn('FXAA2_GS', PATCH_GROUPS['effects'])
         camera = effect_patches({'debug_camera': '1'})
         writes = compile_patches(XML, camera, '01.09', SEGMENTS)
         self.assertGreater(len(writes), 0)

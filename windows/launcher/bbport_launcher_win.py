@@ -376,7 +376,6 @@ EFFECTS = [
     ('effect_dof', ('Depth of field', 'Глубина резкости (DoF)'), True),
     ('effect_motion_blur', ('Motion blur', 'Размытие в движении'), True),
     ('effect_ssao', ('Ambient occlusion (SSAO)', 'Затенение SSAO'), True),
-    ('effect_game_aa', ("The game's own anti-aliasing", 'Собственное сглаживание игры'), True),
     ('effect_dynamic_shadows', ('Shadows of dynamic lights', 'Тени от динамических источников'), True),
     ('effect_bloom', ('Bloom', 'Свечение (Bloom)'), True),
     ('effect_ssr', ('Screen-space reflections (not in the original)', 'Отражения SSR (не было в игре)'), False),
@@ -435,7 +434,7 @@ INI_DEFAULTS = {'upscaler': 'fsr3', 'preset': '1', 'sharpen': '1', 'sharpness': 
                 'live_resolution': '0', 'hud_position': '100', 'sharp_ui': '0', 'fov_scale': '100', 'display': 'monitor', 'camera_fade': '1',
                 'camera_speed_x': '1.00', 'camera_speed_y': '1.00', 'pad_swap_sticks': '0', 'pad_invert_look_x': '0',
                 'pad_invert_look_y': '0', 'pad_camera_diagonal': '0', 'ui_2k': '0', 'mute_unfocused': '0',
-                'button_prompts': 'auto',
+                'button_prompts': 'auto', 'anti_aliasing': 'game', 'effect_game_aa': '1',
                 'frame_gen': 'off', 'frame_gen_multiplier': '2', 'frame_gen_fit_display': '0',
                 **{key: '1' if on else '0' for key, _t, on in EFFECTS + EXTRAS + CHEATS + TWEAKS}}
 APP_DEFAULTS = {'ui_language': '', 'game_dir': str(PORT_DIR.parent / 'CUSA03173'), 'user_dir': '', 'cache_dir': '',
@@ -620,6 +619,10 @@ HUD_POSITIONS = [('100', ('Screen edges', 'У краёв экрана')), ('75',
                  ('25', ('25%',)), ('0', ('Centred (16:9)', 'По центру (16:9)'))]
 LIVE = [('auto', ('Auto (by graphics card)', 'Авто (по видеокарте)')), ('0', ('Off (faster)', 'Выключена (быстрее)')),
         ('1', ('On (change without restarting)', 'Включена (без перезапуска)'))]
+# bbport.ini anti_aliasing (BbSettings::AntiAliasing); it replaces the switch effect_game_aa.
+ANTI_ALIASING = [('auto', ('Auto',)),
+                 ('game', ("The game's own anti-aliasing", 'Собственное сглаживание игры')),
+                 ('fxaa', ('FXAA2_GS',)), ('smaa', ('SMAA',)), ('off', ('Off', 'Выключен'))]
 LODS = [('0', ('As in the game', 'Как в игре')), ('-2', ('Highest (−2)', 'Максимальная (−2)')),
         ('1', ('Lower (1)', 'Ниже (1)')), ('2', ('Lowest (2)', 'Минимальная (2)'))]
 FPS_MODES = [('uncap', ('Unlocked (frame-time patch)', 'Без ограничения (патч)')), ('60', ('60 FPS',)),
@@ -809,6 +812,9 @@ def load_ini(legacy_settings=None):
         if '=' in line and not line.lstrip().startswith('#'):
             key, value = line.split('=', 1)
             values[key.strip()] = value.strip()
+    # Files from before anti_aliasing: the game's anti-aliasing as its switch was (as BbSettings::Load).
+    if values.get('effect_game_aa') == '0' and not any(line.startswith('anti_aliasing=') for line in lines):
+        values['anti_aliasing'] = 'off'
     # Edited by hand (another encoding, a decimal comma): rewritten clean, the old file kept as .bad.
     fixed = ini_repairs(values)
     if fixed or not clean:
@@ -3126,6 +3132,9 @@ class Launcher(bbport_setup.SetupMixin, bbport_help.HelpMixin, bbport_search.Sea
         for key, title, _on in EFFECTS:
             if key not in TASTE_EFFECTS:
                 self.check(f, key, 'ini', _(*title))
+        self.row(f, _('Anti-aliasing'), self.choice(f, 'anti_aliasing', 'ini', ANTI_ALIASING),
+                 _('The upscalers smooth edges by themselves. SMAA runs on the finished picture, before the '
+                   'interface, only without an upscaler.'))
         self.row(f, _('Model detail (LOD)', 'Детализация моделей'), self.choice(f, 'model_lod', 'ini', LODS),
                  _('A game patch (game version 1.09). "Highest" can break armor and capes: parts go missing or '
                    'look wrong.',

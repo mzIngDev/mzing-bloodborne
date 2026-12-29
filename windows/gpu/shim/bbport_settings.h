@@ -6,6 +6,7 @@
 #pragma once
 
 #include <atomic>
+#include <string_view>
 
 namespace BbSettings {
 
@@ -72,6 +73,15 @@ inline constexpr Effect Effects[] = {
     {"tweak_post_processors", "Third resource thread (experimental)", false},
 };
 inline constexpr int EffectCount = int(sizeof(Effects) / sizeof(Effects[0]));
+/// The game's own anti-aliasing (Effects index), derived from anti_aliasing.
+inline constexpr int GameAaEffect = 4;
+static_assert(std::string_view{Effects[GameAaEffect].key} == "effect_game_aa");
+/// Anti-aliasing (bbport.ini anti_aliasing), the Linux port's: auto = the game's own without an
+/// upscaler, none with one; game = the game's own; fxaa = the game's AA step running FXAA2_GS
+/// (after Kyo's patch); off; smaa = SMAA 1x on the finished scene without an upscaler
+/// (vk_smaa.h), the game's AA off, live. The others are patches at start (patches.py).
+enum AntiAliasing : int { AaAuto = 0, AaGame = 1, AaFxaa = 2, AaOff = 3, AaSmaa = 4, AaCount };
+inline constexpr const char* AntiAliasingNames[AaCount] = {"auto", "game", "fxaa", "off", "smaa"};
 /// Output resolutions: the upscaler's output and the UI host targets. The 16:9 ones change
 /// live; the ultrawide ones need the startup patch (patches.py ultrawide_writes, run.py).
 inline constexpr int OutputWidths[] = {1280, 1920, 2560, 3840, 2560, 3440, 3840, 5120, 3840, 5120};
@@ -167,6 +177,7 @@ struct Values {
     std::atomic<int> active_render_width{1920}, active_render_height{1080};
     /// Applied at start (patches.py); the menu shows when a restart is needed.
     std::atomic<bool> effects[EffectCount]{};
+    std::atomic<int> anti_aliasing{AaGame};
     std::atomic<int> model_lod{0}; ///< -2 highest .. 2 lowest, 0 the game's
     std::atomic<int> output_res{OutputDefault}; ///< index into OutputWidths
     /// Ultrawide outputs: the HUD's corner groups, 0 centred in 16:9 .. 100 at the screen edges
@@ -258,6 +269,7 @@ struct Values {
     int startup_fsr411_backend = Fsr411Vulkan;
     bool startup_object_motion_cache = false;
     bool startup_effects[EffectCount]{};
+    bool startup_fxaa = false;
     int startup_model_lod = 0;
     int startup_output_res = OutputDefault;
     int startup_hud_position = 100;
@@ -289,6 +301,8 @@ int RenderPreset();
 bool ResolutionNeedsRestart();
 /// The cache keeps its startup behavior; provider changes apply live.
 bool FsrSettingsNeedRestart();
+/// effects[GameAaEffect] from anti_aliasing and the upscaler.
+void SyncAntiAliasing();
 /// Writes the file (menu changes).
 void Save();
 

@@ -115,6 +115,10 @@ void Set(Values& v, const std::string& key, const std::string& value) {
         for (int d = 0; d < DisplayCount; ++d) {
             if (value == DisplayNames[d]) v.display_type = d;
         }
+    } else if (key == "anti_aliasing") {
+        for (int m = 0; m < AaCount; ++m) {
+            if (value == AntiAliasingNames[m]) v.anti_aliasing = m;
+        }
     } else if (key == "camera_fade") {
         v.camera_fade = i != 0;
     } else if (key == "camera_speed_x") {
@@ -175,6 +179,7 @@ void Load() {
     v.fsr4_method_problem = nullptr;
     v.object_motion_cache = false;
     v.fsr_compatibility_options = false;
+    v.anti_aliasing = -1;
     for (int e = 0; e < EffectCount; ++e) {
         v.effects[e] = Effects[e].default_on;
     }
@@ -230,6 +235,10 @@ void Load() {
             Set(v, "object_motion_cache", cache);
         }
     }
+    // Settings from before anti_aliasing: the game's AA as its switch was.
+    if (v.anti_aliasing < 0) v.anti_aliasing = v.effects[GameAaEffect] ? AaGame : AaOff;
+    SyncAntiAliasing();
+    v.startup_fxaa = v.anti_aliasing == AaFxaa;
     v.startup_preset = v.preset;
     if (v.upscaler == UpscalerFsr411 || v.upscaler == UpscalerFsr412) v.fsr41_version = v.upscaler.load();
     v.startup_upscaler = v.upscaler;
@@ -246,6 +255,13 @@ void Load() {
     v.startup_fps_mode = v.fps_mode;
     v.startup_frame_cap = v.frame_cap;
     v.startup_live_resolution = v.live_resolution;
+}
+
+void SyncAntiAliasing() {
+    auto& v = Get();
+    const int mode = v.anti_aliasing;
+    v.effects[GameAaEffect] = mode == AaGame || mode == AaFxaa ||
+                              (mode == AaAuto && v.upscaler == UpscalerOff);
 }
 
 void ConfigureUpscalerSupport(bool fsr4, bool fsr411, const char* fsr411_problem) {
@@ -388,6 +404,7 @@ bool FsrSettingsNeedRestart() {
 }
 
 void Save() {
+    SyncAntiAliasing();
     const auto& v = Get();
     FILE* file = std::fopen(Path(), "w");
     if (!file) {
@@ -414,6 +431,7 @@ void Save() {
     std::fprintf(file, "fsr_compatibility_options=%d\n", int(v.fsr_compatibility_options.load()));
     std::fprintf(file, "fsr41_version=%s\n", v.fsr41_version == UpscalerFsr411 ? "fsr411" : "fsr412");
     // Read by patches.py at start.
+    std::fprintf(file, "anti_aliasing=%s\n", AntiAliasingNames[std::clamp(v.anti_aliasing.load(), 0, AaCount - 1)]);
     for (int e = 0; e < EffectCount; ++e) {
         std::fprintf(file, "%s=%d\n", Effects[e].key, int(v.effects[e].load()));
     }

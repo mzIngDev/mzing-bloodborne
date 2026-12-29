@@ -153,6 +153,11 @@ private:
     void CaptureHudless(VideoCore::ImageId color);
     void CaptureHudlessUi();
     void RunScaled();
+    /// SMAA wanted on this frame's scene: anti_aliasing=smaa, no upscaler, a 3D scene.
+    [[nodiscard]] bool SmaaWanted() const;
+    /// SMAA of the finished scene `color` (RGBA8; `proxy`: of its proxy, at render_width x
+    /// render_height): its result in General layout, or null.
+    vk::Image RunSmaa(VideoCore::ImageId color, bool proxy = false);
     void ShowScaledMotion(vk::CommandBuffer cmdbuf, u32 render_width, u32 render_height);
     void RunUiOnly(VideoCore::ImageId color, VideoCore::ImageId depth);
     /// Makes the scaled path's images and DLSS feature on a menu or loading screen frame, once,
@@ -284,6 +289,8 @@ private:
     bool resources_made = false; ///< images or an FSR 3 context were made (may be in flight)
     bool scaled_prepared = false; ///< PrepareScaled ran
     std::unique_ptr<Fsr4Upscaler> fsr4;
+    std::unique_ptr<class Smaa> smaa; ///< anti_aliasing=smaa; made on first use
+    bool smaa_done = false; ///< this frame's SMAA ran at the game's own size (OnDraw)
     bool fsr4_failed = false;
     bool dlss_failed = false;
     VideoCore::UniqueImage motion_image;

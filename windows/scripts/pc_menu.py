@@ -76,7 +76,7 @@ LINES = [
     ('Ambient Occlusion', 'Contact shadows in corners. Applies after restart.'),
     ('Dynamic Shadows', 'Shadows of moving lights. Applies after restart.'),
     ('Reflections', 'Screen-space reflections on wet ground. Applies after restart.'),
-    ('Anti-Aliasing', 'The game\'s own edge smoothing. Applies after restart.'),
+    ('Anti-Aliasing', 'Edge smoothing. SMAA: at once, no upscaler; others: after restart.'),
     ('Motion Blur', 'Blurs fast movement. Applies after restart.'),
     ('Depth of Field', 'Blurs what is out of focus. Applies after restart.'),
     ('Chromatic Aberration', 'Colour fringes at the screen edges. Applies after restart.'),
@@ -117,6 +117,7 @@ LABELS = [
     (119250, ['Auto', 'PlayStation', 'Keyboard & Mouse', 'Xbox', 'Switch']),
     (119260, ['-', 'Restart Now']),
     (119270, ['TV', 'PC monitor', 'Dark monitor']),
+    (119280, ['Auto', "The game's", 'FXAA', 'Off', 'SMAA']),
 ]
 PAGE_TITLES = {119001: 'PC Graphics', 119002: 'PC Effects', 119003: 'PC Options', 119004: 'mzing'}
 RESTART = 119009                     # the Restart Game button: name (200), help (201), question (204)
@@ -155,7 +156,8 @@ KOREAN = {
     'Reflections': '반사',
     'Screen-space reflections on wet ground. Applies after restart.': '젖은 바닥의 화면 공간 반사입니다. 재시작 후 적용됩니다.',
     'Anti-Aliasing': '안티 앨리어싱',
-    "The game's own edge smoothing. Applies after restart.": '게임 자체의 가장자리 다듬기입니다. 재시작 후 적용됩니다.',
+    'Edge smoothing. SMAA: at once, no upscaler; others: after restart.': '가장자리 다듬기입니다. SMAA는 업스케일러 없이 즉시, 나머지는 재시작 후 적용됩니다.',
+    "The game's": '게임 기본',
     'Motion Blur': '모션 블러',
     'Blurs fast movement. Applies after restart.': '빠른 움직임을 흐리게 합니다. 재시작 후 적용됩니다.',
     'Depth of Field': '피사계 심도',
@@ -225,6 +227,8 @@ SPANISH = {
     'Dynamic Shadows': 'Sombras dinámicas',
     'Reflections': 'Reflejos',
     'Anti-Aliasing': 'Antialiasing',
+    'Edge smoothing. SMAA: at once, no upscaler; others: after restart.': 'Suaviza bordes. SMAA: al instante, sin escalador; el resto, al reiniciar.',
+    "The game's": 'El del juego',
     'Motion Blur': 'Desenfoque de movimiento',
     'Depth of Field': 'Profundidad de campo',
     'Chromatic Aberration': 'Aberración cromática',
@@ -289,7 +293,6 @@ SPANISH = {
     'Contact shadows in corners. Applies after restart.': 'Sombras de contacto en esquinas. Requiere reiniciar.',
     'Shadows of moving lights. Applies after restart.': 'Sombras de luces en movimiento. Requiere reiniciar.',
     'Screen-space reflections on wet ground. Applies after restart.': 'Reflejos en el suelo mojado. Requiere reiniciar.',
-    "The game's own edge smoothing. Applies after restart.": 'Suavizado de bordes propio del juego. Requiere reiniciar.',
     'Blurs fast movement. Applies after restart.': 'Desenfoca el movimiento rápido. Requiere reiniciar.',
     'Blurs what is out of focus. Applies after restart.': 'Desenfoca lo que está fuera de foco. Requiere reiniciar.',
     'Colour fringes at the screen edges. Applies after restart.': 'Bordes de color en los lados de la pantalla. Requiere reiniciar.',

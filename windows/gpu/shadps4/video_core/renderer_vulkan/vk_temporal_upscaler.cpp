@@ -34,6 +34,7 @@
 #include "video_core/renderer_vulkan/vk_instance.h"
 #include "video_core/renderer_vulkan/vk_runtime.h"
 #include "video_core/renderer_vulkan/vk_scheduler.h"
+#include "video_core/renderer_vulkan/vk_smaa.h"
 #include "video_core/texture_cache/texture_cache.h"
 
 namespace Vulkan {
@@ -289,6 +290,7 @@ bool TemporalUpscaler::RasterScaling() const {
 }
 
 bool TemporalUpscaler::OnFrameStart() {
+    BbSettings::SyncAntiAliasing(); // "auto" follows the upscaler
     // bbport: BB_PRESET_FILE=<file> holding a preset number, read about once a second: switches
     // the preset like the menu does (scripted tests of live preset changes).
     static const char* preset_file = std::getenv("BB_PRESET_FILE");
@@ -382,6 +384,7 @@ bool TemporalUpscaler::OnFrameStart() {
     ui_phase = false;
     ui_read_barrier = false;
     done_this_frame = false;
+    smaa_done = false;
     frame_gen_captured = false;
     hudless_pending = false;
     ldr_target = {};
@@ -1663,6 +1666,26 @@ void TemporalUpscaler::OnColorTarget(VideoCore::ImageId color) {
 void TemporalUpscaler::OnDraw(u64 vs_hash, VideoCore::ImageId color,
                               VideoCore::ImageId depth, bool native_viewport) {
     if (!Scaled() && vs_hash == ui_trigger_vs) {
+        // The UI draws into the scene's image: SMAA's result goes back into it first. This draw
+        // may write only the stencil (no color target): the scene is the last color target.
+        if (!smaa_done && ldr_target && (!color || color == ldr_target) && SmaaWanted()) {
+            if (const vk::Image smoothed = RunSmaa(ldr_target)) {
+                auto& image = texture_cache.GetImage(ldr_target);
+                runtime.Transit(&image, vk::ImageLayout::eTransferDstOptimal,
+                                vk::PipelineStageFlagBits2::eCopy,
+                                vk::AccessFlagBits2::eTransferWrite);
+                runtime.FlushBarriers();
+                const vk::ImageCopy region{
+                    .srcSubresource = {vk::ImageAspectFlagBits::eColor, 0, 0, 1},
+                    .dstSubresource = {vk::ImageAspectFlagBits::eColor, 0, 0, 1},
+                    .extent = {image.info.size.width, image.info.size.height, 1},
+                };
+                scheduler.CommandBuffer().copyImage(smoothed, vk::ImageLayout::eGeneral,
+                                                    image.GetImage(),
+                                                    vk::ImageLayout::eTransferDstOptimal, region);
+            }
+        }
+        smaa_done = true;
         // The UI starts: its target holds the finished picture without UI (frame generation).
         done_this_frame = true;
         hudless_pending = true;
@@ -1846,6 +1869,44 @@ void TemporalUpscaler::PrepareUiDepth(VideoCore::ImageId depth_id) {
     cmd.pipelineBarrier2({.imageMemoryBarrierCount = 1, .pImageMemoryBarriers = &barrier});
 }
 
+bool TemporalUpscaler::SmaaWanted() const {
+    return BbSettings::Get().anti_aliasing.load(std::memory_order_relaxed) == BbSettings::AaSmaa &&
+           !Active() && camera_motion.Ready();
+}
+
+vk::Image TemporalUpscaler::RunSmaa(VideoCore::ImageId color_id, bool proxy) {
+    auto& color = texture_cache.GetImage(color_id);
+    // Gamma-space RGBA8 (luma edges want it so), sampled through its own UNORM format.
+    if (color.info.pixel_format != vk::Format::eR8G8B8A8Unorm ||
+        !(color.usage_flags & vk::ImageUsageFlagBits::eSampled)) {
+        return {};
+    }
+    if (!smaa) {
+        smaa = std::make_unique<Smaa>(instance, scheduler);
+    }
+    scheduler.EndRendering();
+    vk::ImageView view;
+    vk::ImageLayout layout = vk::ImageLayout::eGeneral;
+    u32 width = color.info.size.width, height = color.info.size.height;
+    if (proxy) {
+        // The scene drawn into its proxy (live resolution): SMAA at the proxy's size.
+        VideoCore::ImageViewInfo info;
+        info.format = color.info.pixel_format;
+        const auto target = scene_targets.Read(color_id, info);
+        view = target.view;
+        layout = target.layout;
+        width = render_width;
+        height = render_height;
+    } else {
+        view = CachedView(color, vk::Format::eR8G8B8A8Unorm, vk::ImageAspectFlagBits::eColor);
+        runtime.Transit(&color, vk::ImageLayout::eGeneral,
+                        vk::PipelineStageFlagBits2::eComputeShader,
+                        vk::AccessFlagBits2::eShaderRead);
+        runtime.FlushBarriers();
+    }
+    return smaa->Record(view, layout, width, height) ? smaa->Output() : vk::Image{};
+}
+
 void TemporalUpscaler::RunUiOnly(VideoCore::ImageId color_id, VideoCore::ImageId depth_id) {
     if (auto* profiler = GpuProfiler::Get()) {
         profiler->Mark(0xF5A1'0000ull, [] { return std::string{"upscaler RunUiOnly"}; });
@@ -1860,8 +1921,19 @@ void TemporalUpscaler::RunUiOnly(VideoCore::ImageId color_id, VideoCore::ImageId
     vk::Image source = color.GetImage();
     auto source_layout = vk::ImageLayout::eTransferSrcOptimal;
     u32 source_width = color.info.size.width, source_height = color.info.size.height;
-    if (!scaled_session && camera_motion.Depth() && scene_targets.Reduced() &&
-        scene_targets.EligibleScene(color)) {
+    const bool proxy_scene = !scaled_session && camera_motion.Depth() && scene_targets.Reduced() &&
+                             scene_targets.EligibleScene(color);
+    // anti_aliasing=smaa: the scene (or its proxy) goes out through SMAA.
+    const vk::Image smoothed =
+        color_id == ldr_target && SmaaWanted() ? RunSmaa(color_id, proxy_scene) : vk::Image{};
+    if (smoothed) {
+        source = smoothed;
+        source_layout = vk::ImageLayout::eGeneral;
+        if (proxy_scene) {
+            source_width = render_width;
+            source_height = render_height;
+        }
+    } else if (proxy_scene) {
         VideoCore::ImageViewInfo view;
         view.format = color.info.pixel_format;
         const auto proxy = scene_targets.Read(color_id, view,

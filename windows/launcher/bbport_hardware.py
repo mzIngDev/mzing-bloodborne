@@ -743,7 +743,7 @@ def profile(rating, res, output, current=None, goal='smooth'):
             {True: 'Unlocked, capped at the display refresh (at most 120): your PC is expected above 60 FPS.',
              False: 'A steady cap at what your PC is expected to hold.'}[level >= 4])
     add('app', 'frame_cap', '', 'Auto: the display refresh, at most 120 (the game\'s timing breaks above).')
-    add('ini', 'effect_game_aa', upscaler == 'off' and not four_gb,
+    add('ini', 'anti_aliasing', 'game' if upscaler == 'off' and not four_gb else 'off',
         'The game\'s own anti-aliasing only without an upscaler: the upscaler smooths edges itself.')
     add('ini', 'effect_ssao', picture >= 3, 'Ambient occlusion costs GPU time: on from "Above minimum".')
     add('ini', 'effect_dynamic_shadows', picture >= 3, 'Shadows of dynamic lights: on from "Above minimum".')
