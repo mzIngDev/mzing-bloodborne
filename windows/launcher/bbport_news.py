@@ -732,6 +732,19 @@ NOTES['0.1.10-windows.2'] = (
         'kept.',
     ])])
 
+NOTES['0.1.10-windows.3'] = (
+    None,
+    [('Graphics', [
+        "New: a choice of anti-aliasing: the game's own, FXAA, SMAA or off. SMAA applies at once and works without an "
+        'upscaler; the others apply after a restart.',
+        'New: texture quality (full, half, quarter or auto), for graphics cards with little memory. Full unless you '
+        'change it.',
+        "New: GT-VBAO, a better ambient occlusion in place of the game's SSAO. Off unless you turn it on.",
+    ]),
+     ('Menu', [
+        "Fixed: a strip of the screen stayed bright behind the port's pages in the game's menu.",
+    ])])
+
 NOTES['0.1.10-windows.1'] = (
     None,
     [('Seamless Co-op', [
