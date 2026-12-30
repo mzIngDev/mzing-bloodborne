@@ -20,6 +20,7 @@ bool Unlocked();
 /// community 60 FPS patch).
 void SetLimit(int fps);
 int Limit();
-/// The time the effects have moved for, in seconds (0 without the hooks).
-double EffectClock();
+/// The time the effects being drawn have moved for, in seconds (0 without the hooks): particles and
+/// ribbons, or meshes.
+double EffectClock(bool meshes);
 } // namespace BbFrameRate

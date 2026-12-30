@@ -29,6 +29,7 @@
 #include <sys/mman.h>
 #include <unistd.h>
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <cstddef>
@@ -79,7 +80,7 @@ struct alignas(64) Live {
     float decay06 = 0.6f;             ///< 0.6 per 30 FPS frame
 };
 Live* live = nullptr;
-std::atomic<double> effects_at{0.0};   ///< EffectClock
+std::array<std::atomic<double>, 2> effects_at{}; ///< EffectClock: one and two frames ago
 bool effects_stepped = false;         ///< they advance in steps of their own (AdvanceEffects)
 float model_turn_base = 0.0f;         ///< the game's own model_turn (its constant, read at start)
 int base_rate = 0;               /// the launched mode's rate (with BB_FPS_LIMIT)
@@ -116,6 +117,15 @@ void CheckMenuCap() {
     }
 }
 
+/// The game is ahead of what the GPU's thread draws (measured, with a change of the step): one frame
+/// ahead of the vertices of particles and ribbons, two of the constants of meshes.
+void MoveEffectClock(double dt) {
+    static std::array<double, 3> at{};
+    at = {at[1], at[2], at[2] + dt};
+    effects_at[0].store(at[1], std::memory_order_relaxed);
+    effects_at[1].store(at[0], std::memory_order_relaxed);
+}
+
 /// The pacer at the main loop's step (rdi: it): this frame's values.
 void PS4_SYSV_ABI FrameStep(u64 pacer) {
     // Low latency (NVIDIA Reflex, AMD Anti-Lag 2): the driver's sleep before the frame's
@@ -140,7 +150,7 @@ void PS4_SYSV_ABI FrameStep(u64 pacer) {
     const float frames = dt * 30.0f; // the frame's length in 30 FPS frames
     live->dt = dt;
     if (!effects_stepped) {
-        effects_at.store(effects_at.load(std::memory_order_relaxed) + dt, std::memory_order_relaxed);
+        MoveEffectClock(dt);
     }
     const float decay95 = std::pow(0.95f, frames);
     for (float& d : live->decay95) d = decay95;
@@ -380,7 +390,7 @@ bool HookPacerLate() {
 EffectTime effect_time;
 void PS4_SYSV_ABI AdvanceEffects() {
     live->effects_dt = effect_time.Advance(live->dt);
-    effects_at.store(effects_at.load(std::memory_order_relaxed) + live->effects_dt, std::memory_order_relaxed);
+    MoveEffectClock(live->effects_dt);
 }
 
 bool HookEffectTime() {
@@ -553,7 +563,7 @@ void SetLimit(int fps) {
 int Limit() {
     return live_limit.load(std::memory_order_relaxed);
 }
-double EffectClock() {
-    return effects_at.load(std::memory_order_relaxed);
+double EffectClock(bool meshes) {
+    return effects_at[meshes].load(std::memory_order_relaxed);
 }
 } // namespace BbFrameRate

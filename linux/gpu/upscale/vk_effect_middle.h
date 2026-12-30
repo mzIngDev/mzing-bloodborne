@@ -167,7 +167,7 @@ private:
     bool begun = false;
     bool complete = false;
     u64 frame = 0;
-    double effects_at = 0.0; ///< BbFrameRate::EffectClock at its start
+    std::array<double, 2> effects_at{}; ///< BbFrameRate::EffectClock at its start
     vk::Buffer buffer{};
     VmaAllocation allocation{};
     u8* mapped{};

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <utility>
 #include <vk_mem_alloc.h>
 
 #include "bbgpu/shaders/effect_backdrop_frag.h"
@@ -61,11 +62,12 @@ void EffectMiddle::OnFrameStart() {
         constants.Clear();
         return;
     }
-    const double at = BbFrameRate::EffectClock();
-    const double since = at > 0.0 ? at - effects_at : 1.0;
-    history.NextFrame(since);
-    effects_at = at;
-    constants.NextFrame(since);
+    const auto since = [this](bool meshes) {
+        const double at = BbFrameRate::EffectClock(meshes);
+        return at > 0.0 ? at - std::exchange(effects_at[meshes], at) : 1.0;
+    };
+    history.NextFrame(since(false));
+    constants.NextFrame(since(true));
     // The GPU still reads this slot (over three frames behind): this frame goes without.
     slot_free = scheduler.IsFree(ticks[frame % Slots]);
 }

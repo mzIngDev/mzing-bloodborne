@@ -91,49 +91,95 @@ inline Point Transform(const Affine& m, Point p) {
 }
 
 /// What changes at a steady rate, a few frames apart (the picture of a bolt, the point a ribbon
-/// starts at): how it is in the middle follows from when it changed before. Frames since it
-/// was first seen.
-/// shortcut: a steady frame rate too; with a clock in here if it is ever seen to be off.
+/// starts at): how it is in the middle follows from when it changed before.
 struct Steady {
-    static constexpr u32 Kept = 8;
+    static constexpr u32 Kept = 32;
     /// After `from`, at `to` at the latest.
     struct Change {
         double from, to;
+        u32 nth = 0; ///< of all of them
+    };
+    /// The time from one change to the next is between these.
+    struct Rate {
+        double shortest = 0.0, longest = 1e9;
+        u32 pictures = 0; ///< of its sheet, as far as seen (ribbons)
     };
     u32 count = 0;
     std::array<Change, Kept> changes{};
 
-    /// It changed between the other frame and this one (`now`: their times). Had it half way?
-    bool Next(Change now) {
-        if (count == Kept) {
-            std::rotate(changes.begin(), changes.begin() + 1, changes.end());
-            --count;
-        }
-        changes[count++] = now;
-        const u32 last = count - 1;
-        if (!last) {
-            return true; // one change tells nothing yet
-        }
-        // The mean of the rates and times that fit them all.
-        double weight = 0.0, sum = 0.0;
-        const double shortest = now.from - changes[0].to, longest = now.to - changes[0].from;
-        for (u32 k = 0; k <= 32; ++k) {
-            const double each = std::lerp(shortest, longest, k / 32.0) / last;
-            double from = now.from, to = now.to;
-            for (u32 i = 0; i < last; ++i) {
-                from = std::max(from, changes[i].from + each * (last - i));
-                to = std::min(to, changes[i].to + each * (last - i));
+    /// It changed between the other frame and this one (`now`: their times), `steps` times: how many
+    /// of them half way? `kind`: what others of its kind have shown of their rate; this one adds to it.
+    u32 Next(Change now, u32 steps, Rate* kind = nullptr) {
+        now.nth = (count ? changes[count - 1].nth : 0) + steps;
+        for (const u32 nth : {now.nth - steps + 1, now.nth}) { // the first and the last of them
+            if (count == Kept) {
+                std::rotate(changes.begin(), changes.begin() + 1, changes.end());
+                --count;
             }
-            if (from < to) {
-                weight += to - from;
-                sum += 0.5 * (from + to) * (to - from);
+            changes[count++] = {now.from, now.to, nth};
+            if (steps == 1) {
+                break;
             }
         }
-        if (weight == 0.0) { // not steady: from here on
+        // The rates that fit each two changes fit them all.
+        Rate rate{};
+        for (u32 i = 0; i < count; ++i) {
+            for (u32 k = i + 1; k < count; ++k) {
+                rate = Both(rate, {(changes[k].from - changes[i].to) / (changes[k].nth - changes[i].nth),
+                                   (changes[k].to - changes[i].from) / (changes[k].nth - changes[i].nth)});
+            }
+        }
+        if (rate.longest < rate.shortest - Slack) { // not steady: from here on
             changes[0] = now;
             count = 1;
+            return (steps + 1) / 2;
         }
-        return sum < 0.5 * (now.from + now.to) * weight;
+        if (kind) {
+            const Rate alike = Both(rate, *kind);
+            const bool fits = alike.longest >= alike.shortest - Slack;
+            if (count > 5 && (!fits || rate.longest - rate.shortest < kind->longest - kind->shortest)) {
+                kind->shortest = rate.shortest;
+                kind->longest = rate.longest;
+            }
+            rate = fits ? alike : rate;
+        }
+        if (rate.longest > 1e8) {
+            return (steps + 1) / 2; // one change tells nothing yet
+        }
+        double weight = 0.0, sum = 0.0;
+        for (u32 k = 0; k <= 16; ++k) {
+            const double each = std::lerp(rate.shortest, rate.longest, k / 16.0);
+            double from = now.from, to = now.to;
+            for (u32 i = 0; i + 1 < count; ++i) {
+                from = std::max(from, changes[i].from + each * (now.nth - changes[i].nth));
+                to = std::min(to, changes[i].to + each * (now.nth - changes[i].nth));
+            }
+            const double fits = std::max(to - from, 0.0) + Slack;
+            weight += fits;
+            // Of an odd number, the one in their middle: it was before half way or after.
+            sum += (0.5 * (from + to) - 0.5 * each * (steps - 1)) * fits;
+        }
+        return steps / 2 + (steps % 2 && sum < 0.5 * (now.from + now.to) * weight);
+    }
+
+private:
+    static constexpr double Slack = 1e-6;
+    static Rate Both(Rate a, Rate b) {
+        return {std::max(a.shortest, b.shortest), std::min(a.longest, b.longest)};
+    }
+};
+
+/// The rate each kind of effect has shown: a new one knows it from its first change.
+struct KindRates {
+    std::vector<std::tuple<u64, u64, Steady::Rate>> known;
+
+    Steady::Rate& Of(const auto& key) {
+        for (auto& [vertex, pixel, rate] : known) {
+            if (vertex == key.vertex_shader && pixel == key.pixel_shader) {
+                return rate;
+            }
+        }
+        return std::get<2>(known.emplace_back(key.vertex_shader, key.pixel_shader, Steady::Rate{}));
     }
 };
 
@@ -460,7 +506,20 @@ private:
         now.picture = other->picture;
         now.start = other->start;
         const Steady::Change since{before.at, frames.front().at};
-        const bool earlier = std::abs(Float(old[row]) - Float(strip[row])) > 1e-4f && !now.picture.Next(since);
+        // Its pictures lie one under the other: on by so many, the first after the last.
+        Steady::Rate& kind = rates.Of(draw.key);
+        const float tall = std::abs(Float(strip[words + row]) - Float(strip[row]));
+        const auto nth = [&](const u32* v) { return s32(std::lround(std::min(Float(v[row]), Float(v[words + row])) / tall)); };
+        float shown = 0.0f; // half way: so much further down than in this frame
+        if (tall > 1e-3f && tall < 1.0f && nth(strip) >= 0 && nth(old) >= 0) {
+            kind.pictures = std::max({kind.pictures, u32(nth(strip)) + 1, u32(nth(old)) + 1});
+            s32 steps = nth(strip) - nth(old);
+            steps += steps < 0 ? s32(kind.pictures) : 0;
+            if (steps) {
+                const s32 half = (nth(old) + s32(now.picture.Next(since, u32(steps), &kind))) % s32(kind.pictures);
+                shown = tall * float(half - nth(strip));
+            }
+        }
         const float leap = std::abs(Float(old[path]) - Float(strip[path]));
         const auto end = [&](const u32* v) { return Float(v[(count - 1) * words + path]); };
         const float least_leap = 1e-3f * std::abs(end(strip) - Float(strip[path]));
@@ -470,7 +529,7 @@ private:
             held_kinds.push_back(draw.key); // the next ones of its kind from their first frame
         }
         // Its points are those of the ribbon that starts where the middle's does.
-        const u32* like = leap >= least_leap && !now.start.Next(since) ? old : strip;
+        const u32* like = leap >= least_leap && !now.start.Next(since, 1) ? old : strip;
         // What its end does, along the arc it swings.
         const auto bend = [&](u32 k) {
             const float to = Float(strip[k]) - Float(old[k]);
@@ -508,9 +567,7 @@ private:
             to[1] = Word(p.y);
             to[2] = Word(p.z);
             to[path] = Word(at);
-            if (earlier) {
-                to[row] = old[i * words + row];
-            }
+            to[row] = Word(Float(strip[i * words + row]) + shown);
             MeanBytes(layout, strip + i * words, old + i * words, to);
         }
         return count;
@@ -637,6 +694,7 @@ private:
     }
 
     std::vector<Frame> frames; ///< this one first
+    KindRates rates; ///< of the pictures of ribbons
     std::vector<Key> held_kinds; ///< ribbons seen to start at points that stay
     std::vector<Particle> places, old_places;
     std::vector<s32> match;
@@ -684,7 +742,7 @@ public:
         // Of several alike, the nearest. Each number counts for its own size: a light that flickers is
         // not to outweigh the turn that tells two bolts apart. Past this it is another one.
         // With a bone, only that tells: what follows it may be left over from any other draw.
-        float least = key.bone != NoBone ? 1.0f : 0.018f * float(key.words);
+        float least = key.bone != NoBone ? 0.5f : 0.018f * float(key.words);
         for (Draw& draw : before.draws) {
             if (draw.used || !(draw.key == key)) {
                 continue;
@@ -700,27 +758,37 @@ public:
                 other = &draw;
             }
         }
+        const auto place = [&](u32* of, u32 axis) -> u32& { return of[key.bone + 4 * axis + 3]; };
         if (!other) {
-            return false;
+            if (key.bone == NoBone || before.draws.empty()) {
+                return false;
+            }
+            // A new bolt: as it is, with what holds it. (Over half of them were there half way.)
+            for (u32 axis = 0; axis < 3; ++axis) {
+                const float at = Float(place(words, axis)) - 0.5f * now.way[axis];
+                std::memcpy(&place(words, axis), &at, 4);
+            }
+            return true;
         }
         other->used = true;
         Draw& mine = now.draws.back();
+        for (u32 axis = 0; key.bone != NoBone && axis < 3; ++axis) {
+            now.way[axis] = Float(place(words, axis)) - Float(place(&before.words[other->first], axis));
+        }
         mine.picture = other->picture;
-        std::optional<bool> changed; // half way it already was this frame's
+        std::optional<u32> changed; // so many pictures on, half way
         for (u32 i = 0; i < key.words; ++i) {
             const u32 old = before.words[other->first + i];
             const float a = Float(words[i]), b = Float(old);
             if (words[i] != old && InSheet(a) && InSheet(b)) {
                 // Which picture of a sheet it shows (a bolt has eight): the one between, no mean.
                 const float grid = Grid(key), ahead = Ahead(a, b, grid);
+                const u32 steps = ahead <= 4.0f ? u32(ahead) : 1;
                 if (!changed) {
-                    changed = mine.picture.Next({before.at, now.at});
+                    changed = mine.picture.Next({before.at, now.at}, steps, &rates.Of(key));
                 }
-                float half = *changed ? a : b;
-                if (ahead > 1.0f && ahead <= 4.0f) {
-                    half = b + std::floor(0.5f * (ahead + (*changed ? 1.0f : 0.0f))) / grid;
-                    half -= std::floor(half);
-                }
+                float half = ahead <= 4.0f ? b + float(*changed) / grid : *changed ? a : b;
+                half -= std::floor(half);
                 std::memcpy(&words[i], &half, 4);
             } else if (words[i] != old && std::isfinite(a) && std::isfinite(b)) {
                 const float mean = 0.5f * a + 0.5f * b;
@@ -774,12 +842,14 @@ private:
         Steady picture{};
     };
     struct Frame {
+        std::array<float, 3> way{}; ///< the last bolt that was there before went
         double at = 0.0;
         std::vector<Draw> draws;
         std::vector<u32> words;
     };
     std::vector<Frame> frames; ///< this one first
     std::vector<std::tuple<u64, u64, float>> grids;
+    KindRates rates;
 };
 
 } // namespace Vulkan::Effects

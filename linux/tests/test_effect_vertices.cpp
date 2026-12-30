@@ -169,13 +169,13 @@ int main() {
             std::vector<u32> strip(4 * 14), out(4 * 14);
             for (u32 i = 0; i < 4; ++i) {
                 strip[i * 14] = W(float(i / 2)), strip[i * 14 + 1] = W(float(i & 1)), strip[i * 14 + 2] = W(10.0f);
-                strip[i * 14 + 7] = W(float(i / 2)), strip[i * 14 + 8] = W(picture(at));
+                strip[i * 14 + 7] = W(float(i / 2)), strip[i * 14 + 8] = W((picture(at) + float(i & 1)) / 32.0f);
             }
             history.NextFrame(length);
             history.Middle({Trails, 1, 2}, layout, strip.data(), 4, Still, out.data());
             if (n > 5 && picture(at) == picture(at - length) + 1.0f) {
                 ++changes;
-                right += Near(out[8], picture(at - 0.5f * length));
+                right += Near(out[8], picture(at - 0.5f * length) / 32.0f);
             }
         }
         std::printf("pictures: %u of %u\n", right, changes);
@@ -249,6 +249,25 @@ int main() {
         history.NextFrame();
         history.Middle({Cards, 1, 2}, layout, now.data(), 3, Still, out.data());
         assert(history.Leaving().empty());
+    }
+    // A new ribbon of a kind whose rate is known: soon always right. Its frames as far apart as its
+    // pictures or further too, and first at another frame rate.
+    for (const double each : {2.125, 1.3, 5.14}) {
+        Steady::Rate kind;
+        for (int k = 0; k < 40; ++k) {
+            Steady clock;
+            u32 wrong = 0;
+            const auto shown = [&](double at) { return u32(std::floor((at + k * 0.05) / each)); };
+            double at = 0.0;
+            for (int n = 0; n < 400; ++n) {
+                const double old = at;
+                at += n < 100 ? 3.1 : 2.0;
+                if (const u32 steps = shown(at) - shown(old)) {
+                    wrong += clock.Next({old, at}, steps, &kind) != shown(0.5 * (old + at)) - shown(old) && n > 100;
+                }
+            }
+            assert(wrong <= 8); // of over 100
+        }
     }
     { // A bolt shows one of eight pictures: the one between, from the last one to the first too.
         Constants constants;
