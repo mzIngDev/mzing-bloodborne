@@ -732,6 +732,18 @@ NOTES['0.1.10-windows.2'] = (
         'kept.',
     ])])
 
+NOTES['0.1.14-windows.1'] = (
+    None,
+    [('English', [
+        'New: the launcher is complete in 13 languages, the same on Windows and Linux. Arabic reads from right to left.',
+        'Fixed: long descriptions, buttons and notes in the launcher were cut. They are now shown whole.',
+    ]),
+     ('Español', [
+        'Nuevo: el launcher está completo en 13 idiomas, los mismos en Windows y Linux. El árabe se lee de derecha a '
+        'izquierda.',
+        'Arreglado: las descripciones, los botones y las notas largas del launcher salían cortados. Ahora se ven enteros.',
+    ])])
+
 NOTES['0.1.13-windows.2'] = (
     None,
     [('English', [

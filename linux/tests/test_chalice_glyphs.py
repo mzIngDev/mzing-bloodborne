@@ -183,7 +183,8 @@ class Glyphs(unittest.TestCase):
         for key, chalice in ((50, 6500), (52, 6520), (53, 6530), (1, 6100)):
             fixed = glyphs.keep({'FormData': self.made(0, 11, key=key, variant=1)})
             self.assertEqual(fixed['FormData'], self.made(chalice, 11, key=key, variant=1))
-            self.assertEqual(glyphs.keep(fixed), fixed)
+            self.assertTrue(server.unlocked({}, fixed))  # and asks for nothing
+            self.assertEqual({**fixed, **glyphs.keep(fixed)}, fixed)
         for chalice in (7000, 6400):
             self.assertIsNone(glyphs.dungeon(self.made(chalice)))
         self.assertEqual(glyphs.without_names(self.made(6100, 11, name=b'someone')), self.made(6100, 11))

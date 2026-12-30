@@ -151,6 +151,8 @@ def keep(row):
     kind, level = dungeon(form_data)
     kept = {key: row[key] for key in FIELDS if type(row.get(key)) is int}
     kept.update(HolyGrailTypeId=kind, RitualLevel=level, SubFeatureFlag=_rites(form_data), FormData=form_data)
+    if struct.unpack_from("<I", base64.b64decode(row["FormData"]), 12)[0] == 0:
+        kept["UnlockFlagList"] = [{"UnlockFlag": 0}] * 3  # came without a chalice: asks for none
     return kept
 
 

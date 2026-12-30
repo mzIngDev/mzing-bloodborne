@@ -34,7 +34,8 @@ Play Bloodborne on your PC, natively, on **Linux, Steam Deck and Windows**. **[D
     doubled. Closer to the real picture than AMD's in 10 of 11 test scenes; it uses more of the GPU than AMD's.
   - **FSR 3.1 (AMD):** AMD's original, unchanged.
 - **FSR 4.1.1 and 4.1.2 ready to use on Linux:** the models come in the package, with nothing to build (RX 9000 cards get
-  their own FP8 model, not yet tried on one).
+  their own FP8 model, not yet tried on one). mzing's last steps take 12 to 19% off their GPU time on a Radeon 680M, with
+  the same picture to the last bit.
 - **More graphics options on Windows too:** anti-aliasing (FXAA, SMAA), texture quality for cards with little memory, and
   GT-VBAO ambient occlusion, as on Linux.
 - **Mz UI 2K:** mzing's own sharper menus and HUD. One switch downloads and turns it on.
@@ -42,6 +43,8 @@ Play Bloodborne on your PC, natively, on **Linux, Steam Deck and Windows**. **[D
 **Comfort**
 
 - **One launcher for Linux and Windows:** the same look and pages on both, and it installs new versions for you.
+- **The launcher in 13 languages:** English, Spanish, Portuguese, French, Italian, German, Russian, Polish, Turkish, Arabic,
+  Chinese, Japanese and Korean.
 - **Jump on L3** and a **gestures menu without the motion-control (gyro) icons**, as launcher options
   (see [Included mods](#included-mods)).
 

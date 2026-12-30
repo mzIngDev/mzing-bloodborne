@@ -95,7 +95,8 @@ A glyph search answers with the dungeons made on this server. These add more, in
   `{"glyph": "…", "FormData": "…"}` per line.
 - `--chalice-requirements`: a glyph's dungeon only for a player who has completed the ritual of its chalice and
   of its rites, as the game marks them (`UnlockedFlagList`, sent with every glyph search). A "false depth"
-  dungeon asks for the chalice it declares, not for its map's depth. Off by default; that the old servers
+  dungeon asks for the chalice it declares, not for its map's depth; one that came without a chalice asks for
+  nothing. Off by default; that the old servers
   compared the lists is a hypothesis.
 - `--glyph-upstream FILE`: another game server, asked once per glyph; what it finds is kept here. `FILE` is
   `{"enabled": true, "url": "https://…", "token": "…", "account": "…"}`. Use it only with the permission of
