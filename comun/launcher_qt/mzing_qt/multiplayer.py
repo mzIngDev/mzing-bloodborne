@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""The Multiplayer page: online play, the server, its account, shadNet personalizado, seamless co-op
+"""The Multiplayer page: online play, the server, its account, Custom shadNet, seamless co-op
 and the connection, on each port's own settings (backend.py)."""
 import threading
 import webbrowser
@@ -97,7 +97,7 @@ class MultiplayerPage(QWidget):
             self.show_thd()
         lay.addWidget(self.thd_group)
 
-        self.own_group = Group('shadNet personalizado', 'The server of your own (shadnet-p2p) or a friend\'s')
+        self.own_group = Group('Custom shadNet', 'The server of your own (shadnet-p2p) or a friend\'s')
         own_keys = [('online_server', 'Server address', 'host:port; without a port, 31313'),
                     ('online_webapi', 'WebAPI address', 'Empty: the server\'s port 31315')]
         own_keys.append(('online_community', 'Game server', 'Messages, bloodstains and ghosts (http://host)'))

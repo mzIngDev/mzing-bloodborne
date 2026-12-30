@@ -143,7 +143,7 @@ class PcPage:
                         undo.setObjectName('pill')
                         undo.clicked.connect(self.undo)
                         bl.addWidget(undo)
-                    rows.append(Row(state, '', buttons))
+                    rows += [Row(state), Row('', '', buttons)]  # apart: the button is long in some languages
                 auto = Switch(bool(self.backend.get('app', 'auto_graphics')))
                 auto.toggled.connect(lambda on: self.window.store_app('auto_graphics', on))
                 rows.append(Row(bbport_profile._('Adjust them automatically when the hardware changes'), '', auto))

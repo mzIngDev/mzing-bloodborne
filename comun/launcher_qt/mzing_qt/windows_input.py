@@ -242,7 +242,7 @@ class WindowsInput(PadTest):
             self.saved(lambda: self.ini.set_mouse('enabled', on))
 
     def layout_row(self, o):
-        button = QPushButton(tr('Use the Dark Souls III layout'))
+        button = QPushButton(tr('Apply'))
         button.setObjectName('pill')
         button.setCursor(Qt.CursorShape.PointingHandCursor)
 

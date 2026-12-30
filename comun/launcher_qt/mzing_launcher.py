@@ -10,7 +10,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QFont, QFontDatabase
 from PySide6.QtWidgets import QApplication
 
@@ -56,6 +56,8 @@ def main(argv, notice=None, failed=False, front_requests=None):
     app.setStyleSheet(QSS)
     backend = Backend()
     i18n.setup(backend)
+    if i18n.LANG == 'ar':
+        app.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
     window = Window(backend)
     if '--shots' in argv:
         out = Path(argv[argv.index('--shots') + 1])

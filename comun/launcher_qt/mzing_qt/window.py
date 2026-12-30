@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, Q
                                QScrollArea, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
 
 from . import options as O
+from . import i18n
 from .i18n import tr
 from .widgets import C, Alert, Combo, Content, Group, Row, Stepper, Switch, Toast, symbolic
 
@@ -64,7 +65,7 @@ class Window(QWidget):
 
         self.content = Content(art_path(backend))
         cl = QVBoxLayout(self.content)
-        cl.setContentsMargins(0, 12, 14, 0)
+        cl.setContentsMargins(*((14, 12, 0, 0) if i18n.LANG == 'ar' else (0, 12, 14, 0)))
         head = QHBoxLayout()
         head.addStretch(1)
         self.page_title = QLabel()

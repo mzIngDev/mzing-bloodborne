@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The shared launcher's texts: written in English, looked up per language (the key is the English
-text). Missing ones: on Windows the port's own tables (bbport_lang, 13 languages), else English.
+text) in one table per language, the same in both ports. Missing ones: the port's own tables, else English.
 
 MZING_I18N_MISSING=<file>: the texts shown without a translation are appended there (to find them)."""
 import os
@@ -23,6 +23,10 @@ def setup(backend):
     LANG = chosen.split('_')[0].lower() or 'en'
     if backend.platform == 'linux':
         import bbport_i18n
+        if LANG in TABLES:  # the port has no table for ar, ja, ko, pl and tr: its messages come from this one
+            bbport_i18n.TRANSLATIONS.setdefault(chosen, {
+                russian: TABLES[LANG][english] for russian, english in bbport_i18n.EN.items()
+                if english in TABLES[LANG]})
         bbport_i18n.set_language(chosen)  # the port's own texts (monitor and GPU names) in the same one
         _port_table = linux_table(chosen) if LANG != 'en' else None
     if backend.platform == 'windows':
@@ -55,7 +59,8 @@ def tr(text):
         return text
     found = TABLES.get(LANG, {}).get(text) or (_port_table or {}).get(text)
     if found:
-        return found
+        # Arabic that starts with a Latin name or a number still reads from the right (RIGHT-TO-LEFT MARK).
+        return '\u200f' + found if LANG == 'ar' else found
     log = os.environ.get('MZING_I18N_MISSING')
     if log and text not in _missing:
         _missing.add(text)
@@ -64,6 +69,18 @@ def tr(text):
     return text
 
 
+from .i18n_ar import AR  # noqa: E402
+from .i18n_de import DE  # noqa: E402
 from .i18n_es import ES  # noqa: E402
+from .i18n_fr import FR  # noqa: E402
+from .i18n_it import IT  # noqa: E402
+from .i18n_ja import JA  # noqa: E402
+from .i18n_ko import KO  # noqa: E402
+from .i18n_pl import PL  # noqa: E402
+from .i18n_pt import PT  # noqa: E402
+from .i18n_ru import RU  # noqa: E402
+from .i18n_tr import TR  # noqa: E402
+from .i18n_zh import ZH  # noqa: E402
 
-TABLES = {'es': ES}
+TABLES = {'ar': AR, 'de': DE, 'es': ES, 'fr': FR, 'it': IT, 'ja': JA, 'ko': KO, 'pl': PL, 'pt': PT, 'ru': RU,
+          'tr': TR, 'zh': ZH}

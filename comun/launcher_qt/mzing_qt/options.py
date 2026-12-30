@@ -276,7 +276,7 @@ CONTROLS = [
                   [('PageUp', 'Page Up'), ('PageDown', 'Page Down')] +
                   [(f'F{n}', f'F{n}') for n in range(1, 13) if n not in (7, 8, 9)] + [('none', 'No key')], WINDOWS),
         Option('key_bindings', 'Keys and mouse buttons', 'Which key does what; applies when the game starts', 'tool'),
-        Option('ds3_layout', 'Layout', 'WASD, Space to dodge, left click / Shift + left click to attack, right click / '
+        Option('ds3_layout', 'Dark Souls III layout', 'WASD, Space to dodge, left click / Shift + left click to attack, right click / '
                'Shift + right click (or Ctrl) for the off hand, E interact, R item, F vial, Q lock on, Tab or Esc menu, '
                'and the 1:1 mouse camera. Replaces the keyboard and mouse bindings; the controller keeps its own.',
                'tool', platforms=WINDOWS),
@@ -321,9 +321,9 @@ SETUP = [
     ]),
     GroupSpec('Languages', options=[
         Option('ui_language', 'Launcher language', '', 'combo', store='app', choices={
-            'linux': [('', 'System'), ('ru', 'Русский'), ('en', 'English'), ('pt_BR', 'Português (Brasil)'),
-                      ('es', 'Español'), ('it', 'Italiano'), ('fr', 'Français'), ('de', 'Deutsch'),
-                      ('zh_CN', '简体中文')],
+            'linux': [('', 'System'), ('en', 'English'), ('ru', 'Русский'), ('ar', 'العربية'), ('es', 'Español'),
+                      ('pt_BR', 'Português (Brasil)'), ('fr', 'Français'), ('de', 'Deutsch'), ('it', 'Italiano'),
+                      ('pl', 'Polski'), ('tr', 'Türkçe'), ('zh_CN', '简体中文'), ('ja', '日本語'), ('ko', '한국어')],
             'windows': [('', 'System'), ('en', 'English'), ('ru', 'Русский'), ('ar', 'العربية'), ('es', 'Español'),
                         ('pt', 'Português (Brasil)'), ('fr', 'Français'), ('de', 'Deutsch'), ('it', 'Italiano'),
                         ('pl', 'Polski'), ('tr', 'Türkçe'), ('zh', '简体中文'), ('ja', '日本語'), ('ko', '한국어')]}),

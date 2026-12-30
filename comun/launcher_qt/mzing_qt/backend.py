@@ -382,11 +382,11 @@ class Backend:
     SERVERS = {
         'linux': [('mz', 'Mz Server', "bb.mzing.dev: Mz's server, with BBSC seamless co-op"),
                   ('seamlesshunt', 'Seamless Hunt', 'play.seamlesshunt.com: the BBSC community server'),
-                  ('own', 'shadNet personalizado', 'A shadNet server of your own (shadnet-p2p), or a friend\'s'),
+                  ('own', 'Custom shadNet', 'A shadNet server of your own (shadnet-p2p), or a friend\'s'),
                   ('thd', "The Hunter's Dream", "Co-op with bbhost's players; sign in with Discord")],
         'windows': [('supermedo', 'Mz Server', "bb.mzing.dev: Mz's server, with BBSC seamless co-op"),
                     ('seamless', 'Seamless Hunt', 'play.seamlesshunt.com: the BBSC community server'),
-                    ('shadnet', 'shadNet personalizado', 'A shadNet server of your own, or a friend\'s')],
+                    ('shadnet', 'Custom shadNet', 'A shadNet server of your own, or a friend\'s')],
     }
     OWN_SERVER = {'linux': 'own', 'windows': 'shadnet'}
     MZ_REGISTER_URL = 'https://bbregister.mzing.dev'

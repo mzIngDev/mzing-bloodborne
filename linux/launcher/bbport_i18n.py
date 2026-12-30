@@ -7492,7 +7492,8 @@ ZH_CN = {
 # fall back to English, not to the Russian key.
 TRANSLATIONS = {"en": EN, "pt_BR": PT_BR, "es": ES, "it": IT, "fr": FR, "de": DE,
                 "zh_CN": ZH_CN}
-LANGUAGES = ("ru", *TRANSLATIONS)
+# The last five are the shared launcher's only (comun/launcher_qt): it adds their tables here.
+LANGUAGES = ("ru", *TRANSLATIONS, "ar", "ja", "ko", "pl", "tr")
 
 
 def system_locale(env=os.environ):
@@ -7539,6 +7540,6 @@ def language():
 def tr(text):
     table = TRANSLATIONS.get(_language)
     if table is None:
-        return text
+        return text if _language == "ru" else EN.get(text, text)
     return table.get(text, EN.get(text, text))
 

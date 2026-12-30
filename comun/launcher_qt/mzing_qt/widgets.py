@@ -5,9 +5,10 @@ from pathlib import Path
 
 from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QRectF, QSize, Qt, QTimer, Property, Signal
 from PySide6.QtGui import QColor, QIcon, QLinearGradient, QPainter, QPixmap
-from PySide6.QtWidgets import (QAbstractButton, QColorDialog, QDialog, QFrame, QHBoxLayout, QLabel, QMenu, QPushButton, QToolButton,
-                               QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QAbstractButton, QBoxLayout, QColorDialog, QDialog, QFrame, QHBoxLayout, QLabel, QMenu,
+                               QPushButton, QToolButton, QVBoxLayout, QWidget)
 
+from . import i18n
 from .i18n import tr
 
 HERE = Path(__file__).resolve().parent.parent
@@ -142,7 +143,7 @@ class Combo(QToolButton):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         # The arrow after the text: Adwaita's pan-down (a glyph is missing in some fonts).
         self.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+        self.setLayoutDirection(Qt.LayoutDirection.LeftToRight if i18n.LANG == 'ar' else Qt.LayoutDirection.RightToLeft)
         self.setIcon(QIcon(symbolic('pan-down', C['fg'])))
         self.setIconSize(QSize(16, 16))
         self.choices = [(v, tr(t)) for v, t in choices]
@@ -233,6 +234,15 @@ class Row(QFrame):
         if isinstance(suffix, Switch):  # the whole row flips it, as in libadwaita
             self.setCursor(Qt.CursorShape.PointingHandCursor)
 
+    def resizeEvent(self, event):
+        # Buttons that do not fit beside the title go one above the other, never with their text cut.
+        inner = self.suffix.layout() if self.suffix is not None else None
+        beside = 0 if self.title.isHidden() else self.title.minimumWidth() + 16
+        if isinstance(inner, QBoxLayout) and inner.count() > 1 and \
+                self.suffix.sizeHint().width() > self.width() - beside - 32:
+            inner.setDirection(QBoxLayout.Direction.TopToBottom)
+        super().resizeEvent(event)
+
     def mousePressEvent(self, event):
         if isinstance(self.suffix, Switch) and self.isEnabled():
             self.suffix.toggle()
@@ -319,7 +329,12 @@ class Toast(QLabel):
 
     def show_text(self, text, seconds=3):
         self.setText(tr(text))
-        self.adjustSize()
+        self.setWordWrap(False)
+        width = self.sizeHint().width()
+        if width > self.page.width() - 48:
+            self.setWordWrap(True)
+            width = self.page.width() - 48
+        self.resize(width, self.heightForWidth(width) if self.wordWrap() else self.sizeHint().height())
         self.move((self.page.width() - self.width()) // 2, self.page.height() - self.height() - 24)
         self.show()
         self.raise_()
