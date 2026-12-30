@@ -12,6 +12,8 @@
 #include "render/scheduler.h"
 #include "render/vk_gpu_profiler.h"
 #include "shim/bb_env.h"
+#include "shim/bbport_frame_rate.h"
+#include "upscale/motion_history.h"
 #include "vulkan/instance.h"
 #include "vulkan/shader_module.h"
 
@@ -59,7 +61,9 @@ void EffectMiddle::OnFrameStart() {
         constants.Clear();
         return;
     }
-    history.NextFrame();
+    const double at = BbFrameRate::EffectClock();
+    history.NextFrame(at > 0.0 ? at - effects_at : 1.0);
+    effects_at = at;
     constants.NextFrame();
     // The GPU still reads this slot (over three frames behind): this frame goes without.
     slot_free = scheduler.IsFree(ticks[frame % Slots]);
@@ -404,6 +408,10 @@ bool EffectMiddle::PlaceMesh(Effects::Constants::Key key, std::span<const Block>
     staging.clear();
     vk::DeviceSize bytes = 0;
     for (const auto& block : blocks) {
+        if (key.bone == Effects::Constants::NoBone && block.bytes % 48 == 0 &&
+            Motion::ClassifyBuffer(block.bytes) != Motion::BufferRole::Other) {
+            key.bone = u32(staging.size());
+        }
         staging.insert(staging.end(), block.words, block.words + block.bytes / 4);
         bytes += block.bytes + 512; // aligned
     }

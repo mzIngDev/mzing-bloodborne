@@ -343,8 +343,13 @@ bool PipelineCache::RefreshGraphicsKey(PipelineSelection& sel) {
     // Only potentially animated G-buffer draws may use the extra motion attachment. The
     // ordinary stage variant is needed first to inspect the vertex shader's resources.
     // Not for FSR 1 (spatial: no motion vectors).
+    // Opaque models lit as they are drawn (two targets: a few held items, glowing things) move as
+    // those of the G-buffer do. BB_MOTION_FORWARD=0: camera vectors only for them, as before.
+    static const bool forward_motion = !bb_env_off("BB_MOTION_FORWARD");
+    const bool forward = forward_motion && num_bound == 2 && regs.depth_control.depth_enable &&
+                         regs.depth_control.depth_write_enable && !regs.blend_control[0].enable;
     const bool motion_possible =
-        Shader::MotionVectors::positions_address != 0 && num_bound >= 5 &&
+        Shader::MotionVectors::positions_address != 0 && (num_bound >= 5 || forward) &&
         !BbSettings::IsSpatial(BbSettings::Get().upscaler.load(std::memory_order_relaxed)) &&
         !regs.color_buffers[Shader::MotionVectors::Output] && db.DepthValid() &&
         db.NumSamples() == 1 && !regs.IsClipDisabled() &&

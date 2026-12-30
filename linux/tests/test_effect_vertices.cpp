@@ -155,26 +155,31 @@ int main() {
             assert(Near(out[i * 14], 0.5f + float(i / 2)) && Near(out[i * 14 + 1], float(i & 1)));
         }
     }
-    { // A bolt's pictures: 24 a second at 60 frames a second. The middle's, once some were seen.
+    // A bolt's pictures: 24 a second at 60 frames a second. The middle's, once some were seen. Then
+    // with frames that take longer and shorter.
+    for (const bool uneven : {false, true}) {
         const Layout& layout = *FindLayout(Trails);
         History history;
         u32 right = 0, changes = 0;
+        float at = 0.0f;
         for (u32 n = 0; n < 60; ++n) {
+            const float length = uneven ? std::array{1.0f, 1.6f, 0.7f, 2.1f, 0.9f}[n % 5] : 1.0f;
+            at += length;
             const auto picture = [](float frame) { return std::floor((frame + 0.3f) / 2.5f); };
             std::vector<u32> strip(4 * 14), out(4 * 14);
             for (u32 i = 0; i < 4; ++i) {
                 strip[i * 14] = W(float(i / 2)), strip[i * 14 + 1] = W(float(i & 1)), strip[i * 14 + 2] = W(10.0f);
-                strip[i * 14 + 7] = W(float(i / 2)), strip[i * 14 + 8] = W(picture(float(n)));
+                strip[i * 14 + 7] = W(float(i / 2)), strip[i * 14 + 8] = W(picture(at));
             }
-            history.NextFrame();
+            history.NextFrame(length);
             history.Middle({Trails, 1, 2}, layout, strip.data(), 4, Still, out.data());
-            if (n > 5 && picture(float(n)) != picture(float(n) - 1.0f)) {
+            if (n > 5 && picture(at) == picture(at - length) + 1.0f) {
                 ++changes;
-                right += Near(out[8], picture(float(n) - 0.5f));
+                right += Near(out[8], picture(at - 0.5f * length));
             }
         }
         std::printf("pictures: %u of %u\n", right, changes);
-        assert(changes > 20 && right >= changes - 1);
+        assert(changes > 20 && right >= (uneven ? changes * 3 / 4 : changes - 1));
     }
     { // A mesh moves with its constants; of two alike, each with its own.
         Constants constants;
@@ -190,6 +195,22 @@ int main() {
         constants.NextFrame();
         assert(place(12.0f) == 11.0f && place(2.0f) == 1.5f);
         assert(place(12.0f) == 12.0f); // a third one is new
+    }
+    { // Bolts around a weapon: told apart by how each is turned, whatever the bone after it holds.
+        Constants constants;
+        const Constants::Key key{1, 2, 3, 4, 24, 0};
+        const auto turned = [&](float angle, float rest) {
+            u32 words[24]{W(std::cos(angle)), W(-std::sin(angle)), 0, W(5.0f), W(std::sin(angle)), W(std::cos(angle)), 0, 0, 0, 0, W(1.0f), 0};
+            for (u32 i = 12; i < 24; ++i) {
+                words[i] = W(rest);
+            }
+            constants.Middle(key, words);
+            return std::atan2(F(words[4]), F(words[0]));
+        };
+        constants.NextFrame();
+        turned(0.0f, 1.0f), turned(2.0f, 50.0f);
+        constants.NextFrame();
+        assert(std::abs(turned(2.2f, 1.0f) - 2.1f) < 0.01f && std::abs(turned(0.2f, 50.0f) - 0.1f) < 0.01f);
     }
     { // An ember that is gone is not taken for another one far away.
         std::vector<u32> old{W(0.0f), W(0.0f), W(10.0f), W(1.0f), 0}, now{W(9.0f), W(0.0f), W(10.0f), W(1.0f), 0};

@@ -99,8 +99,11 @@ public:
     /// `step`: the frame `step` frames ago is the other one (tests: 1 in the game).
     explicit History(u32 step = 1) : frames(step + 1) {}
 
-    void NextFrame() {
+    /// `time`: the effects' own, since the frame before (any unit).
+    void NextFrame(double time = 1.0) {
+        const double at = frames[0].at + time;
         std::rotate(frames.begin(), frames.end() - 1, frames.end());
+        frames[0].at = at;
         frames[0].draws.clear();
         frames[0].words.clear();
         frames[0].moved.clear();
@@ -182,40 +185,44 @@ private:
     /// shortcut: a steady frame rate too; with a clock in here if it is ever seen to be off.
     struct Steady {
         static constexpr u32 Kept = 8;
-        u32 age = 0, count = 0;
-        std::array<u32, Kept> since{}; ///< when it was first seen after each change
+        /// After `from`, at `to` at the latest.
+        struct Change {
+            double from, to;
+        };
+        u32 count = 0;
+        std::array<Change, Kept> changes{};
 
-        /// It changed since the frame before. Had it half a frame ago?
-        bool Next() {
+        /// It changed between the other frame and this one (`now`: their times). Had it half way?
+        bool Next(Change now) {
             if (count == Kept) {
-                std::rotate(since.begin(), since.begin() + 1, since.end());
+                std::rotate(changes.begin(), changes.begin() + 1, changes.end());
                 --count;
             }
-            since[count++] = age;
+            changes[count++] = now;
             const u32 last = count - 1;
             if (!last) {
                 return true; // one change tells nothing yet
             }
-            // Each came within the frame before it was seen: the mean of the rates and times that fit.
-            float weight = 0.0f, sum = 0.0f;
+            // The mean of the rates and times that fit them all.
+            double weight = 0.0, sum = 0.0;
+            const double shortest = now.from - changes[0].to, longest = now.to - changes[0].from;
             for (u32 k = 0; k <= 32; ++k) {
-                const float each = (float(age - since[0]) + float(k) / 16.0f - 1.0f) / float(last);
-                float from = float(age) - 1.0f, to = float(age);
+                const double each = std::lerp(shortest, longest, k / 32.0) / last;
+                double from = now.from, to = now.to;
                 for (u32 i = 0; i < last; ++i) {
-                    const float then = float(since[i]) + each * float(last - i);
-                    from = std::max(from, then - 1.0f);
-                    to = std::min(to, then);
+                    from = std::max(from, changes[i].from + each * (last - i));
+                    to = std::min(to, changes[i].to + each * (last - i));
                 }
                 if (from < to) {
                     weight += to - from;
-                    sum += 0.5f * (from + to) * (to - from);
+                    sum += 0.5 * (from + to) * (to - from);
                 }
             }
-            if (weight == 0.0f) { // not steady: from here on
-                since[0] = age;
+            if (weight == 0.0) { // not steady: from here on
+                changes[0] = now;
                 count = 1;
             }
-            return sum < (float(age) - 0.5f) * weight;
+            return sum < 0.5 * (now.from + now.to) * weight;
         }
     };
     struct Draw {
@@ -227,6 +234,7 @@ private:
         bool starts_held = false;  ///< its start stays for a while, then leaps
     };
     struct Frame {
+        double at = 0.0; ///< the effects' time
         std::vector<Draw> draws;
         std::vector<u32> words;
         std::vector<float> moved; ///< of the words that place a particle: since the other frame; NaN: not known
@@ -372,15 +380,14 @@ private:
         Draw& now = frames.front().draws.back();
         now.picture = other->picture;
         now.start = other->start;
-        ++now.picture.age;
-        ++now.start.age;
-        const bool earlier = std::abs(Float(old[row]) - Float(strip[row])) > 1e-4f && !now.picture.Next();
+        const Steady::Change since{before.at, frames.front().at};
+        const bool earlier = std::abs(Float(old[row]) - Float(strip[row])) > 1e-4f && !now.picture.Next(since);
         const float leap = std::abs(Float(old[path]) - Float(strip[path]));
         const auto end = [&](const u32* v) { return Float(v[(count - 1) * words + path]); };
         const float least_leap = 1e-3f * std::abs(end(strip) - Float(strip[path]));
         now.starts_held = other->starts_held || (leap < least_leap && std::abs(end(strip) - end(old)) > least_leap);
         // Its points are those of the ribbon that starts where the middle's does.
-        const u32* like = leap >= least_leap && !now.start.Next() ? old : strip;
+        const u32* like = leap >= least_leap && !now.start.Next(since) ? old : strip;
         // What its end does, along the arc it swings.
         const auto bend = [&](u32 k) {
             const float to = Float(strip[k]) - Float(old[k]);
@@ -555,9 +562,11 @@ private:
 /// their bones' matrices. Half way between two frames, near enough: the mean of each number.
 class Constants {
 public:
+    static constexpr u32 NoBone = ~0u;
     struct Key {
         u64 vertex_shader, pixel_shader, vertices;
         u32 count, words;
+        u32 bone = NoBone; ///< where the matrix (3x4) that places it is among the words
         bool operator==(const Key&) const = default;
     };
     explicit Constants(u32 step = 1) : frames(step + 1) {}
@@ -578,13 +587,14 @@ public:
         Draw* other = nullptr;
         // Of several alike, the nearest. Each number counts for its own size: a light that flickers is
         // not to outweigh the turn that tells two bolts apart. Past this it is another one.
-        float least = 0.018f * float(key.words);
+        // With a bone, only that tells: what follows it may be left over from any other draw.
+        float least = key.bone != NoBone ? 1.0f : 0.018f * float(key.words);
         for (Draw& draw : before.draws) {
             if (draw.used || !(draw.key == key)) {
                 continue;
             }
-            float apart = 0.0f;
-            for (u32 i = 0; i < key.words; ++i) {
+            float apart = key.bone != NoBone ? Apart(words + key.bone, &before.words[draw.first + key.bone]) : 0.0f;
+            for (u32 i = 0; key.bone == NoBone && i < key.words; ++i) {
                 const float a = Float(words[i]), b = Float(before.words[draw.first + i]);
                 const float d = std::abs(a - b) / (std::max(std::abs(a), std::abs(b)) + 0.01f);
                 apart += d <= 2.0f ? d : 0.0f; // not NaN
@@ -614,6 +624,20 @@ private:
         float f;
         std::memcpy(&f, &word, 4);
         return f;
+    }
+    /// Between two bones: the metres, and how much of the turn and size is another.
+    static float Apart(const u32* one, const u32* other) {
+        float turn = 0.0f, size = 1e-6f, way = 0.0f;
+        for (u32 i = 0; i < 12; ++i) {
+            const float a = Float(one[i]), b = Float(other[i]);
+            if (i % 4 == 3) {
+                way += (a - b) * (a - b);
+            } else {
+                turn += std::abs(a - b);
+                size += 0.5f * (std::abs(a) + std::abs(b));
+            }
+        }
+        return turn / size + std::sqrt(way);
     }
     struct Draw {
         Key key;

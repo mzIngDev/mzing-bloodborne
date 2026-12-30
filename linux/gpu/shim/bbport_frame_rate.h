@@ -20,4 +20,6 @@ bool Unlocked();
 /// community 60 FPS patch).
 void SetLimit(int fps);
 int Limit();
+/// The time the effects have moved for, in seconds (0 without the hooks).
+double EffectClock();
 } // namespace BbFrameRate

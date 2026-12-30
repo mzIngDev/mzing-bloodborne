@@ -79,6 +79,8 @@ struct alignas(64) Live {
     float decay06 = 0.6f;             ///< 0.6 per 30 FPS frame
 };
 Live* live = nullptr;
+std::atomic<double> effects_at{0.0};   ///< EffectClock
+bool effects_stepped = false;         ///< they advance in steps of their own (AdvanceEffects)
 float model_turn_base = 0.0f;         ///< the game's own model_turn (its constant, read at start)
 int base_rate = 0;               /// the launched mode's rate (with BB_FPS_LIMIT)
 std::atomic<int> live_limit{0};
@@ -137,6 +139,9 @@ void PS4_SYSV_ABI FrameStep(u64 pacer) {
     }
     const float frames = dt * 30.0f; // the frame's length in 30 FPS frames
     live->dt = dt;
+    if (!effects_stepped) {
+        effects_at.store(effects_at.load(std::memory_order_relaxed) + dt, std::memory_order_relaxed);
+    }
     const float decay95 = std::pow(0.95f, frames);
     for (float& d : live->decay95) d = decay95;
     live->approach30 = 1.0f - std::pow(1.0f - Frame30, frames);
@@ -375,6 +380,7 @@ bool HookPacerLate() {
 EffectTime effect_time;
 void PS4_SYSV_ABI AdvanceEffects() {
     live->effects_dt = effect_time.Advance(live->dt);
+    effects_at.store(effects_at.load(std::memory_order_relaxed) + live->effects_dt, std::memory_order_relaxed);
 }
 
 bool HookEffectTime() {
@@ -502,6 +508,7 @@ void PatchImage(unsigned char* image, std::uint64_t) {
     const int run = HookRunSpeed();
     const bool cloth = HookClothStiffness();
     const bool effects = !bb_env_off("BB_EFFECT_TIME") && HookEffectTime();
+    effects_stepped = effects;
     int redirected = 0;
     for (const Redirect& r : Redirects) {
         if (effects && r.site == 0x1f77d4a) {
@@ -545,5 +552,8 @@ void SetLimit(int fps) {
 }
 int Limit() {
     return live_limit.load(std::memory_order_relaxed);
+}
+double EffectClock() {
+    return effects_at.load(std::memory_order_relaxed);
 }
 } // namespace BbFrameRate
