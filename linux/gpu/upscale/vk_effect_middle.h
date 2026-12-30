@@ -63,11 +63,12 @@ public:
         vk::Buffer buffer;
         vk::DeviceSize offset; ///< of the draw's vertex 0
         VAddr base;            ///< the guest address that vertex 0 stands for
+        u32 more;              ///< vertices after the draw's own: what is gone in this frame
     };
     /// The vertices of an effect's draw in the middle; none when their layout is not known.
     std::optional<Vertices> Place(const Effects::History::Key& key,
                                   std::span<const Gcn::Buffer> streams, u32 first, u32 count,
-                                  const Effects::Affine& view);
+                                  const Effects::Affine& view, bool with_more);
 
     /// The constants a mesh's vertex shader reads, in the middle.
     struct Block {
@@ -77,9 +78,14 @@ public:
     };
     bool PlaceMesh(Effects::Constants::Key key, std::span<const Block> blocks);
 
+    /// The effects are drawn this often, each time moved by a part of a pixel, and the mean of it is
+    /// shown: bolts and embers are thinner than a pixel of the scene, and the upscaler, that makes
+    /// them whole from frame to frame, does not see these.
+    static constexpr std::array<std::array<float, 2>, 4> Samples{
+        {{-0.125f, -0.375f}, {0.375f, -0.125f}, {-0.375f, 0.125f}, {0.125f, 0.375f}}};
     /// The render target of the second draws (General layout).
-    [[nodiscard]] vk::ImageView Target() const noexcept {
-        return *middle.view;
+    [[nodiscard]] vk::ImageView Target(u32 sample) const noexcept {
+        return *(sample ? more[sample - 1] : middle).view;
     }
     /// That of the effects Place() does not know, besides.
     [[nodiscard]] vk::ImageView Unplaced() noexcept {
@@ -103,6 +109,7 @@ public:
         vk::UniqueImageView view;
     };
     Picture middle;
+    std::array<Picture, Samples.size() - 1> more; ///< its other samples
     Picture backdrop;             ///< `middle` before its effects
     Picture middle_depth;         ///< General layout
     Picture middle_copy;          ///< likewise, of the game's copy

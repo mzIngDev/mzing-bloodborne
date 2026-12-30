@@ -880,7 +880,7 @@ void Rasterizer::KeepEffectDraw(const GraphicsPipeline* pipeline, const RenderSt
     }
     const auto placed = effect_middle->Place({vs, ps ? ps->pgm_hash : 0, std::bit_cast<u32>(regs.blend_control[0])},
                                              {guest.data(), guest.size()}, range->first, range->count,
-                                             camera_motion->SceneView());
+                                             camera_motion->SceneView(), !is_indexed);
     if (!placed) {
         return;
     }
@@ -889,10 +889,11 @@ void Rasterizer::KeepEffectDraw(const GraphicsPipeline* pipeline, const RenderSt
         const u64 at = guest[i].base_address - base;
         v.host_buffers[i] = placed->buffer;
         v.host_offsets[i] = placed->offset + at;
-        v.host_sizes[i] = bytes - at;
+        v.host_sizes[i] = bytes + u64(placed->more) * stride - at;
     }
     d.placed = true;
     d.args.firstVertex -= range->first; // the copy starts at the first vertex drawn
+    d.args.vertexCount += placed->more;
 }
 
 bool Rasterizer::PlaceMesh(EffectDraw& d, const GraphicsPipeline* pipeline) {
@@ -950,7 +951,7 @@ void Rasterizer::DrawEffectsInTheMiddle() {
     const DynamicState live = dynamic;
     scheduler.EndRendering();
     effect_middle->MoveCopy();
-    const auto draw = [&](EffectDraw& d, vk::ImageView target, bool tested) {
+    const auto draw = [&](EffectDraw& d, vk::ImageView target, bool tested, std::array<float, 2> moved) {
         RenderState state = d.state;
         state.color_attachments[0].image_view = target;
         state.color_attachments[0].image_layout = vk::ImageLayout::eGeneral;
@@ -965,6 +966,12 @@ void Rasterizer::DrawEffectsInTheMiddle() {
             depth.image_layout = vk::ImageLayout::eGeneral;
         }
         dynamic = d.dynamic;
+        auto viewports = dynamic.CurrentViewports();
+        for (auto& viewport : viewports) {
+            viewport.x += moved[0];
+            viewport.y += moved[1];
+        }
+        dynamic.SetViewports(viewports);
         if (!tested) {
             dynamic.SetDepthTestEnabled(false);
         }
@@ -998,13 +1005,15 @@ void Rasterizer::DrawEffectsInTheMiddle() {
         });
     };
     const std::span draws{effect_draws.data(), count};
-    for (EffectDraw& d : draws) {
-        draw(d, effect_middle->Target(), true);
+    for (u32 i = 0; i < EffectMiddle::Samples.size(); ++i) {
+        for (EffectDraw& d : draws) {
+            draw(d, effect_middle->Target(i), true, EffectMiddle::Samples[i]);
+        }
     }
     for (EffectDraw& d : draws) {
         if (!d.placed) {
             // What hides them half way is not what hides them in either frame.
-            draw(d, effect_middle->Unplaced(), false);
+            draw(d, effect_middle->Unplaced(), false, {});
         }
     }
     scheduler.EndRendering();

@@ -62,9 +62,10 @@ void EffectMiddle::OnFrameStart() {
         return;
     }
     const double at = BbFrameRate::EffectClock();
-    history.NextFrame(at > 0.0 ? at - effects_at : 1.0);
+    const double since = at > 0.0 ? at - effects_at : 1.0;
+    history.NextFrame(since);
     effects_at = at;
-    constants.NextFrame();
+    constants.NextFrame(since);
     // The GPU still reads this slot (over three frames behind): this frame goes without.
     slot_free = scheduler.IsFree(ticks[frame % Slots]);
 }
@@ -104,7 +105,7 @@ bool EffectMiddle::Begin(const Source& scene, const Depth& depth, std::array<flo
         depth_format = depth.format;
         const auto color = vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eSampled |
                            vk::ImageUsageFlagBits::eTransferDst | vk::ImageUsageFlagBits::eTransferSrc;
-        for (Picture* picture : {&middle, &backdrop}) {
+        for (Picture* picture : {&middle, &backdrop, &more[0], &more[1], &more[2]}) {
             Create(*picture, vk::Format::eR16G16B16A16Sfloat, color, vk::ImageAspectFlagBits::eColor);
         }
         scenes.clear();
@@ -161,7 +162,8 @@ bool EffectMiddle::Begin(const Source& scene, const Depth& depth, std::array<flo
     DrawBackdrop({{}, depth.view, vk::ImageLayout::eGeneral}, &Scene::depth, middle_depth, true,
                  step && before.frame + step == frame ? &before : nullptr);
     Barrier(middle, Color, true);
-    Copy({vk::Image(middle.image), vk::ImageLayout::eGeneral, w, h}, {vk::Image(backdrop.image)});
+    Copy({vk::Image(middle.image), vk::ImageLayout::eGeneral, w, h}, 
+         {vk::Image(backdrop.image), vk::Image(more[0].image), vk::Image(more[1].image), vk::Image(more[2].image)});
     ticks[frame % Slots] = scheduler.CurrentTick();
     begun = complete = true;
     return true;
@@ -378,7 +380,7 @@ void EffectMiddle::Copy(const Source& from, std::initializer_list<vk::Image> to)
 std::optional<EffectMiddle::Vertices> EffectMiddle::Place(const Effects::History::Key& key,
                                                           std::span<const Gcn::Buffer> streams,
                                                           u32 first, u32 count,
-                                                          const Effects::Affine& view) {
+                                                          const Effects::Affine& view, bool with_more) {
     if (streams.empty() || !count) {
         return std::nullopt;
     }
@@ -399,9 +401,15 @@ std::optional<EffectMiddle::Vertices> EffectMiddle::Place(const Effects::History
     history.Middle(key, *layout, reinterpret_cast<const u32*>(base + u64(first) * layout->stride),
                    count, view, staging.data());
     std::memcpy(mapped + at, staging.data(), bytes);
-    used += (bytes + 63) & ~vk::DeviceSize{63};
+    const auto leaving = history.Leaving();
+    const bool room = with_more && used + bytes + leaving.size_bytes() <= SlotBytes;
+    if (room) {
+        std::memcpy(mapped + at + bytes, leaving.data(), leaving.size_bytes());
+    }
+    const u32 more = room ? u32(leaving.size_bytes() / layout->stride) : 0;
+    used += (bytes + more * layout->stride + 63) & ~vk::DeviceSize{63};
     ticks[frame % Slots] = scheduler.CurrentTick();
-    return Vertices{buffer, at, base + u64(first) * layout->stride};
+    return Vertices{buffer, at, base + u64(first) * layout->stride, more};
 }
 
 bool EffectMiddle::PlaceMesh(Effects::Constants::Key key, std::span<const Block> blocks) {

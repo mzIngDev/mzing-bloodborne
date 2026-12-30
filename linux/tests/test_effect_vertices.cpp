@@ -207,6 +207,7 @@ int main() {
         const auto out = Middle(Cards, old, now, 3);
         for (u32 i = 0; i < 4; ++i) {
             assert(Near(out[i * layout.stride / 4 + layout.matrix + 3], 0.6f));
+            assert(out[i * layout.stride / 4 + layout.color] >> 24 == (i < 3 ? 0xff : 0x7f)); // half there
         }
     }
     { // Bolts around a weapon: told apart by how each is turned, whatever the bone after it holds.
@@ -224,6 +225,44 @@ int main() {
         turned(0.0f, 1.0f), turned(2.0f, 50.0f);
         constants.NextFrame();
         assert(std::abs(turned(2.2f, 1.0f) - 2.1f) < 0.01f && std::abs(turned(0.2f, 50.0f) - 0.1f) < 0.01f);
+    }
+    { // What is gone in this frame is half there in the middle, and goes with what held it.
+        const Layout& layout = *FindLayout(Cards);
+        const u32 words = layout.stride / 4;
+        std::vector<u32> old, now;
+        for (float size : {0.5f, 9.0f, 1.0f, 2.0f}) {
+            Card(old, layout, 0.0f, 5.0f, size, 0xff102030);
+        }
+        for (float size : {0.5f, 1.0f, 2.0f}) {
+            Card(now, layout, 1.2f, 5.0f, size, 0xff102030);
+        }
+        std::vector<u32> out(old.size());
+        History history;
+        history.NextFrame();
+        history.Middle({Cards, 1, 2}, layout, old.data(), 4, Still, out.data());
+        assert(history.Leaving().empty());
+        history.NextFrame();
+        assert(history.Middle({Cards, 1, 2}, layout, now.data(), 3, Still, out.data()) == 3);
+        const auto leaving = history.Leaving();
+        assert(leaving.size() == words && Near(leaving[layout.matrix + 3], 0.6f));
+        assert(Near(leaving[layout.size], 9.0f) && leaving[layout.color] == 0x7f102030);
+        history.NextFrame();
+        history.Middle({Cards, 1, 2}, layout, now.data(), 3, Still, out.data());
+        assert(history.Leaving().empty());
+    }
+    { // A bolt shows one of eight pictures: the one between, from the last one to the first too.
+        Constants constants;
+        const Constants::Key key{1, 2, 3, 4, 13, 0};
+        const auto shown = [&](float picture) {
+            u32 words[13]{W(1.0f), 0, 0, 0, 0, W(1.0f), 0, 0, 0, 0, W(1.0f), 0, W(picture)};
+            constants.NextFrame();
+            constants.Middle(key, words);
+            return F(words[12]);
+        };
+        shown(0.125f);
+        assert(shown(0.375f) == 0.25f && shown(0.875f) == 0.625f && shown(0.125f) == 0.0f);
+        const float one_on = shown(0.25f);
+        assert(one_on == 0.125f || one_on == 0.25f);
     }
     { // An ember that is gone is not taken for another one far away.
         std::vector<u32> old{W(0.0f), W(0.0f), W(10.0f), W(1.0f), 0}, now{W(9.0f), W(0.0f), W(10.0f), W(1.0f), 0};

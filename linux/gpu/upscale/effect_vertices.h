@@ -11,7 +11,9 @@
 #include <cmath>
 #include <cstring>
 #include <limits>
+#include <optional>
 #include <span>
+#include <tuple>
 #include <vector>
 
 #include "common/types.h"
@@ -88,6 +90,53 @@ inline Point Transform(const Affine& m, Point p) {
             m[8] * p.x + m[9] * p.y + m[10] * p.z + m[11]};
 }
 
+/// What changes at a steady rate, a few frames apart (the picture of a bolt, the point a ribbon
+/// starts at): how it is in the middle follows from when it changed before. Frames since it
+/// was first seen.
+/// shortcut: a steady frame rate too; with a clock in here if it is ever seen to be off.
+struct Steady {
+    static constexpr u32 Kept = 8;
+    /// After `from`, at `to` at the latest.
+    struct Change {
+        double from, to;
+    };
+    u32 count = 0;
+    std::array<Change, Kept> changes{};
+
+    /// It changed between the other frame and this one (`now`: their times). Had it half way?
+    bool Next(Change now) {
+        if (count == Kept) {
+            std::rotate(changes.begin(), changes.begin() + 1, changes.end());
+            --count;
+        }
+        changes[count++] = now;
+        const u32 last = count - 1;
+        if (!last) {
+            return true; // one change tells nothing yet
+        }
+        // The mean of the rates and times that fit them all.
+        double weight = 0.0, sum = 0.0;
+        const double shortest = now.from - changes[0].to, longest = now.to - changes[0].from;
+        for (u32 k = 0; k <= 32; ++k) {
+            const double each = std::lerp(shortest, longest, k / 32.0) / last;
+            double from = now.from, to = now.to;
+            for (u32 i = 0; i < last; ++i) {
+                from = std::max(from, changes[i].from + each * (last - i));
+                to = std::min(to, changes[i].to + each * (last - i));
+            }
+            if (from < to) {
+                weight += to - from;
+                sum += 0.5 * (from + to) * (to - from);
+            }
+        }
+        if (weight == 0.0) { // not steady: from here on
+            changes[0] = now;
+            count = 1;
+        }
+        return sum < 0.5 * (now.from + now.to) * weight;
+    }
+};
+
 class History {
 public:
     struct Key {
@@ -121,6 +170,7 @@ public:
     u32 Middle(const Key& key, const Layout& layout, const u32* vertices, u32 count,
                const Affine& view, u32* out) {
         const u32 words = layout.stride / 4;
+        leaving.clear();
         Frame& now = frames.front();
         const Draw draw{key, u32(now.words.size()), count, view, false};
         now.draws.push_back(draw);
@@ -204,63 +254,43 @@ public:
                 Bend(layout, vertices + i * words, old, &before.moved[at], &now.moved[draw.first + i * words],
                      out + i * words);
             } else { // just born: with what holds it
-                const u32 at = i * words + (layout.matrix >= 0 ? u32(layout.matrix) + 3 : 0);
-                const u32 next = layout.matrix >= 0 ? 4 : 1;
-                out[at] = Word(Float(out[at]) - 0.5f * way.x);
-                out[at + next] = Word(Float(out[at + next]) - 0.5f * way.y);
-                out[at + 2 * next] = Word(Float(out[at + 2 * next]) - 0.5f * way.z);
+                Move(layout, out + i * words, way, -0.5f);
+                if (!before.draws.empty()) {
+                    // In the middle it was there or not: half of it errs least (measured: 0.3 to 0.6).
+                    HalfThere(out[i * words + layout.color]);
+                }
+            }
+        }
+        const bool corners = layout.matrix < 0 && layout.tile >= 0; // four vertices each
+        if (other && !corners) {
+            kept.assign(other->count, false);
+            for (const s32 i : match) {
+                if (i >= 0) {
+                    kept[i] = true;
+                }
+            }
+            for (u32 i = 0; i < other->count; ++i) {
+                if (kept[i]) {
+                    continue;
+                }
+                const u32* old = &before.words[other->first + i * words];
+                const size_t at = leaving.size();
+                leaving.insert(leaving.end(), old, old + words);
+                Mix(layout, old, old, old_view, view, inverse, Transform(view, Read(layout, old, view).world),
+                    &leaving[at]);
+                Move(layout, &leaving[at], way, 0.5f);
+                HalfThere(leaving[at + layout.color]);
             }
         }
         return found;
     }
+    /// The particles of the last draw's other frame that are gone in this one, as they are in the
+    /// middle: to be drawn after its own. In the same layout.
+    std::span<const u32> Leaving() const {
+        return leaving;
+    }
 
 private:
-    /// What changes at a steady rate, a few frames apart (the picture of a bolt, the point a ribbon
-    /// starts at): how it is in the middle follows from when it changed before. Frames since it
-    /// was first seen.
-    /// shortcut: a steady frame rate too; with a clock in here if it is ever seen to be off.
-    struct Steady {
-        static constexpr u32 Kept = 8;
-        /// After `from`, at `to` at the latest.
-        struct Change {
-            double from, to;
-        };
-        u32 count = 0;
-        std::array<Change, Kept> changes{};
-
-        /// It changed between the other frame and this one (`now`: their times). Had it half way?
-        bool Next(Change now) {
-            if (count == Kept) {
-                std::rotate(changes.begin(), changes.begin() + 1, changes.end());
-                --count;
-            }
-            changes[count++] = now;
-            const u32 last = count - 1;
-            if (!last) {
-                return true; // one change tells nothing yet
-            }
-            // The mean of the rates and times that fit them all.
-            double weight = 0.0, sum = 0.0;
-            const double shortest = now.from - changes[0].to, longest = now.to - changes[0].from;
-            for (u32 k = 0; k <= 32; ++k) {
-                const double each = std::lerp(shortest, longest, k / 32.0) / last;
-                double from = now.from, to = now.to;
-                for (u32 i = 0; i < last; ++i) {
-                    from = std::max(from, changes[i].from + each * (last - i));
-                    to = std::min(to, changes[i].to + each * (last - i));
-                }
-                if (from < to) {
-                    weight += to - from;
-                    sum += 0.5 * (from + to) * (to - from);
-                }
-            }
-            if (weight == 0.0) { // not steady: from here on
-                changes[0] = now;
-                count = 1;
-            }
-            return sum < 0.5 * (now.from + now.to) * weight;
-        }
-    };
     struct Draw {
         Key key;
         u32 first, count;
@@ -326,6 +356,15 @@ private:
         const float on = next[0] + wide;
         return on < 1.0f ? now[1] == next[1] && std::abs(now[0] - on) < 0.1f * wide
                          : now[1] > next[1] && now[0] < wide;
+    }
+    static void Move(const Layout& layout, u32* v, const Point& way, float part) {
+        const u32 at = layout.matrix >= 0 ? u32(layout.matrix) + 3 : 0, next = layout.matrix >= 0 ? 4 : 1;
+        v[at] = Word(Float(v[at]) + part * way.x);
+        v[at + next] = Word(Float(v[at + next]) + part * way.y);
+        v[at + 2 * next] = Word(Float(v[at + 2 * next]) + part * way.z);
+    }
+    static void HalfThere(u32& color) {
+        color = (color & 0xffffff) | (color >> 25 << 24);
     }
     static Particle Gone(Particle p, const Point& way) {
         p.world = {p.world.x + way.x, p.world.y + way.y, p.world.z + way.z};
@@ -601,6 +640,8 @@ private:
     std::vector<Key> held_kinds; ///< ribbons seen to start at points that stay
     std::vector<Particle> places, old_places;
     std::vector<s32> match;
+    std::vector<bool> kept;
+    std::vector<u32> leaving;
     std::vector<float> cost;
 };
 
@@ -617,9 +658,12 @@ public:
     };
     explicit Constants(u32 step = 1) : frames(step + 1) {}
 
-    void NextFrame() {
+    /// `time`: the effects' own, since the frame before (any unit).
+    void NextFrame(double time = 1.0) {
+        const double at = frames[0].at + time;
         std::rotate(frames.begin(), frames.end() - 1, frames.end());
         frames[0] = {};
+        frames[0].at = at;
     }
     void Clear() {
         std::ranges::fill(frames, Frame{});
@@ -629,6 +673,12 @@ public:
         Frame& now = frames.front();
         now.draws.push_back({key, u32(now.words.size()), false});
         now.words.insert(now.words.end(), words, words + key.words);
+        for (float& grid = Grid(key); const u32 word : std::span{words, key.words}) {
+            const float x = Float(word);
+            while (InSheet(x) && x * grid != std::floor(x * grid)) {
+                grid *= 2.0f;
+            }
+        }
         Frame& before = frames.back();
         Draw* other = nullptr;
         // Of several alike, the nearest. Each number counts for its own size: a light that flickers is
@@ -654,10 +704,25 @@ public:
             return false;
         }
         other->used = true;
+        Draw& mine = now.draws.back();
+        mine.picture = other->picture;
+        std::optional<bool> changed; // half way it already was this frame's
         for (u32 i = 0; i < key.words; ++i) {
             const u32 old = before.words[other->first + i];
             const float a = Float(words[i]), b = Float(old);
-            if (words[i] != old && std::isfinite(a) && std::isfinite(b)) {
+            if (words[i] != old && InSheet(a) && InSheet(b)) {
+                // Which picture of a sheet it shows (a bolt has eight): the one between, no mean.
+                const float grid = Grid(key), ahead = Ahead(a, b, grid);
+                if (!changed) {
+                    changed = mine.picture.Next({before.at, now.at});
+                }
+                float half = *changed ? a : b;
+                if (ahead > 1.0f && ahead <= 4.0f) {
+                    half = b + std::floor(0.5f * (ahead + (*changed ? 1.0f : 0.0f))) / grid;
+                    half -= std::floor(half);
+                }
+                std::memcpy(&words[i], &half, 4);
+            } else if (words[i] != old && std::isfinite(a) && std::isfinite(b)) {
                 const float mean = 0.5f * a + 0.5f * b;
                 std::memcpy(&words[i], &mean, 4);
             }
@@ -666,6 +731,23 @@ public:
     }
 
 private:
+    /// A place in a sheet of pictures: its sides have 2, 4, 8 or 16.
+    static bool InSheet(float x) {
+        return x >= 0.0f && x < 1.0f && x * 16.0f == std::floor(x * 16.0f);
+    }
+    /// So many pictures from `b` on to `a`, and from the last one to the first.
+    static float Ahead(float a, float b, float grid) {
+        return (a - b) * grid + (a < b ? grid : 0.0f);
+    }
+    /// How many pictures a side of its sheet has, as far as seen.
+    float& Grid(const Key& key) {
+        for (auto& [vertex, pixel, grid] : grids) {
+            if (vertex == key.vertex_shader && pixel == key.pixel_shader) {
+                return grid;
+            }
+        }
+        return std::get<2>(grids.emplace_back(key.vertex_shader, key.pixel_shader, 2.0f));
+    }
     static float Float(u32 word) {
         float f;
         std::memcpy(&f, &word, 4);
@@ -689,12 +771,15 @@ private:
         Key key;
         u32 first;
         bool used;
+        Steady picture{};
     };
     struct Frame {
+        double at = 0.0;
         std::vector<Draw> draws;
         std::vector<u32> words;
     };
     std::vector<Frame> frames; ///< this one first
+    std::vector<std::tuple<u64, u64, float>> grids;
 };
 
 } // namespace Vulkan::Effects
