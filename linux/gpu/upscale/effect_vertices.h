@@ -465,6 +465,7 @@ private:
         Draw* other = nullptr;
         const float far_off = std::max(std::abs(Transform(draw.view, place(strip, 0)).z), 0.1f);
         float least = 0.3f * far_off;
+        bool goes_on = false;
         for (Draw& d : before.draws) {
             if (d.used || !(d.key == draw.key) || d.count != count) {
                 continue;
@@ -491,9 +492,12 @@ private:
             if (kept) {
                 apart = off / float(kept);
             }
-            if (apart < least) {
+            // One that shares a stretch of its path before any that is only near.
+            const bool first = kept && !goes_on && apart < 0.3f * far_off;
+            if (first || (apart < least && (kept || !goes_on))) {
                 least = apart;
                 other = &d;
+                goes_on = kept != 0;
             }
         }
         if (!other) {
@@ -529,7 +533,7 @@ private:
             held_kinds.push_back(draw.key); // the next ones of its kind from their first frame
         }
         // Its points are those of the ribbon that starts where the middle's does.
-        const u32* like = leap >= least_leap && !now.start.Next(since, 1) ? old : strip;
+        const u32* like = leap >= least_leap && !now.start.Next(since, 1, &leaps.Of(draw.key)) ? old : strip;
         // What its end does, along the arc it swings.
         const auto bend = [&](u32 k) {
             const float to = Float(strip[k]) - Float(old[k]);
@@ -537,6 +541,11 @@ private:
             return Bent(before.moved[other->first + k], to);
         };
         const float end_at = 0.5f * (end(old) + end(strip)) + bend((count - 1) * words + path);
+        const Affine inverse = InverseRigid(draw.view);
+        Affine half_way;
+        for (u32 k = 0; k < 12; ++k) {
+            half_way[k] = 0.5f * (draw.view[k] + other->view[k]);
+        }
         const bool shared = Float(strip[path]) < end(old) && Float(old[path]) < end(strip);
         for (u32 i = 0; i < count; ++i) {
             const Point a = place(old, i), b = place(strip, i);
@@ -562,6 +571,7 @@ private:
                 const float t = from_start * from_start * from_start * from_start;
                 p = {on.x + t * (p.x - on.x), on.y + t * (p.y - on.y), on.z + t * (p.z - on.z)};
             }
+            p = Transform(inverse, Transform(half_way, p)); // seen from half way too
             u32* to = out + i * words;
             to[0] = Word(p.x);
             to[1] = Word(p.y);
@@ -695,6 +705,7 @@ private:
 
     std::vector<Frame> frames; ///< this one first
     KindRates rates; ///< of the pictures of ribbons
+    KindRates leaps; ///< of their starts
     std::vector<Key> held_kinds; ///< ribbons seen to start at points that stay
     std::vector<Particle> places, old_places;
     std::vector<s32> match;
