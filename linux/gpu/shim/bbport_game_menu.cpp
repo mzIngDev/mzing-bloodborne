@@ -158,16 +158,20 @@ std::u16string Utf16(const char* utf8) {
     }
     return out;
 }
-/// The game's font has no Chinese characters: its pages stay in English there.
+/// The game's font (one per game language) has the characters of its own language and the European
+/// ones; Chinese and Korean only in those games, Arabic in none.
 BbSettings::MenuLanguage InGameFont(BbSettings::MenuLanguage language) {
-    return language == BbSettings::MenuLanguage::ChineseSimplified ? BbSettings::MenuLanguage::English
-                                                                   : language;
+    using BbSettings::MenuLanguage;
+    return language == MenuLanguage::ChineseSimplified || language == MenuLanguage::Korean ||
+                   language == MenuLanguage::Arabic
+               ? MenuLanguage::English
+               : language;
 }
 u32 AddText(const char* english, const char* russian) {
     Text text;
     for (int l = 0; l < Languages; ++l) {
         text.languages[l] =
-            Utf16(BbSettings::MenuTextIn(InGameFont(BbSettings::MenuLanguage(l)), english, russian));
+            Utf16(BbSettings::MenuTextIn(BbSettings::MenuLanguage(l), english, russian));
     }
     texts.push_back(std::move(text));
     return IdBase + u32(texts.size() - 1);
@@ -192,7 +196,9 @@ BbSettings::MenuLanguage LanguageOfTheGame() {
                 {"ruru", MenuLanguage::Russian}, {"eses", MenuLanguage::Spanish},
                 {"esar", MenuLanguage::Spanish}, {"itit", MenuLanguage::Italian},
                 {"frfr", MenuLanguage::French},  {"dede", MenuLanguage::German},
-                {"ptbr", MenuLanguage::PortugueseBrazil},
+                {"ptbr", MenuLanguage::PortugueseBrazil}, {"plpl", MenuLanguage::Polish},
+                {"trtr", MenuLanguage::Turkish}, {"jajp", MenuLanguage::Japanese},
+                {"kokr", MenuLanguage::Korean},  {"zhcn", MenuLanguage::ChineseSimplified},
             };
             if (!chosen.empty() && chosen != "auto") {
                 for (const auto& [code, language] : codes) {
@@ -208,21 +214,32 @@ BbSettings::MenuLanguage LanguageOfTheGame() {
     } else {
         for (const char* key : {"LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"}) {
             if (const char* locale = std::getenv(key); locale && *locale) {
-                const MenuLanguage l = BbSettings::MenuLanguageFromCode(locale);
-                return l == MenuLanguage::PortugueseBrazil || l == MenuLanguage::ChineseSimplified
-                           ? MenuLanguage::English
-                           : l;
+                // The locales the runtime maps (runtime_services.c, language()).
+                switch (const MenuLanguage l = BbSettings::MenuLanguageFromCode(locale)) {
+                case MenuLanguage::PortugueseBrazil:
+                case MenuLanguage::ChineseSimplified:
+                case MenuLanguage::Polish:
+                case MenuLanguage::Turkish:
+                case MenuLanguage::Korean:
+                case MenuLanguage::Arabic: return MenuLanguage::English;
+                default: return l;
+                }
             }
         }
     }
     switch (id) {
+    case 0: return MenuLanguage::Japanese;
     case 2: return MenuLanguage::French;
     case 3:
     case 20: return MenuLanguage::Spanish; // Spain, Latin America
     case 4: return MenuLanguage::German;
     case 5: return MenuLanguage::Italian;
     case 8: return MenuLanguage::Russian;
+    case 9: return MenuLanguage::Korean;
+    case 11: return MenuLanguage::ChineseSimplified;
+    case 16: return MenuLanguage::Polish;
     case 17: return MenuLanguage::PortugueseBrazil;
+    case 19: return MenuLanguage::Turkish;
     default: return MenuLanguage::English;
     }
 }
@@ -260,7 +277,7 @@ void Store16(char16_t (&out)[DynamicLength], const char* utf8) {
 template <typename F> void SetDynamic(u32 id, F text) {
     DynamicText& t = dynamic_texts[id - DynamicBase];
     for (int l = 0; l < Languages; ++l) {
-        Store16(t.languages[l], text(InGameFont(BbSettings::MenuLanguage(l))).c_str());
+        Store16(t.languages[l], text(BbSettings::MenuLanguage(l)).c_str());
     }
 }
 

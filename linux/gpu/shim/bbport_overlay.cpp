@@ -148,6 +148,12 @@ constexpr OskExtraRow OskExtras[] = {
     {12, {{"Á", "Â", "Ã", "À", "Ç", "É", "Ê", "Í", "Ó", "Ô", "Õ", "Ú"},
           {"á", "â", "ã", "à", "ç", "é", "ê", "í", "ó", "ô", "õ", "ú"}}},         // Portuguese
     {0, {}},                                                                      // Chinese
+    {9, {{"Ą", "Ć", "Ę", "Ł", "Ń", "Ó", "Ś", "Ź", "Ż"},
+         {"ą", "ć", "ę", "ł", "ń", "ó", "ś", "ź", "ż"}}},                         // Polish
+    {6, {{"Ç", "Ğ", "İ", "Ö", "Ş", "Ü"}, {"ç", "ğ", "ı", "ö", "ş", "ü"}}},       // Turkish
+    {0, {}},                                                                      // Japanese
+    {0, {}},                                                                      // Korean
+    {0, {}},                                                                      // Arabic
 };
 static_assert(std::size(OskExtras) == size_t(BbSettings::MenuLanguage::Count));
 enum OskAction { OskCaps, OskSpace, OskBackspace, OskClear, OskConfirm, OskCancel, OskActions };
@@ -326,48 +332,68 @@ std::string FpsText() {
     return text;
 }
 
-// bbport: the menu's own font has no Chinese characters. The first time the menu opens or speaks
-// Simplified Chinese, a system font for it is merged into that font: BB_CJK_FONT (a file), else
-// fontconfig's choice for zh-cn (Noto Sans CJK, WenQuanYi...). ImGui 1.92 rasterizes glyphs as
-// they are drawn, so the font costs memory for its file, not a texture of every character.
-// Without such a font the Chinese texts show as boxes, and the log says why.
-void LoadCjkFont() {
-    std::string path;
-    int index = 0;
-    if (const char* file = bb_env("BB_CJK_FONT"); file && *file) {
-        path = file;
-    } else if (FILE* pipe = popen("fc-match -f '%{file}|%{index}|%{lang}' 'sans-serif:lang=zh-cn' "
-                                  "2>/dev/null",
-                                  "r")) {
-        std::string out;
-        char buffer[4096];
-        for (size_t n; (n = std::fread(buffer, 1, sizeof(buffer), pipe)) > 0;) {
-            out.append(buffer, n);
-        }
-        pclose(pipe);
-        // file|index|lang|lang|...: fontconfig answers with some font even when none has
-        // Chinese, so its languages must list zh-cn.
-        const size_t first = out.find('|');
-        const size_t second = first == std::string::npos ? first : out.find('|', first + 1);
-        if (second != std::string::npos && (out + "|").find("|zh-cn|", second) != std::string::npos) {
-            path = out.substr(0, first);
-            index = std::atoi(out.c_str() + first + 1);
-        }
+/// The fontconfig code of a language whose characters the menu's own font lacks; null: it has them.
+const char* CjkCode(BbSettings::MenuLanguage language) {
+    switch (language) {
+    case BbSettings::MenuLanguage::ChineseSimplified: return "zh-cn";
+    case BbSettings::MenuLanguage::Japanese: return "ja";
+    case BbSettings::MenuLanguage::Korean: return "ko";
+    default: return nullptr;
     }
-    if (path.empty()) {
-        std::printf("Overlay: no font with Chinese characters found (install Noto Sans CJK or "
-                    "WenQuanYi, or set BB_CJK_FONT to a font file)\n");
+}
+
+// bbport: the menu's own font has no Chinese, Japanese or Korean characters. The first time the
+// menu opens or speaks one of them, system fonts are merged into that font, the menu language's
+// first: BB_CJK_FONT (a file), else fontconfig's choices (Noto Sans CJK, WenQuanYi...). ImGui
+// 1.92 rasterizes glyphs as they are drawn, so a font costs memory for its file, not a texture of
+// every character. Without such a font those texts show as boxes, and the log says why.
+void LoadCjkFonts() {
+    std::vector<std::string> loaded;
+    const auto load = [&](const std::string& path, int index, const char* code) {
+        if (std::find(loaded.begin(), loaded.end(), path) != loaded.end()) {
+            return; // one file often has the three
+        }
+        loaded.push_back(path);
+        ImGuiIO& io = ImGui::GetIO();
+        ImFontConfig config;
+        config.MergeMode = true;
+        config.FontNo = index;
+        config.DstFont = io.Fonts->Fonts[0];
+        std::printf(io.Fonts->AddFontFromFileTTF(path.c_str(), 18.0f, &config)
+                        ? "Overlay: %s characters from %s\n"
+                        : "Overlay: %s: could not load the font %s\n",
+                    code, path.c_str());
+    };
+    if (const char* file = bb_env("BB_CJK_FONT"); file && *file) {
+        load(file, 0, "CJK");
         return;
     }
-    ImGuiIO& io = ImGui::GetIO();
-    ImFontConfig config;
-    config.MergeMode = true;
-    config.FontNo = index;
-    config.DstFont = io.Fonts->Fonts[0];
-    if (io.Fonts->AddFontFromFileTTF(path.c_str(), 18.0f, &config)) {
-        std::printf("Overlay: Chinese characters from %s\n", path.c_str());
-    } else {
-        std::printf("Overlay: could not load the font %s\n", path.c_str());
+    std::vector<const char*> codes{"zh-cn", "ja", "ko"};
+    if (const char* own = CjkCode(BbSettings::Get().menu_language)) {
+        std::stable_partition(codes.begin(), codes.end(), [&](const char* c) { return !std::strcmp(c, own); });
+    }
+    for (const char* code : codes) {
+        const std::string command =
+            std::string("fc-match -f '%{file}|%{index}|%{lang}' 'sans-serif:lang=") + code + "' 2>/dev/null";
+        std::string out;
+        if (FILE* pipe = popen(command.c_str(), "r")) {
+            char buffer[4096];
+            for (size_t n; (n = std::fread(buffer, 1, sizeof(buffer), pipe)) > 0;) {
+                out.append(buffer, n);
+            }
+            pclose(pipe);
+        }
+        // file|index|lang|lang|...: fontconfig answers with some font even when none has the
+        // language, so the font's languages must list it.
+        const size_t first = out.find('|');
+        const size_t second = first == std::string::npos ? first : out.find('|', first + 1);
+        if (second != std::string::npos &&
+            (out + "|").find("|" + std::string(code) + "|", second) != std::string::npos) {
+            load(out.substr(0, first), std::atoi(out.c_str() + first + 1), code);
+        } else {
+            std::printf("Overlay: no font with %s characters found (install Noto Sans CJK, or set "
+                        "BB_CJK_FONT to a font file)\n", code);
+        }
     }
 }
 
@@ -1548,11 +1574,11 @@ void Render(vk::CommandBuffer cmdbuf, vk::ImageView view, vk::Extent2D extent) {
     }
 
     static bool cjk_font_tried = false;
-    // Also when the menu opens in another language: its language list names Chinese in Chinese.
+    // Also when the menu opens in another language: its language list names each in its own.
     if (!cjk_font_tried &&
-        (menu_open || BbSettings::Get().menu_language == BbSettings::MenuLanguage::ChineseSimplified)) {
+        (menu_open || CjkCode(BbSettings::Get().menu_language) || CjkCode(BbGameMenu::Language()))) {
         cjk_font_tried = true;
-        LoadCjkFont();
+        LoadCjkFonts();
     }
     ImGui_ImplVulkan_NewFrame();
     ImGui::NewFrame();

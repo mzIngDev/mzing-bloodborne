@@ -56,15 +56,19 @@ enum DebugView : int { DebugNone = 0, DebugReactive = 1, DebugMotion = 2, DebugA
 /// Overlay languages, in the order of the menu's Language selector (Spanish onwards: the Linux
 /// fork's, bbport_menu_i18n.h).
 enum class MenuLanguage {
-    English, Russian, Spanish, Italian, French, German, PortugueseBrazil, ChineseSimplified, Count
+    English, Russian, Spanish, Italian, French, German, PortugueseBrazil, ChineseSimplified,
+    Polish, Turkish, Japanese, Korean, Arabic, Count
 };
 /// bbport.ini / BB_MENU_LANGUAGE codes, indexed by MenuLanguage.
 inline constexpr const char* MenuLanguageCodes[] = {"en", "ru", "es", "it", "fr", "de", "pt_BR",
-                                                    "zh_CN"};
+                                                    "zh_CN", "pl", "tr", "ja", "ko", "ar"};
 /// Each language's own name, for the selector.
 inline constexpr const char* MenuLanguageNames[] = {"English", "Русский", "Español",
                                                     "Italiano", "Français", "Deutsch",
-                                                    "Português (Brasil)", "简体中文"};
+                                                    "Português (Brasil)", "简体中文",
+                                                    "Polski", "Türkçe", "日本語", "한국어",
+                                                    // Arabic's as it is drawn (bbport_arabic.h)
+                                                    "\uFE94\uFEF4\uFE91\uFEAE\uFECC\uFEDF\uFE8D"};
 
 /// Game effects switched by the community patches at start (patches.py EFFECTS): ini key,
 /// menu label, default (the game's own behaviour).
