@@ -390,6 +390,7 @@ struct Fsr4Upscaler::Impl {
         g.depth = {f.depth.image, f.depth.view, f.depth.width, f.depth.height};
         g.motion = {f.motion.image, f.motion.view, f.motion.width, f.motion.height};
         g.output = {f.output.image, f.output.view, f.output.width, f.output.height};
+        g.frame8 = f.frame8;
         g.render_width = f.render_width;
         g.render_height = f.render_height;
         g.ultra_performance = f.preset >= 4;

@@ -100,7 +100,7 @@ bool TemporalUpscaler::UseFsr4() const {
 
 bool TemporalUpscaler::RecordFsr4(vk::CommandBuffer cmdbuf, Fsr4Upscaler::Image color,
                                   Fsr4Upscaler::Image depth, u32 w, u32 h, u32 ow, u32 oh,
-                                  float frame_ms) {
+                                  float frame_ms, vk::ImageView frame8) {
     const auto& settings = BbSettings::Get();
     // Same jitter convention as FSR 3; the menu (or toggle 1 << 26) flips it for tests.
     const float sign =
@@ -111,6 +111,7 @@ bool TemporalUpscaler::RecordFsr4(vk::CommandBuffer cmdbuf, Fsr4Upscaler::Image 
         .depth = depth,
         .motion = {vk::Image(motion_image), *motion_view, w, h, vk::Format::eR16G16Sfloat},
         .output = {vk::Image(output_image), *output_view, ow, oh, vk::Format::eR16G16B16A16Sfloat},
+        .frame8 = frame8,
         .render_width = w,
         .render_height = h,
         .preset = applied_preset,

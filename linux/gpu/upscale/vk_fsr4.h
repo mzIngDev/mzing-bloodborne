@@ -36,6 +36,9 @@ public:
     struct Frame {
         vk::CommandBuffer cmdbuf;
         Image color, depth, motion, output;
+        /// FSR 4.1's replay only: an RGBA8 view that gets the sRGB-encoded result in place of
+        /// `output` (Fsr411::Frame::frame8).
+        vk::ImageView frame8;
         u32 render_width, render_height;
         int preset; ///< BbSettings::Preset
         std::array<float, 2> jitter;

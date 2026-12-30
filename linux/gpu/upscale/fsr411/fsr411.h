@@ -51,6 +51,9 @@ unsigned AvailableModels(const std::string& dir, const Features& features);
 struct Frame {
     VkCommandBuffer cmdbuf = VK_NULL_HANDLE;
     Image color, depth, motion, output; ///< color RGBA16F, depth D32, motion RG16F (render pixels)
+    /// If set, an RGBA8 storage view of the output's size: it gets the result sRGB-encoded and
+    /// `output` stays as it was (sharpening, encoding and 8 bits in one pass).
+    VkImageView frame8 = VK_NULL_HANDLE;
     uint32_t render_width = 0, render_height = 0;
     bool ultra_performance = false; ///< the second model (quality ratio 3)
     float jitter[2] = {};           ///< render pixels, as for FSR 3/4

@@ -236,8 +236,11 @@ private:
                     const Dlss::Resource& depth, u32 w, u32 h, u32 ow, u32 oh, float frame_ms,
                     bool hdr);
     /// Records FSR 4 into output_image; on a permanent failure FSR 3 takes over.
+    /// With frame8 FSR 4.1 writes the finished 8-bit frame there and leaves output_image alone.
     bool RecordFsr4(vk::CommandBuffer cmdbuf, Fsr4Upscaler::Image color, Fsr4Upscaler::Image depth,
-                    u32 w, u32 h, u32 ow, u32 oh, float frame_ms);
+                    u32 w, u32 h, u32 ow, u32 oh, float frame_ms, vk::ImageView frame8 = {});
+    /// The 8-bit UI image as shaders write it.
+    vk::ImageView UiStorageView();
     void RecordTaa(vk::CommandBuffer cmdbuf, vk::ImageView color, vk::ImageView depth);
     /// Sharpness above 1 for FSR 3/4 (their RCAS stops at 1): one more RCAS pass over the target
     /// (output_image, or the 8-bit UI image with ldr) in General layout after the upscaler.

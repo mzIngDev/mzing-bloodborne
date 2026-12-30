@@ -1,0 +1,79 @@
+// SPDX-FileCopyrightText: Copyright 2026 mzing contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+// mzing: what follows FSR 4.1's network, in one pass: its sharpening (RCAS), the encoding back to
+// sRGB (fsr4_color.comp) and the 8-bit frame. As three passes the full-size RGBA16F picture was
+// written twice and read three times. The arithmetic is, operation by operation, that of
+// rcas.spv in AMD's DLL (FidelityFX SDK, MIT license) and of fsr4_color.comp, with the rounding to
+// 16-bit floats that the images in between did: the same picture to the last bit. To be sharpened,
+// the postpass's output is its history, limited (Fetch), so it is not written a second time.
+#version 450
+#extension GL_EXT_samplerless_texture_functions : require
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(binding = 0) uniform texture2D upscaled_tex; // to sharpen: the history; else the postpass's output
+layout(binding = 1) uniform texture2D exposure_tex;
+layout(binding = 2, rgba8) uniform writeonly image2D frame_img;
+layout(push_constant) uniform Params {
+    float sharpness; // RCAS's, linear; below 0: no sharpening
+    float pre_exposure;
+};
+
+float Luma(vec3 c) {
+    return (c.b + c.r) * 0.5 + c.g;
+}
+/// The reciprocal as RCAS approximates it.
+float FastRcp(float x) {
+    const float r = uintBitsToFloat(0x7EF19FFFu - floatBitsToUint(x));
+    return r;
+}
+float RcasWeight(vec3 b, vec3 d, vec3 e, vec3 f, vec3 h) {
+    const float bl = Luma(b), dl = Luma(d), el = Luma(e), fl = Luma(f), hl = Luma(h);
+    const float mean = (((dl + bl) + fl) + hl) * 0.25;
+    const float off = abs(mean - el);
+    const float high = max(max(bl, max(dl, el)), max(fl, hl));
+    const float low = min(min(bl, min(dl, el)), min(fl, hl));
+    const float range = high - low;
+    const float rcp = FastRcp(range);
+    const float noise = 1.0 - clamp((rcp * off) * (2.0 - rcp * range), 0.0, 1.0) * 0.5;
+    const vec3 ring_min = min(min(b, min(d, f)), h), ring_max = max(max(b, max(d, f)), h);
+    const float edge = clamp(el / min(min(bl, min(dl, fl)), hl), 0.0, 1.0);
+    const vec3 hit_max = (1.0 / (ring_min * 4.0 + -4.0)) * (1.0 - ring_max);
+    const vec3 hit_min = -0.0 - (ring_min * edge) * (0.25 / ring_max);
+    const vec3 lobe = max(hit_min, hit_max);
+    return (noise * sharpness) * max(-0.1875, min(max(lobe.r, max(lobe.g, lobe.b)), 0.0));
+}
+/// As an RGBA16F image keeps it on AMD: the last bits cut off. By hand: packHalf2x16 becomes one
+/// instruction with the arithmetic before it and then differs in a few pixels of a million. (What
+/// is too small for a normal 16-bit float ends as 0 in 8 bits either way.)
+vec3 Half(vec3 c) {
+    return uintBitsToFloat(floatBitsToUint(c) & 0xFFFFE000u);
+}
+vec3 ToSrgb(vec3 c) {
+    return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
+}
+
+vec3 Fetch(ivec2 p) {
+    return min(max(texelFetch(upscaled_tex, p, 0).rgb, 0.0), 64000.0);
+}
+
+void main() {
+    const ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(p, imageSize(frame_img)))) {
+        return;
+    }
+    vec3 color = Fetch(p);
+    if (sharpness >= 0.0) {
+        const vec3 b = Fetch(p + ivec2(0, -1));
+        const vec3 d = Fetch(p + ivec2(-1, 0));
+        const vec3 e = color;
+        const vec3 f = Fetch(p + ivec2(1, 0));
+        const vec3 h = Fetch(p + ivec2(0, 1));
+        const float w = RcasWeight(b, d, e, f, h);
+        const float total = w * 4.0 + 1.0;
+        const float rcp = FastRcp(total);
+        const vec3 sum = w * (((d + b) + f) + h) + e;
+        // The network's own encoding (log2) back to light.
+        const vec3 light = max((exp2(((rcp * 12.2887039) * (2.0 - rcp * total)) * sum) + -1.0) * 0.00666666683, 0.0);
+        color = Half(light / (texelFetch(exposure_tex, ivec2(0), 0).r / pre_exposure));
+    }
+    imageStore(frame_img, p, vec4(Half(ToSrgb(clamp(color, 0.0, 1.0))), color.r));
+}

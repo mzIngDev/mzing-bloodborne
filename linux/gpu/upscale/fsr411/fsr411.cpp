@@ -8,6 +8,7 @@
 // and other group counts (Rules).
 
 #include "fsr411.h"
+#include "bbgpu/shaders/fsr411_finish_comp.h"
 #include "shim/bb_env.h"
 
 #include <algorithm>
@@ -303,6 +304,23 @@ bool Reflect(const std::vector<uint32_t>& words, Reflection& out, std::string& e
     return true;
 }
 
+/// Takes the stores to `image` out of a module: an image the caller will not read this frame.
+void DropStores(std::vector<uint32_t>& words, std::string_view image) {
+    uint32_t variable = 0;
+    std::vector<uint32_t> loads;
+    for (size_t i = 5; i < words.size();) {
+        const uint32_t count = words[i] >> 16, op = words[i] & 0xffffu;
+        if (op == 5 && image == reinterpret_cast<const char*>(&words[i + 2])) { // OpName
+            variable = words[i + 1];
+        } else if (op == 61 && variable && words[i + 3] == variable) { // OpLoad
+            loads.push_back(words[i + 2]);
+        } else if (op == 99 && std::find(loads.begin(), loads.end(), words[i + 1]) != loads.end()) {
+            std::fill_n(words.begin() + i, count, 0x10000u); // OpImageWrite: OpNop
+        }
+        i += count;
+    }
+}
+
 } // namespace
 
 bool Built(const std::string& dir, const Rules& r) {
@@ -374,6 +392,8 @@ struct Upscaler::Impl {
         VkPipeline pipeline = VK_NULL_HANDLE;
     };
     std::array<Pass, kPassCount> passes{};
+    /// Frame::frame8: fsr411_finish.comp, and the postpass before its sharpening.
+    Pass finish, postpass_history;
     VkSampler linear_clamp = VK_NULL_HANDLE;
 
     struct Img {
@@ -558,12 +578,17 @@ struct Upscaler::Impl {
     }
 
     void Destroy() {
-        for (Pass& p : passes) {
+        const auto destroy = [&](Pass& p) {
             if (p.pipeline) vkDestroyPipeline(device, p.pipeline, nullptr);
             if (p.layout) vkDestroyPipelineLayout(device, p.layout, nullptr);
             if (p.set_layout) vkDestroyDescriptorSetLayout(device, p.set_layout, nullptr);
             p = {};
+        };
+        for (Pass& p : passes) {
+            destroy(p);
         }
+        destroy(finish);
+        destroy(postpass_history);
         if (linear_clamp) vkDestroySampler(device, linear_clamp, nullptr);
         profile_count = {};
         linear_clamp = VK_NULL_HANDLE;
@@ -579,7 +604,7 @@ struct Upscaler::Impl {
         set.clear();
     }
 
-    bool LoadPass(uint32_t index) {
+    bool LoadPass(uint32_t index, Pass& p, bool history_only = false) {
         std::vector<uint8_t> bytes;
         const char* name = rules->passes[index].name;
         std::string path = dir + "/" + rules->folder + set + "/" + name + ".spv";
@@ -595,7 +620,14 @@ struct Upscaler::Impl {
         }
         std::vector<uint32_t> words(bytes.size() / 4);
         std::memcpy(words.data(), bytes.data(), bytes.size());
-        Pass& p = passes[index];
+        if (history_only) {
+            DropStores(words, "rw_mlsr_output_color");
+        }
+        return MakePass(words, path, p);
+    }
+
+    bool MakePass(const std::vector<uint32_t>& words, const std::string& path, Pass& p,
+                  uint32_t push_bytes = 0) {
         if (!Reflect(words, p.refl, error)) {
             error = path + ": " + error;
             return false;
@@ -619,8 +651,11 @@ struct Upscaler::Impl {
         VkPipelineLayoutCreateInfo lci{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
         lci.setLayoutCount = 1;
         lci.pSetLayouts = &p.set_layout;
+        const VkPushConstantRange push{VK_SHADER_STAGE_COMPUTE_BIT, 0, push_bytes};
+        lci.pushConstantRangeCount = push_bytes ? 1 : 0;
+        lci.pPushConstantRanges = &push;
         VkShaderModuleCreateInfo mci{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
-        mci.codeSize = bytes.size();
+        mci.codeSize = words.size() * 4;
         mci.pCode = words.data();
         VkShaderModule module = VK_NULL_HANDLE;
         if (vkCreateDescriptorSetLayout(device, &sci, nullptr, &p.set_layout) != VK_SUCCESS ||
@@ -674,9 +709,14 @@ struct Upscaler::Impl {
             return false;
         }
         for (uint32_t i = 0; i < rules->pass_count; ++i) {
-            if (!LoadPass(i)) {
+            if (!LoadPass(i, passes[i]) ||
+                (rules->passes[i].kind == Kind::Postpass && !LoadPass(i, postpass_history, true))) {
                 return false;
             }
+        }
+        if (!MakePass({std::begin(FSR411_FINISH_COMP), std::end(FSR411_FINISH_COMP)}, "fsr411_finish",
+                      finish, 2 * sizeof(float))) {
+            return false;
         }
         const std::string weights = dir + "/" + rules->folder + set + "/initializer.bin";
         if (!ReadFile(weights, initializer_data) || initializer_data.size() != rules->initializer_size) {
@@ -885,10 +925,13 @@ struct Upscaler::Impl {
         for (uint32_t index = 0; index < rules->pass_count; ++index) {
             const PassDesc& desc = rules->passes[index];
             const std::string name = desc.name;
-            if ((name == "spd" && !f.auto_exposure) || (name == "rcas" && !f.sharpen)) {
+            const bool finishing = f.frame8 && desc.kind == Kind::Rcas;
+            if ((name == "spd" && !f.auto_exposure) || (name == "rcas" && !f.sharpen && !finishing)) {
                 continue;
             }
-            const Pass& p = passes[index];
+            const Pass& p = finishing ? finish
+                            : f.frame8 && f.sharpen && desc.kind == Kind::Postpass ? postpass_history
+                                                                                   : passes[index];
             std::vector<VkWriteDescriptorSet> writes;
             std::vector<VkDescriptorImageInfo> images;
             std::vector<VkDescriptorBufferInfo> buffers;
@@ -920,7 +963,10 @@ struct Upscaler::Impl {
                 else if (n == "rw_auto_exposure_texture") image(exposure.view);
                 else if (n == "rw_spd_global_atomic") image(spd_atomic.view);
                 else if (n == "rw_autoexp_mip_5") image(spd_mip5.view);
-                else if (n == "rw_mlsr_output_color") image(f.sharpen ? mlsr_output.view : final_output->view);
+                else if (n == "rw_mlsr_output_color") image(f.sharpen || f.frame8 ? mlsr_output.view : final_output->view);
+                else if (n == "upscaled_tex") image(f.sharpen ? history.view : mlsr_output.view);
+                else if (n == "exposure_tex") image(exposure_image.view);
+                else if (n == "frame_img") image(f.frame8);
                 else if (n == "r_rcas_input") image(mlsr_output.view);
                 else if (n == "rw_rcas_output") image(final_output->view);
                 else if (n == "ScratchBuffer") buffer(scratch.buffer, 0, VK_WHOLE_SIZE);
@@ -938,6 +984,10 @@ struct Upscaler::Impl {
             vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, p.pipeline);
             push_descriptors(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, p.layout, 0, uint32_t(writes.size()),
                              writes.data());
+            if (finishing) {
+                const float push[2] = {f.sharpen ? linear : -1.0f, pre_exposure};
+                vkCmdPushConstants(cmd, p.layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(push), push);
+            }
             uint32_t gx = 1, gy = 1;
             switch (desc.kind) {
             case Kind::Spd:
@@ -945,8 +995,8 @@ struct Upscaler::Impl {
                 gy = CeilDiv(rh, 64);
                 break;
             case Kind::Rcas:
-                gx = CeilDiv(aw, 16);
-                gy = CeilDiv(ah, 16);
+                gx = finishing ? CeilDiv(ow, 8) : CeilDiv(aw, 16);
+                gy = finishing ? CeilDiv(oh, 8) : CeilDiv(ah, 16);
                 break;
             case Kind::Prepass:
             case Kind::Postpass:

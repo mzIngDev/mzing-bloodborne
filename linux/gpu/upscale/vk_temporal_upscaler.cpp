@@ -819,6 +819,7 @@ void TemporalUpscaler::RunScaled() {
                 vk::ImageLayout::eUndefined, all, vk::AccessFlagBits2::eNone,
                 vk::ImageLayout::eGeneral, all, rw);
         bool ok4 = true;
+        bool finished = false; // FSR 4.1 wrote the 8-bit frame itself
         if (BbSettings::Get().upscaler == BbSettings::UpscalerTaa) {
             RecordTaa(cmdbuf, color_view, depth_view);
         } else if (spatial) {
@@ -896,10 +897,25 @@ void TemporalUpscaler::RunScaled() {
                 input = {vk::Image(fsr4_linear_image), *fsr4_linear_view, source_width,
                          source_height, vk::Format::eR16G16B16A16Sfloat};
             }
+            // FSR 4.1 with nothing else to do to its picture before the UI: sharpened, encoded
+            // and in 8 bits in one pass, the same bits. BB_FSR411_FINISH=0: in three (A/B).
+            static const bool finish_env = [] {
+                const char* env = bb_env("BB_FSR411_FINISH");
+                return (!env || env[0] != '0') && !bb_env("BB_DUMP_TRIGGER");
+            }();
+            const auto& settings = BbSettings::Get();
+            finished = finish_env && fsr4_linear_frame && BbSettings::IsFsr41(settings.upscaler) &&
+                       !mask_ready && !(settings.sharpen && settings.sharpness > 1.0f) &&
+                       color.info.pixel_format == vk::Format::eR8G8B8A8Unorm;
             ok4 = RecordFsr4(cmdbuf, input,
                             {depth_image, depth_view, source_width, source_height, depth_format},
-                            w, h, ow, oh, frame_ms);
-            if (ok4 && fsr4_linear_frame) {
+                            w, h, ow, oh, frame_ms, finished ? UiStorageView() : vk::ImageView{});
+            if (ok4 && finished) {
+                barrier(vk::Image(ui_image), vk::ImageAspectFlagBits::eColor,
+                        vk::ImageLayout::eGeneral, vk::PipelineStageFlagBits2::eComputeShader,
+                        vk::AccessFlagBits2::eShaderWrite, vk::ImageLayout::eGeneral, all,
+                        color_access | vk::AccessFlagBits2::eMemoryRead);
+            } else if (ok4 && fsr4_linear_frame) {
                 const vk::MemoryBarrier2 upscaled{
                     .srcStageMask = all, .srcAccessMask = vk::AccessFlagBits2::eMemoryWrite,
                     .dstStageMask = vk::PipelineStageFlagBits2::eComputeShader,
@@ -930,7 +946,7 @@ void TemporalUpscaler::RunScaled() {
                 RecordFsr4Reactive(cmdbuf, color_view, w, h, ow, oh);
             }
         }
-        if (ok4) {
+        if (ok4 && !finished) {
             if (BbSettings::Get().upscaler != BbSettings::UpscalerTaa) {
                 ExtraSharpen(vk::Image(output_image), false, ow, oh);
             }
@@ -955,6 +971,8 @@ void TemporalUpscaler::RunScaled() {
                     vk::ImageLayout::eGeneral, vk::PipelineStageFlagBits2::eBlit,
                     vk::AccessFlagBits2::eTransferWrite, vk::ImageLayout::eGeneral,
                     vk::PipelineStageFlagBits2::eColorAttachmentOutput, color_access);
+        }
+        if (ok4) {
             reset = false;
             dispatched_last_frame = true;
             if (const int dump = DumpFrame(); dump >= 0) {

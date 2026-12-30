@@ -155,6 +155,7 @@ add_own_shader(upscale/shaders/fsr1_easu.comp fsr1_easu_comp)
 add_own_shader(upscale/shaders/taa_sharpen.comp taa_sharpen_ldr_comp LDR_OUTPUT=1)
 add_own_shader(upscale/shaders/fsr4_color.comp fsr4_decode_comp)
 add_own_shader(upscale/shaders/fsr4_color.comp fsr4_encode_comp ENCODE=1)
+add_own_shader(upscale/shaders/fsr411_finish.comp fsr411_finish_comp)
 add_own_shader(upscale/shaders/fsr4_reactive.comp fsr4_reactive_comp)
 add_own_shader(upscale/shaders/fg_display_lut.comp fg_display_lut_comp)
 # SMAA 1x for anti_aliasing=smaa (upscale/vk_smaa.cpp; third_party/smaa, MIT).
@@ -458,7 +459,8 @@ target_compile_options(upscaler-support-test PRIVATE -UNDEBUG)
 
 add_executable(fsr4-bench EXCLUDE_FROM_ALL tools/fsr4_bench.cpp
     upscale/fsr411/fsr411.cpp)
-target_include_directories(fsr4-bench PRIVATE . upscale/fsr411)
+target_include_directories(fsr4-bench PRIVATE . upscale/fsr411 ${SHADER_INCLUDE})
+add_dependencies(fsr4-bench host_shaders)
 target_link_libraries(fsr4-bench PRIVATE ffx-vulkan::fsr4-v07-vulkan ffx-vulkan::fsr4-v07-assets Vulkan::Vulkan)
 
 # bbport online module (gpu/bbnet20, libbbnet20.so): built when its libraries are there (shell.nix);

@@ -289,6 +289,14 @@ pass0_post, model passes 1..12 (each followed by `_post`, which clears the tenso
 All of FSR 4.1.1: 1.09 ms at 1080p (1280x720), 4.2 ms at 4K Balanced. In game (4K Balanced)
 the upscaler takes 4.12 ms against 4.32 ms for the accelerated v07.
 
+**One last pass in place of three (2026-12-30).** After the network came RCAS (RGBA16F), the encoding back to
+sRGB (in place) and a copy to the 8-bit frame, and with RCAS on the postpass wrote its picture twice (the
+history and RCAS's input). `fsr411_finish.comp` does all three from the history: the same bits (0 of 14.7 million
+bytes differ, INT8, RDNA2 and Lite, 1080p and 1440p, with and without sharpening, Radeon 680M). There, 1440p
+Balanced: INT8 14.0 → 12.1 ms, RDNA2 13.3 → 11.4, Lite 9.7 → 7.8; in game 14.5 → 12.5 ms. The old way
+remains where something else follows (reactive mask, sharpness above 1, dumps) and with `BB_FSR411_FINISH=0`.
+Tried without gain on RDNA2: wave32 passes, the postpass through workgroup memory.
+
 **Building the assets** (by the user, from their own DLLs; the repository contains nothing from AMD):
 
     bash tools/fsr4cap/build_assets.sh <amd_fidelityfx_upscaler_dx12.dll 4.1.x> [<amd_fidelityfx_loader_dx12.dll 2.3.x>]

@@ -237,6 +237,7 @@ Defaults to change on a machine where they misbehave, workarounds, and switches 
 | `BB_FRAME_HOOKS` | =0: the community's frame rate patches instead of the port's hooks |
 | `BB_FSR3_FP32` | =1: FSR 3.1 without its FP16 shader variants (#85) |
 | `BB_FSR3_WAVE32` | =1: FSR 3.1 without its wave64 shader variants (#85) |
+| `BB_FSR411_FINISH` | =0: FSR 4.1's sharpening, encoding and 8-bit copy as three passes |
 | `BB_FSR4_LINEAR` | =0: FSR 4 gets the encoded frame as before |
 | `BB_FSR4_OPT` | =0: FSR 4 v07 passes without the optimized set (opt/) |
 | `BB_FX_INIT_CLEAR` | =0: the effect buffers' initialization clears through the game's path |

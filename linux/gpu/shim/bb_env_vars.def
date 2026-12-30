@@ -184,6 +184,7 @@ BB_ENV(BB_FRAMES_AHEAD, TUNING, "=N (default 1): guest frames the command proces
 BB_ENV(BB_FRAME_HOOKS, TUNING, "=0: the community's frame rate patches instead of the port's hooks")
 BB_ENV(BB_FSR3_FP32, TUNING, "=1: FSR 3.1 without its FP16 shader variants (#85)")
 BB_ENV(BB_FSR3_WAVE32, TUNING, "=1: FSR 3.1 without its wave64 shader variants (#85)")
+BB_ENV(BB_FSR411_FINISH, TUNING, "=0: FSR 4.1's sharpening, encoding and 8-bit copy as three passes")
 BB_ENV(BB_FSR4_LINEAR, TUNING, "=0: FSR 4 gets the encoded frame as before")
 BB_ENV(BB_FSR4_OPT, TUNING, "=0: FSR 4 v07 passes without the optimized set (opt/)")
 BB_ENV(BB_FX_INIT_CLEAR, TUNING, "=0: the effect buffers' initialization clears through the game's path")
