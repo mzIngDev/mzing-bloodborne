@@ -196,6 +196,19 @@ int main() {
         assert(place(12.0f) == 11.0f && place(2.0f) == 1.5f);
         assert(place(12.0f) == 12.0f); // a third one is new
     }
+    { // A glow held in a hand that strikes goes with it however fast, what is just born in it too.
+        const Layout& layout = *FindLayout(Cards);
+        std::vector<u32> old, now;
+        for (float size : {0.5f, 1.0f, 2.0f}) {
+            Card(old, layout, 0.0f, 5.0f, size, 0xff102030);
+            Card(now, layout, 1.2f, 5.0f, size, 0xff102030);
+        }
+        Card(now, layout, 1.2f, 5.0f, 9.0f, 0xff102030);
+        const auto out = Middle(Cards, old, now, 3);
+        for (u32 i = 0; i < 4; ++i) {
+            assert(Near(out[i * layout.stride / 4 + layout.matrix + 3], 0.6f));
+        }
+    }
     { // Bolts around a weapon: told apart by how each is turned, whatever the bone after it holds.
         Constants constants;
         const Constants::Key key{1, 2, 3, 4, 24, 0};

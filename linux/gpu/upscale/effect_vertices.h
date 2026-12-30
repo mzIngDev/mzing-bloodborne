@@ -139,19 +139,49 @@ public:
         }
         Draw* other = nullptr;
         float least = 1.0f;
+        // All at one point: they are held to something, and go where it goes however fast (the glow of
+        // the Tonitrus in a hand that strikes). Their own looks then tell which is which.
+        const auto at_one = [](const Point& a, const Point& b) {
+            return std::hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 0.01f;
+        };
+        const bool held = count > 1 && std::ranges::all_of(places, [&](const Particle& p) {
+            return at_one(p.world, places[0].world);
+        });
+        Point way{0.0f, 0.0f, 0.0f}; // what holds them went this far
+        float nearest = 1e9f;
         for (Draw& d : before.draws) {
-            if (d.used || !(d.key == key)) {
+            if ((d.used && !held) || !(d.key == key)) {
                 continue;
             }
             // The same emitter: its first particles are near where they were.
             const u32 n = std::min({count, d.count, 8u});
             float sum = std::abs(float(count) - float(d.count)) / float(count + d.count);
-            for (u32 i = 0; i < n; ++i) {
-                sum += Apart(Read(layout, &before.words[d.first + i * words], d.view), places[i]) / float(n);
+            old_places.resize(d.count);
+            for (u32 i = 0; i < d.count && (held || i < n); ++i) {
+                old_places[i] = Read(layout, &before.words[d.first + i * words], d.view);
             }
-            if (sum < least) {
+            Point went{0.0f, 0.0f, 0.0f};
+            if (held && std::ranges::all_of(old_places, [&](const Particle& p) {
+                    return at_one(p.world, old_places[0].world);
+                })) {
+                const Point &to = places[0].world, &from = old_places[0].world;
+                const float far = std::hypot(to.x - from.x, to.y - from.y, to.z - from.z);
+                if (far < 0.3f * std::abs(places[0].seen.z)) {
+                    went = {to.x - from.x, to.y - from.y, to.z - from.z};
+                    sum += 0.1f * far; // of two alike, the nearest
+                    if (!other && far < nearest) { // new looks every frame: where at least
+                        nearest = far;
+                        way = went;
+                    }
+                }
+            }
+            for (u32 i = 0; i < n; ++i) {
+                sum += Apart(Gone(old_places[i], went), places[i]) / float(n);
+            }
+            if (!d.used && sum < least) {
                 least = sum;
                 other = &d;
+                way = went;
             }
         }
         const Affine& old_view = other ? other->view : before.draws.empty() ? view : before.draws[0].view;
@@ -160,7 +190,7 @@ public:
             other->used = true;
             old_places.resize(other->count);
             for (u32 i = 0; i < other->count; ++i) {
-                old_places[i] = Read(layout, &before.words[other->first + i * words], other->view);
+                old_places[i] = Gone(Read(layout, &before.words[other->first + i * words], other->view), way);
             }
             Align();
         }
@@ -173,6 +203,12 @@ public:
                 const size_t at = other->first + u32(match[i]) * words;
                 Bend(layout, vertices + i * words, old, &before.moved[at], &now.moved[draw.first + i * words],
                      out + i * words);
+            } else { // just born: with what holds it
+                const u32 at = i * words + (layout.matrix >= 0 ? u32(layout.matrix) + 3 : 0);
+                const u32 next = layout.matrix >= 0 ? 4 : 1;
+                out[at] = Word(Float(out[at]) - 0.5f * way.x);
+                out[at + next] = Word(Float(out[at + next]) - 0.5f * way.y);
+                out[at + 2 * next] = Word(Float(out[at + 2 * next]) - 0.5f * way.z);
             }
         }
         return found;
@@ -291,6 +327,10 @@ private:
         return on < 1.0f ? now[1] == next[1] && std::abs(now[0] - on) < 0.1f * wide
                          : now[1] > next[1] && now[0] < wide;
     }
+    static Particle Gone(Particle p, const Point& way) {
+        p.world = {p.world.x + way.x, p.world.y + way.y, p.world.z + way.z};
+        return p;
+    }
     /// How different two particles are, the earlier one first: 1 or more, not the same one a frame later. Flames of one
     /// torch lie closer together than it moves in a frame: size, turn and colour tell them apart.
     static float Apart(const Particle& a, const Particle& b) {
@@ -385,7 +425,11 @@ private:
         const float leap = std::abs(Float(old[path]) - Float(strip[path]));
         const auto end = [&](const u32* v) { return Float(v[(count - 1) * words + path]); };
         const float least_leap = 1e-3f * std::abs(end(strip) - Float(strip[path]));
-        now.starts_held = other->starts_held || (leap < least_leap && std::abs(end(strip) - end(old)) > least_leap);
+        now.starts_held = other->starts_held || std::ranges::contains(held_kinds, draw.key);
+        if (!now.starts_held && leap < least_leap && std::abs(end(strip) - end(old)) > least_leap) {
+            now.starts_held = true;
+            held_kinds.push_back(draw.key); // the next ones of its kind from their first frame
+        }
         // Its points are those of the ribbon that starts where the middle's does.
         const u32* like = leap >= least_leap && !now.start.Next(since) ? old : strip;
         // What its end does, along the arc it swings.
@@ -403,9 +447,10 @@ private:
             float at = 0.5f * (Float(old[i * words + path]) + Float(strip[i * words + path]));
             if (now.starts_held) {
                 // A curve through points that stay, one between each two, and its end: only that
-                // moves, and with it the two points between that lean on it (Catmull-Rom).
+                // moves, and with it the two points between that lean on it (Catmull-Rom). Its start
+                // stays, in the shortest one too.
                 const u32 last = count - 2 + i % 2, from_end = (last - i) / 2;
-                const float leans = from_end == 0 ? 1.0f : from_end == 1 ? 0.5f : from_end == 3 ? -0.0625f : 0.0f;
+                const float leans = i < 2 ? 0.0f : from_end == 0 ? 1.0f : from_end == 1 ? 0.5f : from_end == 3 ? -0.0625f : 0.0f;
                 const Point tip{
                     0.5f * (Float(old[last * words]) + Float(strip[last * words])) + bend(last * words),
                     0.5f * (Float(old[last * words + 1]) + Float(strip[last * words + 1])) + bend(last * words + 1),
@@ -553,6 +598,7 @@ private:
     }
 
     std::vector<Frame> frames; ///< this one first
+    std::vector<Key> held_kinds; ///< ribbons seen to start at points that stay
     std::vector<Particle> places, old_places;
     std::vector<s32> match;
     std::vector<float> cost;
