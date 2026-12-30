@@ -10,6 +10,7 @@ Russian, English, Brazilian Portuguese and Simplified Chinese (bbport_i18n: the 
 text is the key).
 """
 
+import importlib.util
 import json
 import shutil
 import os
@@ -5276,6 +5277,22 @@ def adopt_earlier_data(env=None):
     return copied
 
 
+def open_launcher():
+    """The launcher's window: the shared Qt one (comun/launcher_qt; launcher_qt in the package), the only one a
+    player gets. It uses this module for the settings and the game."""
+    if importlib.util.find_spec("PySide6") is None:
+        print("mzing: the launcher needs PySide6 (python -m pip install PySide6, or the distribution's package)",
+              file=sys.stderr)
+        return 1
+    for folder in (PORT_DIR / "launcher_qt", PORT_DIR.parent / "comun" / "launcher_qt"):
+        script = folder / "mzing_launcher.py"
+        if script.is_file():
+            os.environ["MZING_PORT_LAUNCHER"] = str(PORT_DIR / "launcher")
+            os.execv(sys.executable, [sys.executable, str(script)])
+    print("mzing: the launcher's files are missing (launcher_qt): download mzing again", file=sys.stderr)
+    return 1
+
+
 if __name__ == "__main__":
     try:
         if adopt_earlier_data():
@@ -5290,4 +5307,4 @@ if __name__ == "__main__":
         sys.exit(play_coop())
     if "--build-fsr411" in sys.argv[1:]:
         sys.exit(build_fsr411(sys.argv[sys.argv.index("--build-fsr411") + 1:]))
-    sys.exit(LauncherApp().run(sys.argv))
+    sys.exit(open_launcher())

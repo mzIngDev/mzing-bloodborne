@@ -7565,9 +7565,10 @@ def restore_benchmark_backup(user):
 
 
 def shared_launcher():
-    """The shared Qt launcher's module (comun/launcher_qt; in the package, frozen with this one), or None: with
-    MZING_TK_LAUNCHER set, or when PySide6 does not load. It reads and writes settings through this module."""
-    if os.environ.get('MZING_TK_LAUNCHER'):
+    """The shared Qt launcher's module (comun/launcher_qt; in the package, frozen with this one). It is the only
+    one a player gets: when it does not load, a message says so. None only for this checkout's tests of the Tk
+    window (tests/paths.py). It reads and writes settings through this module."""
+    if not FROZEN and os.environ.get('MZING_TK_LAUNCHER'):
         return None
     sys.modules.setdefault('bbport_launcher_win', sys.modules[__name__])  # one module, not a second copy
     os.environ.setdefault('MZING_PORT_LAUNCHER', str(Path(__file__).resolve().parent))
@@ -7576,8 +7577,10 @@ def shared_launcher():
     try:
         import mzing_launcher
     except ImportError as error:
-        print(f'Launcher: the shared launcher did not load ({error}); this one opens')
-        return None
+        print(f'Launcher: the window did not load ({error})')
+        updater.notice(_('The launcher could not open ({}). Download mzing again and unpack it in a new folder. It needs '
+                         'Windows 10 version 1809 or newer.').format(error), error=True)
+        sys.exit(1)
     return mzing_launcher
 
 
@@ -7667,7 +7670,7 @@ def main():
     if qt:
         sys.exit(qt.main(sys.argv[:1], notice=problem[0] if problem else None, failed=failed or False,
                          front_requests=bring_to_front_on_request))
-    import tkinter as tk
+    import tkinter as tk  # the tests' Tk window
     from tkinter import filedialog, messagebox, ttk
     root = tk.Tk()
     launcher = Launcher(root, tk, ttk, filedialog, messagebox)

@@ -1,7 +1,10 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""FSR 3.1 frame generation's three choices (the Qt launcher), by language and English text."""
+"""FSR 3.1 frame generation's three choices (the Qt launcher) and what
+is said when that launcher cannot open, by language and English text."""
 TRANSLATIONS = {
     'ru': {
+        'The launcher could not open ({}). Download mzing again and unpack it in a new folder. It needs Windows 10 version 1809 or newer.':
+            'Не удалось открыть лаунчер ({}). Скачайте mzing заново и распакуйте в новую папку. Нужна Windows 10 версии 1809 или новее.',
         'FSR 3.1 improved':
             'FSR 3.1 улучшенный',
         'FSR 3.1 improved + effects':
@@ -14,6 +17,8 @@ TRANSLATIONS = {
             'Кроме того, заново рассчитывает пламя, искры и заклинания, чтобы они не двоились. Эффекты лучше, нагрузка на видеокарту выше.',
     },
     'ar': {
+        'The launcher could not open ({}). Download mzing again and unpack it in a new folder. It needs Windows 10 version 1809 or newer.':
+            'تعذّر فتح المشغّل ({}). نزّل mzing مرة أخرى وفك ضغطه في مجلد جديد. يتطلب Windows 10 الإصدار 1809 أو أحدث.',
         'FSR 3.1 improved':
             'FSR 3.1 محسّن',
         'FSR 3.1 improved + effects':
@@ -26,6 +31,8 @@ TRANSLATIONS = {
             'يعيد أيضًا حساب اللهب والشرر والتعاويذ حتى لا تظهر مزدوجة. مؤثرات أفضل، مع استهلاك أكبر لبطاقة الرسومات.',
     },
     'es': {
+        'The launcher could not open ({}). Download mzing again and unpack it in a new folder. It needs Windows 10 version 1809 or newer.':
+            'No se pudo abrir el launcher ({}). Descarga mzing de nuevo y descomprímelo en una carpeta nueva. Necesita Windows 10 versión 1809 o posterior.',
         'FSR 3.1 improved':
             'FSR 3.1 mejorado',
         'FSR 3.1 improved + effects':
@@ -38,6 +45,8 @@ TRANSLATIONS = {
             'Además recalcula llamas, chispas y hechizos para que no se vean dobles. Mejor calidad en los efectos; consume más.',
     },
     'pt': {
+        'The launcher could not open ({}). Download mzing again and unpack it in a new folder. It needs Windows 10 version 1809 or newer.':
+            'Não foi possível abrir o launcher ({}). Baixe o mzing novamente e extraia-o em uma pasta nova. Requer Windows 10 versão 1809 ou mais recente.',
         'FSR 3.1 improved':
             'FSR 3.1 melhorado',
         'FSR 3.1 improved + effects':
@@ -50,6 +59,8 @@ TRANSLATIONS = {
             'Também recalcula chamas, faíscas e feitiços para que não apareçam duplicados. Efeitos melhores; consome mais.',
     },
     'fr': {
+        'The launcher could not open ({}). Download mzing again and unpack it in a new folder. It needs Windows 10 version 1809 or newer.':
+            "Impossible d'ouvrir le launcher ({}). Téléchargez à nouveau mzing et décompressez-le dans un nouveau dossier. Windows 10 version 1809 ou ultérieure est nécessaire.",
         'FSR 3.1 improved':
             'FSR 3.1 amélioré',
         'FSR 3.1 improved + effects':
@@ -62,6 +73,8 @@ TRANSLATIONS = {
             "Recalcule aussi les flammes, les étincelles et les sorts pour qu'ils n'apparaissent pas dédoublés. Meilleurs effets ; consomme davantage.",
     },
     'it': {
+        'The launcher could not open ({}). Download mzing again and unpack it in a new folder. It needs Windows 10 version 1809 or newer.':
+            'Impossibile aprire il launcher ({}). Scarica di nuovo mzing ed estrailo in una nuova cartella. Richiede Windows 10 versione 1809 o successiva.',
         'FSR 3.1 improved':
             'FSR 3.1 migliorato',
         'FSR 3.1 improved + effects':
@@ -74,6 +87,8 @@ TRANSLATIONS = {
             'Ricalcola anche fiamme, scintille e incantesimi, così non appaiono sdoppiati. Effetti migliori; consuma di più.',
     },
     'de': {
+        'The launcher could not open ({}). Download mzing again and unpack it in a new folder. It needs Windows 10 version 1809 or newer.':
+            'Der Launcher konnte nicht geöffnet werden ({}). Lade mzing erneut herunter und entpacke es in einen neuen Ordner. Benötigt Windows 10 Version 1809 oder neuer.',
         'FSR 3.1 improved':
             'FSR 3.1 verbessert',
         'FSR 3.1 improved + effects':
@@ -86,6 +101,8 @@ TRANSLATIONS = {
             'Berechnet außerdem Flammen, Funken und Zauber neu, damit sie nicht doppelt erscheinen. Bessere Effekte, höhere GPU-Last.',
     },
     'pl': {
+        'The launcher could not open ({}). Download mzing again and unpack it in a new folder. It needs Windows 10 version 1809 or newer.':
+            'Nie udało się otworzyć launchera ({}). Pobierz mzing ponownie i rozpakuj do nowego folderu. Wymaga Windows 10 w wersji 1809 lub nowszej.',
         'FSR 3.1 improved':
             'FSR 3.1 ulepszony',
         'FSR 3.1 improved + effects':
@@ -98,6 +115,8 @@ TRANSLATIONS = {
             'Dodatkowo przelicza na nowo płomienie, iskry i zaklęcia, aby nie wyglądały na podwojone. Lepsze efekty; większe obciążenie karty graficznej.',
     },
     'tr': {
+        'The launcher could not open ({}). Download mzing again and unpack it in a new folder. It needs Windows 10 version 1809 or newer.':
+            "Başlatıcı açılamadı ({}). mzing'i yeniden indirip yeni bir klasöre çıkarın. Windows 10 sürüm 1809 veya üstü gerekir.",
         'FSR 3.1 improved':
             'FSR 3.1 geliştirilmiş',
         'FSR 3.1 improved + effects':
@@ -110,6 +129,8 @@ TRANSLATIONS = {
             'Ayrıca alevleri, kıvılcımları ve büyüleri yeniden hesaplar; böylece çift görünmezler. Daha iyi efektler; ekran kartını daha çok kullanır.',
     },
     'zh': {
+        'The launcher could not open ({}). Download mzing again and unpack it in a new folder. It needs Windows 10 version 1809 or newer.':
+            '无法打开启动器（{}）。请重新下载 mzing 并解压到新文件夹。需要 Windows 10 版本 1809 或更高版本。',
         'FSR 3.1 improved':
             'FSR 3.1 改进版',
         'FSR 3.1 improved + effects':
@@ -122,6 +143,8 @@ TRANSLATIONS = {
             '还会重新计算火焰、火花和法术，避免出现重影。特效更好，但占用更高。',
     },
     'ja': {
+        'The launcher could not open ({}). Download mzing again and unpack it in a new folder. It needs Windows 10 version 1809 or newer.':
+            'ランチャーを開けませんでした（{}）。mzing をもう一度ダウンロードし、新しいフォルダーに展開してください。Windows 10 バージョン 1809 以降が必要です。',
         'FSR 3.1 improved':
             'FSR 3.1 改良版',
         'FSR 3.1 improved + effects':
@@ -134,6 +157,8 @@ TRANSLATIONS = {
             'さらに炎、火花、秘儀を計算し直し、二重に見えないようにします。エフェクトの品質は上がりますが、GPU 負荷も増えます。',
     },
     'ko': {
+        'The launcher could not open ({}). Download mzing again and unpack it in a new folder. It needs Windows 10 version 1809 or newer.':
+            '런처를 열 수 없습니다({}). mzing을 다시 다운로드하여 새 폴더에 압축을 푸세요. Windows 10 버전 1809 이상이 필요합니다.',
         'FSR 3.1 improved':
             'FSR 3.1 개선판',
         'FSR 3.1 improved + effects':

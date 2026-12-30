@@ -470,12 +470,17 @@ class Backend:
 
 
 def changes_only(body):
-    """A release's notes as the launcher shows them: its list of changes (the "- " lines and what continues them);
-    the whole text when it has no list."""
-    lines, kept, inside = body.replace('\r', '').split('\n'), [], False
+    """A release's notes as the launcher shows them: its list of changes (the "- " lines and what continues them)
+    under its language's heading ("## English", "## Español"); the whole text when it has no list."""
+    lines, kept, inside, heading = body.replace('\r', '').split('\n'), [], False, None
     for line in lines:
         if line.startswith('- '):
             inside = True
+            if heading:
+                kept += ['', heading, '']
+                heading = None
+        elif line in ('## English', '## Español'):
+            inside, heading = False, line
         elif not line.strip() or not line.startswith(' '):
             inside = False
         if inside:

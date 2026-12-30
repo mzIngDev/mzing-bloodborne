@@ -237,7 +237,6 @@ ES = {
 # Options added with the rest of each port's settings.
 ES.update({
     "Map (Hunter's Atlas)": "Mapa (Hunter's Atlas)",
-    'The maps are prepared in the classic launcher for now': 'Por ahora, los mapas se preparan en el launcher clásico',
     'Map in the game': 'Mapa en el juego', 'Travel to lamps from the map': 'Viajar a las lámparas desde el mapa',
     'Items on the map': 'Objetos en el mapa',
     'Monitor': 'Monitor', 'Where the game opens, in a window and in fullscreen':

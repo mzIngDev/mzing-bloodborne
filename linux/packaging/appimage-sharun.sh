@@ -7,7 +7,7 @@
 # system by quick-sharun (github.com/pkgforge-dev/Anylinux-AppImages). The AppImage then runs on
 # other distributions too; build it on an up-to-date Arch Linux (or CachyOS) with the launcher's
 # dependencies installed. NVIDIA's driver comes from the host at run time.
-# Running it opens the shared launcher (MZING_GTK_LAUNCHER=1: the GTK one); `--play` starts the game with the launcher's saved settings.
+# Running it opens the shared launcher; `--play` starts the game with the launcher's saved settings.
 # Data (generated files, saves, bbport.ini): ~/.local/share/bbport (BB_DATA_DIR).
 set -euo pipefail
 cd -- "$(dirname -- "$0")/.."
@@ -114,10 +114,9 @@ for pair in VK_DRIVER_FILES:BB_HOST_VK_DRIVER_FILES VK_ICD_FILENAMES:BB_HOST_VK_
     esac
 done
 [ -n "${pressure_vessel-}" ] && export DISABLE_GAMESCOPE_WSI=1
-# No arguments: the shared launcher (Qt), unless MZING_GTK_LAUNCHER is set or Qt does not load here;
-# then, and with --play or RecompLauncher's arguments, the GTK launcher.
-if [ $# -eq 0 ] && [ -z "${MZING_GTK_LAUNCHER-}" ] &&
-        "$APPDIR/bin/python3" -c 'import PySide6.QtWidgets, PySide6.QtSvg' 2>/dev/null; then
+# No arguments: the shared launcher (Qt). With --play or RecompLauncher's arguments, the port's own
+# script, which plays the game or, with nothing to play, opens the same launcher.
+if [ $# -eq 0 ]; then
     export MZING_PORT_LAUNCHER="$APPDIR/share/bbport/launcher"
     exec "$APPDIR/bin/python3" "$APPDIR/share/bbport/launcher_qt/mzing_launcher.py"
 fi
