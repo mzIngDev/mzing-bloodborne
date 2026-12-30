@@ -27,9 +27,12 @@ Play Bloodborne on your PC, natively, on **Linux, Steam Deck and Windows**. **[D
 
 **Smoother and sharper**
 
-- **A better FSR 3.1 frame generation (Linux):** mzing's own version of its interpolation, with fewer halos around what moves,
-  cleaner screen edges and more detail in foliage than AMD's in our test scenes, and faster on RDNA 2. It runs on any
-  graphics card that FSR 3.1 supports.
+- **A better FSR 3.1 frame generation (Linux), with three choices:** on any graphics card that FSR 3.1 supports.
+  - **FSR 3.1 improved** (the default): mzing's own version, sharper in motion than AMD's, with fewer halos, cleaner screen
+    edges and more detail in foliage. It is lighter too: 34 to 47% less GPU time than AMD's on a Radeon RX 6700 XT.
+  - **FSR 3.1 improved + effects:** flames, sparks and spells are drawn again for each generated frame, so they do not look
+    doubled. Closer to the real picture than AMD's in 10 of 11 test scenes; it uses more of the GPU than AMD's.
+  - **FSR 3.1 (AMD):** AMD's original, unchanged.
 - **FSR 4.1.1 and 4.1.2 ready to use on Linux:** the models come in the package, with nothing to build (RX 9000 cards get
   their own FP8 model, not yet tried on one).
 - **More graphics options on Windows too:** anti-aliasing (FXAA, SMAA), texture quality for cards with little memory, and
