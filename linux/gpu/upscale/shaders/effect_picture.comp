@@ -11,7 +11,7 @@
 #extension GL_EXT_samplerless_texture_functions : require
 
 layout(local_size_x = 8, local_size_y = 8) in;
-layout(binding = 0) uniform texture2D tex[12];
+layout(binding = 0) uniform texture2D tex[10];
 #if PASS == 2
 layout(binding = 1, rgba8) uniform writeonly image2D target;
 #elif PASS == 5
@@ -110,30 +110,33 @@ void main() {
     }
     // 0, 1: this frame with and without effects; 2, 3: the one before; 4, 5: half way; 6, 7: the
     // effects not known how to move, in this frame and the one before; 8: motion (before - now);
-    // 9 to 11: 4 again, its effects moved by a part of a pixel.
+    // 9: 4 again, its effects moved by a part of a pixel.
     const ivec2 old = clamp(ivec2(round(vec2(pixel) + shift)), ivec2(0), last);
     const vec3 behind = around(5, pixel);
     const vec2 texel = 1.0 / vec2(textureSize(tex[4], 0)), here = (vec2(pixel) + 0.5) * texel;
     const vec3 layer = 0.25 * (textureLod(sampler2D(tex[4], smooth_clamp), here + texel * vec2(-0.5, -0.5), 0.0).rgb +
                                textureLod(sampler2D(tex[9], smooth_clamp), here + texel * vec2(0.5, -0.5), 0.0).rgb +
-                               textureLod(sampler2D(tex[10], smooth_clamp), here + texel * vec2(-0.5, 0.5), 0.0).rgb +
-                               textureLod(sampler2D(tex[11], smooth_clamp), here + texel * vec2(0.5, 0.5), 0.0).rgb) - behind;
+                               textureLod(sampler2D(tex[9], smooth_clamp), here + texel * vec2(-0.5, 0.5), 0.0).rgb +
+                               textureLod(sampler2D(tex[4], smooth_clamp), here + texel * vec2(0.5, 0.5), 0.0).rgb) - behind;
     // What moves with the scene (a fence before the fog) is no change: the lesser one, in place or
     // along its movement or that of what is beside it (at an edge).
     vec3 change = change_from(layer, pixel, old);
+    const float light = max(max(behind.r, behind.g), behind.b) + max(max(max(layer.r, layer.g), layer.b), 0.0) + 0.02;
     const ivec2 beside[5] = ivec2[](ivec2(0), ivec2(2, 0), ivec2(-2, 0), ivec2(0, 2), ivec2(0, -2));
-    for (int i = 0; i < 5; ++i) {
+    for (int i = 0; i < 5 && max(max(change.r, change.g), change.b) > 0.2 * light; ++i) { // less is none
         const vec2 way = part * texelFetch(tex[8], clamp(pixel + beside[i], ivec2(0), last), 0).rg;
         change = min(change, change_from(layer, ivec2(round(vec2(pixel) - way)), ivec2(round(vec2(pixel) + shift + way))));
     }
-    const float light = max(max(behind.r, behind.g), behind.b) + max(max(max(layer.r, layer.g), layer.b), 0.0) + 0.02;
     const float much = max(max(change.r, change.g), change.b) / light;
     // Those are not half way in the middle: the frame FSR generated stays there.
     const vec3 stray = max(abs(texelFetch(tex[6], pixel, 0).rgb - Grey), abs(texelFetch(tex[7], old, 0).rgb - Grey));
     const float ours = 1.0 - smoothstep(0.01, 0.05, max(max(stray.r, stray.g), stray.b) / min(light, Grey));
     // Their mean as shown, not as light: the edge of what is very bright is smooth then too.
-    const vec3 shown = 0.25 * (shown_of(texelFetch(tex[4], pixel, 0).rgb) + shown_of(texelFetch(tex[9], pixel, 0).rgb) +
-                               shown_of(texelFetch(tex[10], pixel, 0).rgb) + shown_of(texelFetch(tex[11], pixel, 0).rgb));
+    const vec3 one = texelFetch(tex[4], pixel, 0).rgb, other = texelFetch(tex[9], pixel, 0).rgb;
+    vec3 shown = shown_of(one);
+    if (one != other) {
+        shown = 0.5 * (shown + shown_of(other));
+    }
     imageStore(target, pixel, vec4(shown.bgr, clamp((much - 0.2) / 0.3, 0.0, 1.0) * ours));
 }
 #elif PASS == 3

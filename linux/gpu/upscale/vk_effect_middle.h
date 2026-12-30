@@ -81,11 +81,11 @@ public:
     /// The effects are drawn this often, each time moved by a part of a pixel, and the mean of it is
     /// shown: bolts and embers are thinner than a pixel of the scene, and the upscaler, that makes
     /// them whole from frame to frame, does not see these.
-    static constexpr std::array<std::array<float, 2>, 4> Samples{
-        {{-0.125f, -0.375f}, {0.375f, -0.125f}, {-0.375f, 0.125f}, {0.125f, 0.375f}}};
+    /// (Four were no nearer to the real middle than two.)
+    static constexpr std::array<std::array<float, 2>, 2> Samples{{{-0.25f, -0.25f}, {0.25f, 0.25f}}};
     /// The render target of the second draws (General layout).
     [[nodiscard]] vk::ImageView Target(u32 sample) const noexcept {
-        return *(sample ? more[sample - 1] : middle).view;
+        return *(sample ? more : middle).view;
     }
     /// That of the effects Place() does not know, besides.
     [[nodiscard]] vk::ImageView Unplaced() noexcept {
@@ -109,10 +109,11 @@ public:
         vk::UniqueImageView view;
     };
     Picture middle;
-    std::array<Picture, Samples.size() - 1> more; ///< its other samples
+    Picture more;                 ///< its other sample
     Picture backdrop;             ///< `middle` before its effects
     Picture middle_depth;         ///< General layout
     Picture middle_copy;          ///< likewise, of the game's copy
+    Picture came_from;            ///< from where in this frame (xy) and in the one before (zw): the way there
     /// The scene of this frame and of the one before: without effects, and with them (General
     /// layout).
     struct Scene {
@@ -150,7 +151,8 @@ private:
     [[nodiscard]] vk::ImageAspectFlags DepthAspects() const;
     bool EnsurePipeline(vk::Format depth);
     void Barrier(const Picture& picture, vk::ImageAspectFlags aspect, bool keep);
-    /// A depth, with the scene's colour or without, half way into `target` (its colour into `middle`);
+    /// A depth, with the scene's colour or without, half way into `target` (its colour into `middle`).
+    /// The one with colour finds where each pixel comes from; the other takes that.
     /// `kept` is where each scene keeps that depth.
     void DrawBackdrop(vk::DescriptorImageInfo depth, Picture Scene::*kept, const Picture& target, bool color,
                       const Scene* before);

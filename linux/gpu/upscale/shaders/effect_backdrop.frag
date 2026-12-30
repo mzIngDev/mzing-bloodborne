@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // bbport: the scene without effects, and its depth, half way to the frame before: what the effects
 // of the middle are drawn over, and hidden by (vk_effect_middle.cpp).
+// COPY: another depth of the same scene, from where the first one came.
 #version 450
 #extension GL_EXT_samplerless_texture_functions : require
 
@@ -9,6 +10,9 @@
 layout(binding = 0) uniform texture2D depth_tex[2];
 layout(binding = 1) uniform texture2D motion_tex[2]; // pixels, previous - current
 layout(binding = 2) uniform texture2D color_tex[2];
+#ifdef COPY
+layout(binding = 3) uniform texture2D from_tex;
+#endif
 
 layout(push_constant) uniform Constants {
     vec2 shift; // of the frame before's pixels: both jitters' difference
@@ -16,12 +20,27 @@ layout(push_constant) uniform Constants {
     uint both;  // the frame before is there
 };
 
-layout(location = 0) out vec4 color;
 layout(location = 1) out float kept_depth; // this frame's, for the next one
+#ifndef COPY
+layout(location = 0) out vec4 color;
+layout(location = 2) out vec4 came_from; // the way there, in this frame and in the one before
+const float None = 9999.0;
+#endif
 
 ivec2 inside(vec2 at) {
     return clamp(ivec2(round(at)), ivec2(0), textureSize(depth_tex[0], 0) - 1);
 }
+#ifdef COPY
+void main() {
+    const vec2 here = gl_FragCoord.xy - 0.5;
+    const vec4 from = texelFetch(from_tex, ivec2(here), 0);
+    const bool now = from.x < 9000.0, old = from.z < 9000.0 && both != 0u;
+    const float mine = now || !old ? texelFetch(depth_tex[0], inside(here + (now ? from.xy : vec2(0.0))), 0).r : 0.0;
+    const float its = old ? texelFetch(depth_tex[1], inside(here + from.zw), 0).r : mine;
+    gl_FragDepth = now && old ? 0.5 * (mine + its) : old ? its : mine;
+    kept_depth = texelFetch(depth_tex[0], ivec2(here), 0).r;
+}
+#else
 vec4 smooth_color(int frame, vec2 from) {
     const vec2 corner = floor(from), t = from - corner;
 #define AT(x, y) texelFetch(color_tex[frame], inside(corner + vec2(x, y)), 0)
@@ -72,7 +91,9 @@ void main() {
     if (both != 0u) {
         old = search(1, here + shift, -part);
     }
+    came_from = vec4(None);
     if (now.depth > 1.0 && old.depth > 1.0) { // none in either: what lies behind
+        came_from.xy = now.far_at - here;
         color = smooth_color(0, now.far_at);
         gl_FragDepth = now.far_depth;
     } else if (max(now.depth, old.depth) < 1.0 &&
@@ -80,12 +101,16 @@ void main() {
         // The same thing in both: half way in depth too, or it hides what touches it.
         color = 0.5 * (smooth_color(0, now.at) + smooth_color(1, old.at));
         gl_FragDepth = 0.5 * (now.depth + old.depth);
+        came_from = vec4(now.at, old.at) - here.xyxy;
     } else if (now.depth <= old.depth) {
         color = smooth_color(0, now.at);
         gl_FragDepth = now.depth;
+        came_from.xy = now.at - here;
     } else {
         color = smooth_color(1, old.at);
         gl_FragDepth = old.depth;
+        came_from.zw = old.at - here;
     }
     kept_depth = texelFetch(depth_tex[0], ivec2(gl_FragCoord.xy), 0).r;
 }
+#endif

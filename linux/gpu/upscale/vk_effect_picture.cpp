@@ -79,7 +79,7 @@ bool EffectPicture::EnsurePipelines() {
     }));
     const auto stage = vk::ShaderStageFlagBits::eCompute;
     const std::array bindings{
-        vk::DescriptorSetLayoutBinding{0, vk::DescriptorType::eSampledImage, 12, stage},
+        vk::DescriptorSetLayoutBinding{0, vk::DescriptorType::eSampledImage, 10, stage},
         vk::DescriptorSetLayoutBinding{1, vk::DescriptorType::eStorageImage, 1, stage},
         vk::DescriptorSetLayoutBinding{2, vk::DescriptorType::eStorageBuffer, 1, stage},
         vk::DescriptorSetLayoutBinding{3, vk::DescriptorType::eSampler, 1, stage, &*sampler},
@@ -127,7 +127,7 @@ void EffectPicture::Create(Picture& picture, vk::Format format, u32 width, u32 h
 
 void EffectPicture::Dispatch(vk::CommandBuffer cmdbuf, u32 pass, std::initializer_list<vk::ImageView> read,
                              vk::ImageView write, const Push& push, u32 width, u32 height) const {
-    std::array<vk::DescriptorImageInfo, 12> infos;
+    std::array<vk::DescriptorImageInfo, 10> infos;
     // Those the pass does not read hold its first one.
     infos.fill({.imageView = *read.begin(), .imageLayout = vk::ImageLayout::eGeneral});
     u32 i = 0;
@@ -179,7 +179,7 @@ bool EffectPicture::Prepare(const EffectMiddle& middle, vk::ImageView shown, u32
                       image = vk::Image(pictures[slot].image), view = *pictures[slot].view,
                       effects = *now->effects.view, color = *now->color.view,
                       old_effects = *before.effects.view, old_color = *before.color.view,
-                      half = *middle.middle.view, more = std::array{*middle.more[0].view, *middle.more[1].view, *middle.more[2].view}, behind = *middle.backdrop.view,
+                      half = *middle.middle.view, other_half = *middle.more.view, behind = *middle.backdrop.view,
                       stray = *now->unplaced.view, old_stray = *before.unplaced.view,
                       motion = *now->motion.view](vk::CommandBuffer cmdbuf) {
         Barrier(cmdbuf);
@@ -189,7 +189,7 @@ bool EffectPicture::Prepare(const EffectMiddle& middle, vk::ImageView shown, u32
         Dispatch(cmdbuf, 0, {effects, shown}, {}, push, width / 3, height / 3);
         Dispatch(cmdbuf, 1, {effects}, {}, push, 1, 1);
         Dispatch(cmdbuf, 2, {effects, color, old_effects, old_color, half, behind, stray, old_stray, motion,
-                             more[0], more[1], more[2]}, view, push, w, h);
+                             other_half}, view, push, w, h);
     });
     return true;
 }

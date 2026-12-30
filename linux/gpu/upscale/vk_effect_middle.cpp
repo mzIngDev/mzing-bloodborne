@@ -8,6 +8,7 @@
 #include <vk_mem_alloc.h>
 
 #include "bbgpu/shaders/effect_backdrop_frag.h"
+#include "bbgpu/shaders/effect_backdrop_copy_frag.h"
 #include "bbgpu/shaders/fullscreen_vert.h"
 #include "bbport_settings.h"
 #include "render/scheduler.h"
@@ -107,7 +108,7 @@ bool EffectMiddle::Begin(const Source& scene, const Depth& depth, std::array<flo
         depth_format = depth.format;
         const auto color = vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eSampled |
                            vk::ImageUsageFlagBits::eTransferDst | vk::ImageUsageFlagBits::eTransferSrc;
-        for (Picture* picture : {&middle, &backdrop, &more[0], &more[1], &more[2]}) {
+        for (Picture* picture : {&middle, &backdrop, &more, &came_from}) {
             Create(*picture, vk::Format::eR16G16B16A16Sfloat, color, vk::ImageAspectFlagBits::eColor);
         }
         scenes.clear();
@@ -161,11 +162,13 @@ bool EffectMiddle::Begin(const Source& scene, const Depth& depth, std::array<flo
     });
     Barrier(now.unplaced, Color, true);
     Barrier(middle, Color, false);
+    Barrier(came_from, Color, false);
     DrawBackdrop({{}, depth.view, vk::ImageLayout::eGeneral}, &Scene::depth, middle_depth, true,
                  step && before.frame + step == frame ? &before : nullptr);
     Barrier(middle, Color, true);
+    Barrier(came_from, Color, true);
     Copy({vk::Image(middle.image), vk::ImageLayout::eGeneral, w, h}, 
-         {vk::Image(backdrop.image), vk::Image(more[0].image), vk::Image(more[1].image), vk::Image(more[2].image)});
+         {vk::Image(backdrop.image), vk::Image(more.image)});
     ticks[frame % Slots] = scheduler.CurrentTick();
     begun = complete = true;
     return true;
@@ -205,9 +208,9 @@ bool EffectMiddle::EnsurePipeline(vk::Format depth) {
     }
     const auto device = instance.GetDevice();
     if (!set_layout) {
-        std::array<vk::DescriptorSetLayoutBinding, 3> bindings{};
+        std::array<vk::DescriptorSetLayoutBinding, 4> bindings{};
         for (u32 i = 0; i < bindings.size(); ++i) {
-            bindings[i] = {i, vk::DescriptorType::eSampledImage, 2, vk::ShaderStageFlagBits::eFragment};
+            bindings[i] = {i, vk::DescriptorType::eSampledImage, i < 3 ? 2u : 1u, vk::ShaderStageFlagBits::eFragment};
         }
         set_layout = Check(device.createDescriptorSetLayoutUnique(
             {.flags = vk::DescriptorSetLayoutCreateFlagBits::ePushDescriptorKHR,
@@ -219,7 +222,8 @@ bool EffectMiddle::EnsurePipeline(vk::Format depth) {
     }
     const vk::UniqueShaderModule vert{CompileSPV(FULLSCREEN_VERT, device), device};
     const vk::UniqueShaderModule frag{CompileSPV(EFFECT_BACKDROP_FRAG, device), device};
-    const std::array stages{
+    const vk::UniqueShaderModule copy_frag{CompileSPV(EFFECT_BACKDROP_COPY_FRAG, device), device};
+    std::array stages{
         vk::PipelineShaderStageCreateInfo{.stage = vk::ShaderStageFlagBits::eVertex, .module = *vert, .pName = "main"},
         vk::PipelineShaderStageCreateInfo{.stage = vk::ShaderStageFlagBits::eFragment, .module = *frag, .pName = "main"}};
     const vk::PipelineVertexInputStateCreateInfo vertex_input{};
@@ -229,16 +233,16 @@ bool EffectMiddle::EnsurePipeline(vk::Format depth) {
     const vk::PipelineMultisampleStateCreateInfo multisampling{.rasterizationSamples = vk::SampleCountFlagBits::e1};
     const vk::PipelineDepthStencilStateCreateInfo depth_state{
         .depthTestEnable = true, .depthWriteEnable = true, .depthCompareOp = vk::CompareOp::eAlways};
-    std::array<vk::PipelineColorBlendAttachmentState, 2> blend{};
+    std::array<vk::PipelineColorBlendAttachmentState, 3> blend{};
     blend.fill({.colorWriteMask = vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG |
                                   vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA});
-    const vk::PipelineColorBlendStateCreateInfo blending{.attachmentCount = 2, .pAttachments = blend.data()};
+    const vk::PipelineColorBlendStateCreateInfo blending{.attachmentCount = 3, .pAttachments = blend.data()};
     const std::array dynamic_states{vk::DynamicState::eViewportWithCount, vk::DynamicState::eScissorWithCount};
     const vk::PipelineDynamicStateCreateInfo dynamic{.dynamicStateCount = u32(dynamic_states.size()),
                                                      .pDynamicStates = dynamic_states.data()};
-    std::array colors{vk::Format::eR16G16B16A16Sfloat, vk::Format::eR32Sfloat};
+    std::array colors{vk::Format::eR16G16B16A16Sfloat, vk::Format::eR32Sfloat, vk::Format::eR16G16B16A16Sfloat};
     const vk::PipelineRenderingCreateInfo rendering{
-        .colorAttachmentCount = 2, .pColorAttachmentFormats = colors.data(), .depthAttachmentFormat = depth,
+        .colorAttachmentCount = 3, .pColorAttachmentFormats = colors.data(), .depthAttachmentFormat = depth,
         .stencilAttachmentFormat = HasStencil(depth) ? depth : vk::Format::eUndefined};
     vk::GraphicsPipelineCreateInfo info{
         .pNext = &rendering, .stageCount = u32(stages.size()), .pStages = stages.data(),
@@ -247,8 +251,9 @@ bool EffectMiddle::EnsurePipeline(vk::Format depth) {
         .pMultisampleState = &multisampling, .pDepthStencilState = &depth_state,
         .pColorBlendState = &blending, .pDynamicState = &dynamic, .layout = *pipeline_layout};
     pipeline = Check(device.createGraphicsPipelineUnique({}, info));
-    colors[0] = vk::Format::eUndefined;
-    blend[0].colorWriteMask = {};
+    stages[1].module = *copy_frag;
+    colors[0] = colors[2] = vk::Format::eUndefined;
+    blend[0].colorWriteMask = blend[2].colorWriteMask = {};
     copy_pipeline = Check(device.createGraphicsPipelineUnique({}, info));
     return pipeline && copy_pipeline;
 }
@@ -298,36 +303,38 @@ void EffectMiddle::DrawBackdrop(vk::DescriptorImageInfo depth, Picture Scene::*k
     // Without a frame before, its places hold this one's: the shader does not read them.
     const std::array views{depth.imageView, before ? *(other.*kept).view : depth.imageView,
                            *now.motion.view, *other.motion.view,
-                           *now.color.view, *other.color.view};
+                           *now.color.view, *other.color.view, color ? *now.color.view : *came_from.view};
     scheduler.Record([w = width, h = height, target = color ? *middle.view : vk::ImageView{},
+                      from = color ? *came_from.view : vk::ImageView{},
                       kept = *(now.*kept).view, target_depth = *target.view, stencil = HasStencil(depth_format),
                       views, push, depth_layout = depth.imageLayout,
                       other_layout = before ? vk::ImageLayout::eGeneral : depth.imageLayout,
                       handle = color ? *pipeline : *copy_pipeline, layout = *pipeline_layout](vk::CommandBuffer cmdbuf) {
-        std::array<vk::RenderingAttachmentInfo, 2> colors{};
+        std::array<vk::RenderingAttachmentInfo, 3> colors{};
         colors.fill({.imageLayout = vk::ImageLayout::eGeneral,
                      .loadOp = vk::AttachmentLoadOp::eDontCare,
                      .storeOp = vk::AttachmentStoreOp::eStore});
         colors[0].imageView = target;
         colors[1].imageView = kept;
+        colors[2].imageView = from;
         const vk::RenderingAttachmentInfo depth_target{.imageView = target_depth,
                                                        .imageLayout = vk::ImageLayout::eGeneral,
                                                        .loadOp = vk::AttachmentLoadOp::eClear,
                                                        .storeOp = vk::AttachmentStoreOp::eStore,
                                                        .clearValue = {.depthStencil = {1.0f, 0}}};
         cmdbuf.beginRendering({.renderArea = {{0, 0}, {w, h}}, .layerCount = 1,
-                               .colorAttachmentCount = 2, .pColorAttachments = colors.data(),
+                               .colorAttachmentCount = 3, .pColorAttachments = colors.data(),
                                .pDepthAttachment = &depth_target,
                                .pStencilAttachment = stencil ? &depth_target : nullptr});
-        std::array<vk::DescriptorImageInfo, 6> infos;
-        std::array<vk::WriteDescriptorSet, 3> writes;
+        std::array<vk::DescriptorImageInfo, 7> infos;
+        std::array<vk::WriteDescriptorSet, 4> writes;
         for (u32 i = 0; i < infos.size(); ++i) {
             infos[i] = {{}, views[i], vk::ImageLayout::eGeneral};
         }
         infos[0].imageLayout = depth_layout;
         infos[1].imageLayout = other_layout;
         for (u32 i = 0; i < writes.size(); ++i) {
-            writes[i] = {.dstBinding = i, .descriptorCount = 2,
+            writes[i] = {.dstBinding = i, .descriptorCount = i < 3 ? 2u : 1u,
                          .descriptorType = vk::DescriptorType::eSampledImage, .pImageInfo = &infos[i * 2]};
         }
         cmdbuf.bindPipeline(vk::PipelineBindPoint::eGraphics, handle);
