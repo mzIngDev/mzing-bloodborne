@@ -6081,6 +6081,13 @@ std::optional<BbscSaveSlot> BbscActiveSaveSlot() {
 
 std::optional<BbscSaveSlot> BbscActiveSaveSlotUnchecked() {
     namespace fs = std::filesystem;
+    // The slot the game itself has loaded (global+0x1490, -1 = none; 2026-12-30). The newest file, below,
+    // is still the previous character's right after another one is loaded from the title.
+    if (const char* dir = std::getenv("BBSC_SAVE_DIR"); dir != nullptr && dir[0]) {
+        const u64 global = GetGlobalState();
+        const s32 slot = ReadablePointer(global, 0x1494) ? ReadValue<s32>(global, 0x1490) : -1;
+        return slot >= 0 && slot < 10 ? std::optional{BbscSaveSlot{"save", slot}} : std::nullopt;
+    }
     std::error_code ec;
     // As shadPS4 picks its user folder: <working folder>\user when it exists (portable install),
     // else %APPDATA%\shadPS4 - never both (another window may play from the other one).
@@ -9539,6 +9546,12 @@ void TickBbscStrayForcedWarp() {
 
 void TickBbscSessionEnd() {
     const s64 now = SteadyNowMs();
+    // 2026-12-30: "Quit game" in the menu ([0x05562878]+0x250, read by 0x01940593; the title clears it).
+    // RegistReturnTitle never runs for it: the session outlived the title and went on with whichever
+    // character was loaded next, which then took the host's world and progress as its own.
+    if (GetSessionState() != 0 && ReadValue<s32>(ReadValue<u64>(image_base + 0x05562878, 0), 0x250) != 0) {
+        SuspendBbscPersistenceOnce("quit to title");
+    }
     if (bbsc_persistence_restore_at_ms != 0 && now >= bbsc_persistence_restore_at_ms) {
         bbsc_persistence_restore_at_ms = 0;
         Core::Bbsc::SetPersistentSessionPatches(true);
@@ -11696,6 +11709,50 @@ void ApplyBbscSharedProgressAtLoad() {
     bbsc_progress_merged_at_load = bosses >= 0;
 }
 
+// Another character was loaded from the title (2026-12-30): what is kept of the last one's world and of
+// its host's progress stays in that character's files. It used to be written into the new one.
+void DropBbscOtherCharacterWorld() {
+    static std::optional<BbscSaveSlot> owner;
+    const auto slot = BbscActiveSaveSlot();
+    if (!slot.has_value()) {
+        return;
+    }
+    const auto last = std::exchange(owner, slot);
+    if (!last.has_value() || last->slot == slot->slot) {
+        return;
+    }
+    if (!bbsc_own_world.empty()) {
+        if (!bbsc_own_world_slot.has_value()) {
+            bbsc_own_world_slot = last;
+        }
+        WriteBbscOwnWorldFile();
+    }
+    WriteBbscPendingProgress();
+    WriteBbscGuestLootFile();
+    LOG_INFO(Debug, "BBSC own world: slot {} is loaded now - {} flag group(s) kept for slot {} stay in its file",
+             slot->slot, bbsc_own_world.size(), last->slot);
+    bbsc_own_world.clear();
+    bbsc_own_world_dirty = false;
+    bbsc_own_world_slot.reset();
+    bbsc_dream_own.held = 0;
+    bbsc_chalice_altar = -1;
+    bbsc_chalice_items.clear();
+    bbsc_home_spot.valid = false;
+    bbsc_host_time_bits = -1;
+    bbsc_loot_groups.clear();
+    bbsc_loot_loaded = false;
+    bbsc_loot_dirty = false;
+    bbsc_loot_area = 0;
+    bbsc_loot_slot.reset();
+    std::scoped_lock lock{bbsc_progress_mutex};
+    bbsc_progress_host_flags.clear();
+    bbsc_progress_groups.clear();
+    bbsc_progress_was_guest = false;
+    bbsc_progress_merged_at_load = false;
+    bbsc_progress_backed_up = false;
+    bbsc_progress_slot.reset();
+}
+
 u8 bbsc_dream_type_skip = 0;
 // Condition objects compiled by an allowed event. The compile step (bank 4 handler 0x017B9C50)
 // evaluates every new condition once as (condition, context, event instance) and then files it in
@@ -13102,6 +13159,43 @@ void TickBbscGuestTypeWatch() {
     BBSC_TIMELINE("SESSION", "guest type: we are type {} (slot) / {} (character) in the host's world - "
                              "a host's type; neither game counts us as a co-op hunter",
                   slot_type, chr_type);
+}
+
+// bbport: a guest whose game is killed in the host's world leaves a save that says "guest" (slot data
+// +0xA4, saved with the character; 0 is a hunter in their own world). Loaded again, the character is
+// made as a phantom with no session, and no bell can be used ("not for this player type"). The type
+// goes back to 0 while that save loads, before its character exists. A guest on the way home is left
+// alone: the game puts that type back itself, so nothing is touched from a session's start until a
+// character stands in their own world again.
+void TickBbscStaleGuestType() {
+    static bool session_over = true;
+    const u64 global = GetGlobalState();
+    if (GetSessionState() != 0) {
+        session_over = false;
+        return;
+    }
+    const s32 type = GetLocalPlayerType();
+    const bool character = GetLocalPlayerCharacter() != 0;
+    if (!ReadablePointer(global, 0x1700) || ReadValue<u8>(global, 0x1592) == 0) {
+        return;
+    }
+    if (!session_over) {
+        session_over = character && type == 0 && ReadValue<u8>(global, 0x08) == 0;
+        return;
+    }
+    if (character || (type != 1 && type != 2 && type != 12 && type != 13) ||
+        ReadValue<s32>(global, 0x16F0) != 0) {
+        return;
+    }
+    const u64 local = GetPlayerSlotData();
+    if (local == 0 || !HasMemoryAccess(local + 0xA4, 4, MemoryProt::CpuWrite)) {
+        return;
+    }
+    WriteValue<s32>(local, 0xA4, 0);
+    LOG_INFO(Debug, "BBSC stale guest: the save was written in a host's world (player type {}) and the "
+                    "game never came home - loaded as our own hunter", type);
+    BBSC_TIMELINE("SESSION", "stale guest: the save was written in a host's world (player type {}) and "
+                             "the game never came home - loaded as our own hunter", type);
 }
 
 // 2026-10-20 (test5, user: "when we both died in a boss fight we spawned in the Hunter's Dream"):
@@ -16977,6 +17071,8 @@ void PS4_SYSV_ABI TraceEntry(u64 tag, const GuestRegisterSnapshot* registers) {
         ApplyBbscGuestLootViewAtLoad();
     }
     if (site.offset == 0x01938F65) { // Warp.RespawnPoint.Resolve: a load picks its spawn point
+        DropBbscOtherCharacterWorld(); // both here too: the game does not tick while a save loads
+        TickBbscStaleGuestType();
         RestoreBbscOwnWorldAtLoad();
         ApplyBbscSharedProgressAtLoad();
     }
@@ -16990,11 +17086,13 @@ void PS4_SYSV_ABI TraceEntry(u64 tag, const GuestRegisterSnapshot* registers) {
     }
     if (site.offset == BbscGameTickOffset) {
         bbsc_tick_map.store(GetCurrentPackedMap(), std::memory_order_release);
+        DropBbscOtherCharacterWorld();
         TickBbscTimelineContext();
         TickBbscFrameRate();
         TickBbscGateWatch();
         TickBbscTransitionIdle();
         TickBbscCoopCountFix();
+        TickBbscStaleGuestType();
         TickBbscGuestTypeWatch();
         TickBbscBossGoodsCheck();
         TickBbscRespawnPointWatch();

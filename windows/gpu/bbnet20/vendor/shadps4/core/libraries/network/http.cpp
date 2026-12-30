@@ -2030,20 +2030,21 @@ bool ApplyBloodborneSeamlessRoute(SendRequestPlan& plan) {
 // ignores ordinary removals. Bloodborne reuses the same SessionId/UserId after an emulator restart,
 // so a record left by a crashed or closed session made the next advertisement receive a stale claim
 // for a room that no longer exists (observed 2026-09-15 22:09–22:13: host claimed the old record
-// before the guest advertised; the guest never joined). Before the first seamless advertisement of
-// this process, send a forced removal for the same identity. Once per process only, so in-session
-// cross-map preparation (which relies on retained records) is untouched.
+// before the guest advertised; the guest never joined). Before the first request of this process that
+// names that identity, send a forced removal for it. Once per process only, so in-session cross-map
+// preparation (which relies on retained records) is untouched.
+// bbport: the first such request is the sign-in's (the notices at the title), not the first
+// advertisement: a host that searched just before the guest rang took the old record ("claim target
+// not found", "repeated claim") and lost that call.
 std::atomic<bool> g_bbsc_stale_summon_cleared{false};
 
 void ClearStaleSeamlessSummonRecord(const SendRequestPlan& plan) {
     if (!Core::Bbsc::BuiltIn) {
         return; // vanilla build: the bbsc.dll mod does its own cleanup
     }
-    if (!IsBloodborneSummonCreatePath(plan.path) ||
-        std::none_of(plan.headers.begin(), plan.headers.end(), [](const auto& header) {
-            return HeaderNameMatches(header.first, "X-ShadPS4-Bloodborne-Seamless");
-        }) ||
-        g_bbsc_stale_summon_cleared.exchange(true)) {
+    constexpr std::string_view Key = "\"SessionId\"";
+    if (g_bbsc_stale_summon_cleared.load() ||
+        std::search(plan.body.begin(), plan.body.end(), Key.begin(), Key.end()) == plan.body.end()) {
         return;
     }
     std::string session_id;
@@ -2055,7 +2056,6 @@ void ClearStaleSeamlessSummonRecord(const SendRequestPlan& plan) {
             user_id = body["UserId"].get<s64>();
         }
     } catch (...) {
-        LOG_WARNING(Lib_Http, "BBSC stale summon cleanup: advertisement body is not JSON");
         return;
     }
     if (session_id.empty() || user_id < 0) {
@@ -2063,13 +2063,15 @@ void ClearStaleSeamlessSummonRecord(const SendRequestPlan& plan) {
     }
 
     SendRequestPlan removal = plan;
-    const auto create_pos = removal.path.find("/summon_messenger/create");
-    if (create_pos != std::string::npos) { // [extra: Teefpyre]
-        removal.path.replace(create_pos, std::string_view{"/summon_messenger/create"}.size(),
-                             "/summon_messenger/delete");
-    } else if (removal.path == "/create") { // [extra: Teefpyre]
-        removal.path = "/delete"; // [extra: Teefpyre]
-    } // [extra: Teefpyre]
+    if (IsBloodborneSummonPath(plan.path)) { // already on the broker's route
+        std::erase_if(removal.headers, [](const auto& header) {
+            return HeaderNameMatches(header.first, "X-ShadPS4-Bloodborne-Seamless");
+        });
+    }
+    removal.path = "/summon_messenger/delete?user_id=" + std::to_string(user_id);
+    if (!ApplyBloodborneSeamlessRoute(removal) || g_bbsc_stale_summon_cleared.exchange(true)) {
+        return;
+    }
     const std::string body = nlohmann::json{{"MessageId", "SummonDataRemoveRequest"},
                                             {"SessionId", session_id},
                                             {"UserId", user_id},
