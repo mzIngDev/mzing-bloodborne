@@ -227,7 +227,9 @@ class Row(QFrame):
         self.suffix = suffix
         if suffix is not None:
             lay.addWidget(suffix, 0, Qt.AlignmentFlag.AlignVCenter)
-        self.setMinimumHeight(58)
+        # Width 1: a row that asks for more than the page has makes Qt give the group the height of a wider one,
+        # and descriptions in it were cut.
+        self.setMinimumSize(1, 58)
         if isinstance(suffix, Switch):  # the whole row flips it, as in libadwaita
             self.setCursor(Qt.CursorShape.PointingHandCursor)
 
