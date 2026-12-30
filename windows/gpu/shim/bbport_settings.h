@@ -25,6 +25,9 @@ enum DebugView : int { DebugNone = 0, DebugReactive = 1, DebugMotion = 2, DebugV
 /// Frame generation (vk_frame_generation.h): frames generated between two of the game's.
 enum FrameGen : int { FrameGenOff = 0, FrameGenFsr3 = 1, FrameGenDlss = 2, FrameGenFsr401 = 3,
                       FrameGenFsr402 = 4, FrameGenCount };
+/// FSR 3.1's frame generation: AMD's own (3.1.6), the port's (sharper in motion, lighter), or that
+/// with the game's effects drawn again half way (vk_effect_middle.h).
+enum FrameGenFsr3Mode : int { Fsr3Amd = 0, Fsr3Improved, Fsr3Effects, Fsr3ModeCount };
 inline bool IsMlFrameGen(int provider) {
     return provider == FrameGenFsr401 || provider == FrameGenFsr402;
 }
@@ -224,6 +227,7 @@ struct Values {
     /// Frame generation and the frames per game frame (2x with FSR 3.1, up to 4x with DLSS on
     /// RTX 50). dlssg_max_multiplier: 1 without DLSS Frame Generation.
     std::atomic<int> frame_gen{FrameGenOff};
+    std::atomic<int> frame_gen_fsr3{Fsr3Improved}; ///< FrameGenFsr3Mode, live
     /// Session fallback is separate from the saved ML-FG selection.
     std::atomic<int> fg401_fallback{-1};
     std::atomic<int> fg401_fallback_source{-1};
@@ -319,5 +323,6 @@ float PresetScale(int preset);
 const char* PresetName(int preset);
 const char* UpscalerName(int upscaler);
 const char* FrameGenName(int frame_gen);
+const char* FrameGenFsr3Name(int mode);
 
 } // namespace BbSettings

@@ -1,0 +1,148 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""FSR 3.1 frame generation's three choices (the Qt launcher), by language and English text."""
+TRANSLATIONS = {
+    'ru': {
+        'FSR 3.1 improved':
+            'FSR 3.1 улучшенный',
+        'FSR 3.1 improved + effects':
+            'FSR 3.1 улучшенный + эффекты',
+        "AMD's original version, unchanged.":
+            'Оригинальная версия AMD, без изменений.',
+        'FSR 3.1 modified: sharper in motion and lighter than the original.':
+            'Изменённый FSR 3.1: чётче в движении и легче оригинала.',
+        'It also works out flames, sparks and spells again, so they do not look doubled. Better effects; it uses more of the GPU.':
+            'Кроме того, заново рассчитывает пламя, искры и заклинания, чтобы они не двоились. Эффекты лучше, нагрузка на видеокарту выше.',
+    },
+    'ar': {
+        'FSR 3.1 improved':
+            'FSR 3.1 محسّن',
+        'FSR 3.1 improved + effects':
+            'FSR 3.1 محسّن + المؤثرات',
+        "AMD's original version, unchanged.":
+            'نسخة AMD الأصلية دون تغيير.',
+        'FSR 3.1 modified: sharper in motion and lighter than the original.':
+            'نسخة معدّلة من FSR 3.1: أوضح أثناء الحركة وأخف من الأصلية.',
+        'It also works out flames, sparks and spells again, so they do not look doubled. Better effects; it uses more of the GPU.':
+            'يعيد أيضًا حساب اللهب والشرر والتعاويذ حتى لا تظهر مزدوجة. مؤثرات أفضل، مع استهلاك أكبر لبطاقة الرسومات.',
+    },
+    'es': {
+        'FSR 3.1 improved':
+            'FSR 3.1 mejorado',
+        'FSR 3.1 improved + effects':
+            'FSR 3.1 mejorado + efectos',
+        "AMD's original version, unchanged.":
+            'La versión original de AMD, sin cambios.',
+        'FSR 3.1 modified: sharper in motion and lighter than the original.':
+            'FSR 3.1 modificado: más nítido en movimiento y más liviano que el original.',
+        'It also works out flames, sparks and spells again, so they do not look doubled. Better effects; it uses more of the GPU.':
+            'Además recalcula llamas, chispas y hechizos para que no se vean dobles. Mejor calidad en los efectos; consume más.',
+    },
+    'pt': {
+        'FSR 3.1 improved':
+            'FSR 3.1 melhorado',
+        'FSR 3.1 improved + effects':
+            'FSR 3.1 melhorado + efeitos',
+        "AMD's original version, unchanged.":
+            'A versão original da AMD, sem alterações.',
+        'FSR 3.1 modified: sharper in motion and lighter than the original.':
+            'FSR 3.1 modificado: mais nítido em movimento e mais leve que o original.',
+        'It also works out flames, sparks and spells again, so they do not look doubled. Better effects; it uses more of the GPU.':
+            'Também recalcula chamas, faíscas e feitiços para que não apareçam duplicados. Efeitos melhores; consome mais.',
+    },
+    'fr': {
+        'FSR 3.1 improved':
+            'FSR 3.1 amélioré',
+        'FSR 3.1 improved + effects':
+            'FSR 3.1 amélioré + effets',
+        "AMD's original version, unchanged.":
+            "La version originale d'AMD, sans modification.",
+        'FSR 3.1 modified: sharper in motion and lighter than the original.':
+            "FSR 3.1 modifié : plus net en mouvement et plus léger que l'original.",
+        'It also works out flames, sparks and spells again, so they do not look doubled. Better effects; it uses more of the GPU.':
+            "Recalcule aussi les flammes, les étincelles et les sorts pour qu'ils n'apparaissent pas dédoublés. Meilleurs effets ; consomme davantage.",
+    },
+    'it': {
+        'FSR 3.1 improved':
+            'FSR 3.1 migliorato',
+        'FSR 3.1 improved + effects':
+            'FSR 3.1 migliorato + effetti',
+        "AMD's original version, unchanged.":
+            'La versione originale di AMD, senza modifiche.',
+        'FSR 3.1 modified: sharper in motion and lighter than the original.':
+            "FSR 3.1 modificato: più nitido in movimento e più leggero dell'originale.",
+        'It also works out flames, sparks and spells again, so they do not look doubled. Better effects; it uses more of the GPU.':
+            'Ricalcola anche fiamme, scintille e incantesimi, così non appaiono sdoppiati. Effetti migliori; consuma di più.',
+    },
+    'de': {
+        'FSR 3.1 improved':
+            'FSR 3.1 verbessert',
+        'FSR 3.1 improved + effects':
+            'FSR 3.1 verbessert + Effekte',
+        "AMD's original version, unchanged.":
+            'AMDs Originalversion, unverändert.',
+        'FSR 3.1 modified: sharper in motion and lighter than the original.':
+            'Modifiziertes FSR 3.1: schärfer in Bewegung und sparsamer als das Original.',
+        'It also works out flames, sparks and spells again, so they do not look doubled. Better effects; it uses more of the GPU.':
+            'Berechnet außerdem Flammen, Funken und Zauber neu, damit sie nicht doppelt erscheinen. Bessere Effekte, höhere GPU-Last.',
+    },
+    'pl': {
+        'FSR 3.1 improved':
+            'FSR 3.1 ulepszony',
+        'FSR 3.1 improved + effects':
+            'FSR 3.1 ulepszony + efekty',
+        "AMD's original version, unchanged.":
+            'Oryginalna wersja AMD, bez zmian.',
+        'FSR 3.1 modified: sharper in motion and lighter than the original.':
+            'Zmodyfikowany FSR 3.1: ostrzejszy w ruchu i lżejszy od oryginału.',
+        'It also works out flames, sparks and spells again, so they do not look doubled. Better effects; it uses more of the GPU.':
+            'Dodatkowo przelicza na nowo płomienie, iskry i zaklęcia, aby nie wyglądały na podwojone. Lepsze efekty; większe obciążenie karty graficznej.',
+    },
+    'tr': {
+        'FSR 3.1 improved':
+            'FSR 3.1 geliştirilmiş',
+        'FSR 3.1 improved + effects':
+            'FSR 3.1 geliştirilmiş + efektler',
+        "AMD's original version, unchanged.":
+            "AMD'nin özgün sürümü, değiştirilmemiş.",
+        'FSR 3.1 modified: sharper in motion and lighter than the original.':
+            'Değiştirilmiş FSR 3.1: harekette özgün sürümden daha net ve daha hafif.',
+        'It also works out flames, sparks and spells again, so they do not look doubled. Better effects; it uses more of the GPU.':
+            'Ayrıca alevleri, kıvılcımları ve büyüleri yeniden hesaplar; böylece çift görünmezler. Daha iyi efektler; ekran kartını daha çok kullanır.',
+    },
+    'zh': {
+        'FSR 3.1 improved':
+            'FSR 3.1 改进版',
+        'FSR 3.1 improved + effects':
+            'FSR 3.1 改进版 + 特效',
+        "AMD's original version, unchanged.":
+            'AMD 原版，未作改动。',
+        'FSR 3.1 modified: sharper in motion and lighter than the original.':
+            '修改版 FSR 3.1：运动画面更清晰，且比原版开销更低。',
+        'It also works out flames, sparks and spells again, so they do not look doubled. Better effects; it uses more of the GPU.':
+            '还会重新计算火焰、火花和法术，避免出现重影。特效更好，但占用更高。',
+    },
+    'ja': {
+        'FSR 3.1 improved':
+            'FSR 3.1 改良版',
+        'FSR 3.1 improved + effects':
+            'FSR 3.1 改良版 + エフェクト',
+        "AMD's original version, unchanged.":
+            'AMD のオリジナル版（変更なし）。',
+        'FSR 3.1 modified: sharper in motion and lighter than the original.':
+            '改良した FSR 3.1：動きがより鮮明で、オリジナルより軽量です。',
+        'It also works out flames, sparks and spells again, so they do not look doubled. Better effects; it uses more of the GPU.':
+            'さらに炎、火花、秘儀を計算し直し、二重に見えないようにします。エフェクトの品質は上がりますが、GPU 負荷も増えます。',
+    },
+    'ko': {
+        'FSR 3.1 improved':
+            'FSR 3.1 개선판',
+        'FSR 3.1 improved + effects':
+            'FSR 3.1 개선판 + 효과',
+        "AMD's original version, unchanged.":
+            'AMD 원본 버전, 변경 없음.',
+        'FSR 3.1 modified: sharper in motion and lighter than the original.':
+            '수정한 FSR 3.1: 움직임이 더 선명하고 원본보다 가볍습니다.',
+        'It also works out flames, sparks and spells again, so they do not look doubled. Better effects; it uses more of the GPU.':
+            '불꽃, 불똥, 주문도 다시 계산해 겹쳐 보이지 않게 합니다. 효과 품질이 좋아지지만 GPU를 더 사용합니다.',
+    },
+}

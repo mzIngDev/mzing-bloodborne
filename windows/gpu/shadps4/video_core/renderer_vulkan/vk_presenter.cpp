@@ -169,6 +169,7 @@ Presenter::Presenter(Frontend::WindowSDL& window_, AmdGpu::Liverpool* liverpool_
 
     frame_generator = std::make_unique<FrameGenerator>(instance, draw_scheduler);
     swapchain_frame_gen = frame_generator->Wanted();
+    frame_generator->SetEffects(rasterizer->Effects());
     rasterizer->GetUpscaler().SetFrameGenerator(frame_generator.get());
 }
 

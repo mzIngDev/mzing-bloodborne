@@ -1165,6 +1165,56 @@ void TemporalUpscaler::OnSceneComposite() {
     scheduler.DeferOperation([device, color_view] { device.destroyImageView(color_view); });
 }
 
+std::optional<EffectMiddle::Source> TemporalUpscaler::CopySource() {
+    if (!scene_color) {
+        return std::nullopt;
+    }
+    auto& color = texture_cache.GetImage(scene_color);
+    if (color.info.pixel_format != vk::Format::eR16G16B16A16Sfloat ||
+        !(color.usage_flags & vk::ImageUsageFlagBits::eTransferSrc)) {
+        return std::nullopt;
+    }
+    const auto scene = SceneSize(color.info.size.width, color.info.size.height);
+    scheduler.EndRendering();
+    if (ReducedScene(color)) {
+        VideoCore::ImageViewInfo ci;
+        ci.format = color.info.pixel_format;
+        const auto image = scene_targets.Read(scene_color, ci, vk::PipelineStageFlagBits2::eTransfer,
+                                              vk::AccessFlagBits2::eTransferRead).image;
+        return EffectMiddle::Source{image, vk::ImageLayout::eGeneral, scene_targets.Size().width,
+                                    scene_targets.Size().height};
+    }
+    runtime.Transit(&color, vk::ImageLayout::eTransferSrcOptimal,
+                    vk::PipelineStageFlagBits2::eTransfer, vk::AccessFlagBits2::eTransferRead);
+    runtime.FlushBarriers();
+    return EffectMiddle::Source{color.GetImage(), vk::ImageLayout::eTransferSrcOptimal, scene[0], scene[1]};
+}
+
+std::optional<EffectMiddle::Depth> TemporalUpscaler::ReadDepth() {
+    if (!scene_color || !camera_motion.Ready()) {
+        return std::nullopt;
+    }
+    auto& color = texture_cache.GetImage(scene_color);
+    auto& depth = texture_cache.GetImage(camera_motion.Depth());
+    if (depth.info.size.width != color.info.size.width || depth.info.size.height != color.info.size.height) {
+        return std::nullopt;
+    }
+    const auto format = depth.info.pixel_format;
+    scheduler.EndRendering();
+    if (ReducedScene(color)) {
+        if (!scene_targets.EligibleScene(depth)) {
+            return std::nullopt;
+        }
+        VideoCore::ImageViewInfo ci;
+        ci.format = format;
+        return EffectMiddle::Depth{scene_targets.Read(camera_motion.Depth(), ci).view, format};
+    }
+    runtime.Transit(&depth, vk::ImageLayout::eGeneral, vk::PipelineStageFlagBits2::eAllCommands,
+                    vk::AccessFlagBits2::eShaderRead);
+    runtime.FlushBarriers();
+    return EffectMiddle::Depth{CachedView(depth, format, vk::ImageAspectFlagBits::eDepth), format};
+}
+
 bool TemporalUpscaler::RecordReactive(vk::ImageView color_view) {
     if (!opaque_valid || !ReactiveOn()) {
         return false;

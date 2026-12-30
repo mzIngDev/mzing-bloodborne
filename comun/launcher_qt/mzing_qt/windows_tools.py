@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QFileDialog, QInputDialog, QPushButton
 
 from .i18n import tr
 from .pkg import install_pkg
-from .widgets import Alert, Row, lightbar_row
+from .widgets import Alert, Row, frame_gen_row, lightbar_row
 
 import bbport_help  # noqa: E402 (the port's folder is on the path once Backend exists)
 import bbport_setup
@@ -336,6 +336,12 @@ class WindowsTools:
             self._input = WindowsInput(self)
         return self._input
 
+    FRAME_GENS = [('off', 'Off'), ('fsr3_amd', 'FSR 3.1 (AMD)'), ('fsr3', 'FSR 3.1 improved'),
+                  ('fsr3_effects', 'FSR 3.1 improved + effects'),
+                  ('fsr401', 'AMD ML-FG 4.0.1 (RX 9000, experimental)'),
+                  ('fsr402', 'AMD ML-FG 4.0.2 (RX 9000, experimental)'),
+                  ('dlss', 'NVIDIA DLSS Frame Generation (RTX 40/50)')]
+
     ROWS = {'check_files': check_files_row, 'save_report': report_row, 'fsr4_assets': fsr4_row, 'fsr4vk': fsr4vk_row,
             'play_with': lambda self, o: self.input().play_with_row(o),
             'ds3_layout': lambda self, o: self.input().layout_row(o),
@@ -343,6 +349,7 @@ class WindowsTools:
             'pad_test': lambda self, o: self.input().pad_test_row(o),
             'ab_swap': lambda self, o: self.input().ab_swap_row(o),
             'lightbar': lightbar_row,
+            'frame_gen': lambda self, o: frame_gen_row(self, o, self.FRAME_GENS),
             'key_bindings': lambda self, o: self.input().editor_row(o),
             'pad_bindings': lambda self, o: self.input().editor_row(o),
             **{f'mouse_{key}': lambda self, o: self.input().mouse_row(o)

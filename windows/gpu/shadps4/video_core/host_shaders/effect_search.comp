@@ -1,0 +1,60 @@
+// SPDX-FileCopyrightText: Copyright 2026 bbport contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+// bbport: which texels of a frame come to each place half way to the other (vk_effect_middle.cpp),
+// for one of four pixels: effect_backdrop.frag tries those of the ones around each pixel.
+#version 450
+#extension GL_EXT_samplerless_texture_functions : require
+
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(binding = 0) uniform texture2D depth_tex[2]; // this frame's, then the one before
+layout(binding = 1) uniform texture2D motion_tex[2]; // pixels, previous - current
+layout(binding = 2, rgba16f) uniform writeonly image2D target; // the way there: this frame's, the other's
+
+layout(push_constant) uniform Constants {
+    vec2 shift; // of the frame before's pixels: both jitters' difference
+    float part; // of the motion vector, 0.5: half way
+    uint both;  // the frame before is there
+};
+
+ivec2 inside(vec2 at) {
+    return clamp(ivec2(round(at)), ivec2(0), textureSize(depth_tex[0], 0) - 1);
+}
+
+// Those with the vectors found here and around: the nearest one wins; if none comes, the farthest one
+// tried. Three rings: something thin and fast is far from where it will be.
+vec2 search(int frame, vec2 here, float part) {
+    const float rings[3] = float[](10.0, 20.0, 34.0);
+    float near_depth = 2.0, far_depth = -1.0;
+    vec2 near_at = here, far_at = here, tried = vec2(-1e9);
+    for (int i = 0; i < 27; ++i) {
+        const vec2 around = vec2(i % 3 - 1, i / 3 % 3 - 1) * rings[i / 9];
+        const vec2 step = texelFetch(motion_tex[frame], inside(here + around), 0).xy * part;
+        if (all(lessThan(abs(step - tried), vec2(0.25)))) {
+            continue; // as the one before
+        }
+        tried = step;
+        vec2 at = here - step;
+        at = here - texelFetch(motion_tex[frame], inside(at), 0).xy * part;
+        const ivec2 texel = inside(at);
+        const float depth = texelFetch(depth_tex[frame], texel, 0).r;
+        const vec2 miss = abs(at + texelFetch(motion_tex[frame], texel, 0).xy * part - here);
+        if (max(miss.x, miss.y) < 0.8 && depth < near_depth) {
+            near_depth = depth;
+            near_at = at;
+        }
+        if (depth > far_depth) {
+            far_depth = depth;
+            far_at = at;
+        }
+    }
+    return (near_depth > 1.0 ? far_at : near_at) - here;
+}
+
+void main() {
+    const vec2 here = vec2(gl_GlobalInvocationID.xy) * 2.0 + 0.5; // the middle of its four
+    if (any(greaterThanEqual(ivec2(gl_GlobalInvocationID.xy), imageSize(target)))) {
+        return;
+    }
+    imageStore(target, ivec2(gl_GlobalInvocationID.xy),
+               vec4(search(0, here, part), both != 0u ? search(1, here + shift, -part) : vec2(0.0)));
+}

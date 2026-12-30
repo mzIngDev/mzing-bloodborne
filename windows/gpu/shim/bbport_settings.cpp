@@ -59,6 +59,13 @@ void Set(Values& v, const std::string& key, const std::string& value) {
                 v.frame_gen = g;
             }
         }
+    } else if (key == "frame_gen_fsr3") {
+        v.frame_gen_fsr3 = Fsr3Improved;
+        for (int m = 0; m < Fsr3ModeCount; ++m) {
+            if (value == FrameGenFsr3Name(m)) {
+                v.frame_gen_fsr3 = m;
+            }
+        }
     } else if (key == "frame_gen_multiplier") {
         v.frame_gen_multiplier = std::clamp(i, 2, 4);
     } else if (key == "frame_gen_fit_display") {
@@ -220,6 +227,7 @@ void Load() {
         {"BB_REACTIVE_THRESHOLD", "reactive_threshold"}, {"BB_REACTIVE_MAX", "reactive_max"},
         {"BB_UPSCALE_PRESET", "preset"},            {"BB_OBJECT_MOTION", "object_motion"},
         {"BB_FRAME_GEN", "frame_gen"},              {"BB_FRAME_GEN_MULTIPLIER", "frame_gen_multiplier"},
+        {"BB_FRAME_GEN_FSR3", "frame_gen_fsr3"},
         {"BB_FRAME_GEN_FIT_DISPLAY", "frame_gen_fit_display"},
     };
     for (const auto& [env, key] : env_keys) {
@@ -443,8 +451,9 @@ void Save() {
     for (int e = 0; e < EffectCount; ++e) {
         std::fprintf(file, "%s=%d\n", Effects[e].key, int(v.effects[e].load()));
     }
-    std::fprintf(file, "frame_gen=%s\nframe_gen_multiplier=%d\nframe_gen_fit_display=%d\n",
-                 FrameGenName(v.frame_gen), v.frame_gen_multiplier.load(),
+    std::fprintf(file, "frame_gen=%s\nframe_gen_fsr3=%s\nframe_gen_multiplier=%d\nframe_gen_fit_display=%d\n",
+                 FrameGenName(v.frame_gen), FrameGenFsr3Name(v.frame_gen_fsr3),
+                 v.frame_gen_multiplier.load(),
                  int(v.frame_gen_fit_display.load()));
     std::fprintf(file, "model_lod=%d\noutput_res=%dx%d\n", v.model_lod.load(),
                  OutputWidths[v.output_res], OutputHeights[v.output_res]);
@@ -490,6 +499,11 @@ const char* PresetName(int preset) {
 const char* FrameGenName(int frame_gen) {
     static constexpr const char* names[FrameGenCount] = {"off", "fsr3", "dlss", "fsr401", "fsr402"};
     return names[std::clamp(frame_gen, 0, FrameGenCount - 1)];
+}
+
+const char* FrameGenFsr3Name(int mode) {
+    static constexpr const char* names[Fsr3ModeCount] = {"amd", "improved", "effects"};
+    return names[std::clamp(mode, 0, Fsr3ModeCount - 1)];
 }
 
 const char* UpscalerName(int upscaler) {

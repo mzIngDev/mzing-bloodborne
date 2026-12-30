@@ -203,5 +203,16 @@ class SelectionTests(unittest.TestCase):
         self.assertIn('4.0.2', self.obj.fg401_status.cget('text'))
         self.assertIn('4.0.2', self.box.get())
 
+class FrameGenChoice(unittest.TestCase):
+    def test_fsr3_has_three_choices(self):
+        for choice, ini in (('off', {'frame_gen': 'off'}), ('dlss', {'frame_gen': 'dlss'}),
+                            ('fsr3', {'frame_gen': 'fsr3', 'frame_gen_fsr3': 'improved'}),
+                            ('fsr3_amd', {'frame_gen': 'fsr3', 'frame_gen_fsr3': 'amd'}),
+                            ('fsr3_effects', {'frame_gen': 'fsr3', 'frame_gen_fsr3': 'effects'})):
+            self.assertEqual(launcher.frame_gen_ini(choice), ini)
+            self.assertEqual(launcher.frame_gen_choice(ini), choice)
+        self.assertEqual(launcher.frame_gen_choice({'frame_gen': 'fsr3'}), 'fsr3')  # from before there were three
+
+
 if __name__=='__main__':
     unittest.main()

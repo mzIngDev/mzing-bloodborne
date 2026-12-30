@@ -395,3 +395,32 @@ def lightbar_row(tools, o):
     lay.addWidget(colour)
     lay.addWidget(switch)
     return Row(o.label, o.help, holder)
+
+
+FSR3_TEXTS = {
+    'fsr3_amd': "AMD's original version, unchanged.",
+    'fsr3': 'FSR 3.1 modified: sharper in motion and lighter than the original.',
+    'fsr3_effects': 'It also works out flames, sparks and spells again, so they do not look doubled. '
+                    'Better effects; it uses more of the GPU.'}
+
+
+def frame_gen_row(tools, o, choices):
+    """Frame generation: one choice, two bbport.ini keys (the ports' frame_gen_choice / frame_gen_ini)."""
+    backend = tools.backend
+    combo = Combo(choices, tools.port.frame_gen_choice(backend.ini))
+    row = Row(o.label, o.help, combo)
+
+    def describe(value):  # what the chosen one is, under the option
+        row.subtitle.setText(tr(FSR3_TEXTS.get(value, o.help)))
+
+    def chosen(value):
+        describe(value)
+        try:
+            for key, written in tools.port.frame_gen_ini(value).items():
+                backend.ini[key] = written
+            backend.set('ini', key, written)
+        except OSError as error:
+            tools.window.toast.show_text(tr('Not saved: {}').format(error), 6)
+    combo.changed.connect(chosen)
+    describe(combo.value)
+    return row

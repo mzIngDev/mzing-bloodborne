@@ -30,7 +30,7 @@ class PcMenuTests(unittest.TestCase):
         used = {text for strings in english.values() for text in strings.values()}
         self.assertEqual(set(pc_menu.SPANISH) - used, set(), 'a Spanish text no line uses any more')
         for text in used - set(pc_menu.SPANISH):  # left in English: names, numbers and sizes only
-            self.assertRegex(text, r'^(?:[-\d.x :()%]+|[-\d.x :()%]*(?:FPS|FSR|AMD ML|DLSS|TAA|FXAA|SMAA|Auto|PlayStation|Xbox|Switch|Retry FSR)[-\d.x :()%]*)$')
+            self.assertRegex(text, r'^(?:[-\d.x :()%]+|[-\d.x :()%]*(?:FPS|FSR|AMD ML|DLSS|TAA|FXAA|SMAA|Auto|PlayStation|Xbox|Switch|Retry FSR)[-\d.x :()%]*(?:\(AMD\))?)$')
 
     def test_code_fits_its_page_and_leaves_the_other_menus_alone(self):
         writes = dict(pc_menu.code_writes())
@@ -131,9 +131,9 @@ class PcMenuTests(unittest.TestCase):
         values = re.search(r'enum FrameGen : int \{(.*?)FrameGenCount', header, re.S).group(1)
         count = len(re.findall(r'\bFrameGen\w+', values))
         labels = dict(pc_menu.LABELS)[ids['FRAME_GEN_TEXT']]
-        self.assertEqual(len(labels), count)
-        self.assertEqual(labels[3:], ['AMD ML 4.0.1', 'AMD ML 4.0.2'])
-        self.assertLessEqual(ids['FRAME_GEN_TEXT'] + count, ids['MULTIPLIER_TEXT'])
+        self.assertEqual(len(labels), count + 2)  # FSR 3.1's other two come after the providers
+        self.assertEqual(labels[3:], ['AMD ML 4.0.1', 'AMD ML 4.0.2', 'FSR 3.1 (AMD)', 'FSR 3.1 + Effects'])
+        self.assertLessEqual(ids['FRAME_GEN_TEXT'] + count + 2, ids['MULTIPLIER_TEXT'])
         for index, label in enumerate(labels):
             self.assertEqual(pc_menu.texts()[200][ids['FRAME_GEN_TEXT'] + index], label)
 

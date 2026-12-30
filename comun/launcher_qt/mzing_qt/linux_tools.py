@@ -348,31 +348,8 @@ class LinuxTools(PadTest):
                   ('fsr3_effects', 'FSR 3.1 improved + effects'), ('dlss2', 'DLSS 2x (NVIDIA RTX 40/50)'),
                   ('dlss3', 'DLSS 3x (NVIDIA RTX 50)'), ('dlss4', 'DLSS 4x (NVIDIA RTX 50)')]
 
-    FSR3_TEXTS = {
-        'fsr3_amd': "AMD's original version, unchanged.",
-        'fsr3': 'FSR 3.1 modified: sharper in motion and lighter than the original.',
-        'fsr3_effects': 'It also works out flames, sparks and spells again, so they do not look doubled. '
-                        'Better effects; it uses more of the GPU.'}
-
     def frame_gen_row(self, o):
-        """The GTK launcher's frame_gen_choice / frame_gen_ini: one choice, two bbport.ini keys."""
-        combo = Combo(self.FRAME_GENS, self.port.frame_gen_choice(self.backend.ini))
-        row = Row(o.label, o.help, combo)
-
-        def describe(value):  # what the chosen one is, under the option
-            row.subtitle.setText(tr(self.FSR3_TEXTS.get(value, o.help)))
-
-        def chosen(value):
-            describe(value)
-            try:
-                for key, written in self.port.frame_gen_ini(value).items():
-                    self.backend.ini[key] = written
-                self.backend.set('ini', 'frame_generation', self.backend.ini['frame_generation'])
-            except OSError as error:
-                self.say(tr('Not saved: {}').format(error))
-        combo.changed.connect(chosen)
-        describe(combo.value)
-        return row
+        return frame_gen_row(self, o, self.FRAME_GENS)
 
     def dlss_row(self, o):
         """NVIDIA's DLSS libraries (dlss_status / install_ngx_library): chosen like the FSR 4.1.1 DLL."""

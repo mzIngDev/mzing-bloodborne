@@ -806,7 +806,15 @@ bool PipelineCache::RefreshGraphicsKey(PipelineSelection& sel) {
         for (s32 cb = 0; cb < AmdGpu::NUM_COLOR_BUFFERS && !skip_cb_binding; ++cb) {
             bound += (regs.color_buffers[cb] && regs.color_target_mask.GetMask(cb)) ? 1 : 0;
         }
-        motion_possible = Shader::MotionVectors::positions_address != 0 && bound >= 5 &&
+        // Opaque models lit as they are drawn (two targets: a few held items, glowing things) move as
+        // those of the G-buffer do. BB_MOTION_FORWARD=0: camera vectors only for them.
+        static const bool forward_motion = [] {
+            const char* env = std::getenv("BB_MOTION_FORWARD");
+            return !env || env[0] != '0';
+        }();
+        const bool forward = forward_motion && bound == 2 && regs.depth_control.depth_enable &&
+                             regs.depth_control.depth_write_enable && !regs.blend_control[0].enable;
+        motion_possible = Shader::MotionVectors::positions_address != 0 && (bound >= 5 || forward) &&
                           !regs.color_buffers[Shader::MotionVectors::Output] &&
                           regs.depth_buffer.DepthValid() &&
                           regs.depth_buffer.NumSamples() == 1 && !regs.IsClipDisabled() &&

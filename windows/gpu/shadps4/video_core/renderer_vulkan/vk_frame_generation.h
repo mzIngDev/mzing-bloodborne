@@ -22,11 +22,14 @@
 #include "video_core/texture_cache/image.h"
 
 struct FfxVkFsr3_3_1_6FrameGenerationContext;
+struct FfxVkPortableFrameGenerationContext;
 
 namespace Vulkan {
 
 class Instance;
 class Scheduler;
+class EffectMiddle;
+class EffectPicture;
 class Fg401Native;
 class FusedFgUi;
 
@@ -98,6 +101,11 @@ public:
                  vk::ImageUsageFlags color_usage, vk::Image hudless, vk::ImageView hudless_view,
                  u32 width, u32 height, std::span<const Output> outputs);
 
+    /// The effects half way between two frames (the rasterizer's), for FSR 3.1 improved.
+    void SetEffects(const EffectMiddle& middle) noexcept {
+        effects = &middle;
+    }
+
     struct Completion { vk::Semaphore semaphore{}; u64 tick{}; };
     Completion CompletionTicket() const { return detached_completion; }
     static bool OverlapWanted();
@@ -116,6 +124,14 @@ private:
     u32 GenerateDlss(vk::CommandBuffer cmdbuf, vk::Image color, vk::ImageView color_view,
                      vk::Image hudless, vk::ImageView hudless_view, u32 width, u32 height,
                      std::span<const Output> outputs, u32 count, float frame_ms);
+    /// FSR 3.1 improved: the port's passes over the FFX portable library (ffx_shaders.cpp). `hudless`
+    /// (or null) is interpolated and this frame's UI laid over in the same pass.
+    u32 GenerateImproved(vk::CommandBuffer cmdbuf, vk::Image color, vk::Image hudless,
+                         vk::ImageUsageFlags color_usage, u32 width, u32 height,
+                         const Output& output, float frame_ms, vk::ImageView color_view,
+                         vk::ImageView hudless_view);
+    void DestroyImproved();
+    [[nodiscard]] bool ImprovedWanted() const;
     /// Where `color` and `hudless` differ (the UI), `color` replaces the generated pixels.
     void ComposeUi(vk::CommandBuffer cmdbuf, vk::ImageView color, vk::ImageView hudless,
                    const Output& output, u32 width, u32 height);
@@ -178,6 +194,13 @@ private:
         u64 tick;
     };
     std::deque<Pending> fsr3_pending;
+    // FSR 3.1 improved.
+    FfxVkPortableFrameGenerationContext* improved = nullptr;
+    u32 improved_width = 0, improved_height = 0, improved_render_width = 0, improved_render_height = 0;
+    u64 improved_frame_id = 0;
+    const EffectMiddle* effects = nullptr;
+    std::unique_ptr<EffectPicture> effect_picture;
+    bool improved_failed = false; ///< could not run here: AMD's own from then on
 };
 
 } // namespace Vulkan

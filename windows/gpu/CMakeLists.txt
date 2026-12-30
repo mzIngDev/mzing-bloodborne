@@ -148,6 +148,36 @@ add_host_shader(camera_motion.comp camera_motion_debug_comp DEBUG_OVERLAY=1)
 add_host_shader(frame_gen_inputs.comp frame_gen_inputs_comp)
 add_host_shader(frame_gen_ui.comp frame_gen_ui_comp)
 add_host_shader(frame_gen_fused_ui.comp frame_gen_fused_ui_comp)
+# The effects half way between two frames (vk_effect_middle.cpp, vk_effect_picture.cpp).
+add_host_shader(effect_backdrop.frag effect_backdrop_frag)
+add_host_shader(effect_backdrop.frag effect_backdrop_copy_frag COPY)
+add_host_shader(effect_search.comp effect_search_comp)
+foreach(PASS RANGE 7)
+    add_host_shader(effect_picture.comp effect_picture_${PASS}_comp PASS=${PASS})
+endforeach()
+# FSR 3.1 improved: the port's frame interpolation passes (ffx_shaders.cpp), the SDK's GLSL with its
+# own headers, as FidelityFX_SC builds them (-Os, Vulkan 1.2).
+set(FFX_GPU_DIR ${CMAKE_CURRENT_SOURCE_DIR}/third_party/fsr-vulkan/upstream/ffx-1.1.4/sdk/include/FidelityFX/gpu)
+file(GLOB_RECURSE FFX_OWN_HEADERS CONFIGURE_DEPENDS ${SHADER_SRC}/ffx/*.h)
+function(add_ffx_shader FILENAME SHADER_NAME)
+    set(OUT ${SHADER_DIR}/${SHADER_NAME}.h)
+    string(TOUPPER ${SHADER_NAME} SYMBOL)
+    set(DEFINES ${ARGN})
+    list(TRANSFORM DEFINES PREPEND "-D")
+    add_custom_command(OUTPUT ${OUT}
+        COMMAND ${CMAKE_COMMAND} -E make_directory ${SHADER_DIR}
+        COMMAND ${GLSLANG_COMPILER} --target-env vulkan1.2 -S comp -Os -o ${OUT} --vn ${SYMBOL}
+                -DFFX_GPU=1 -DFFX_GLSL=1 ${DEFINES} -I${SHADER_SRC}/ffx -I${FFX_GPU_DIR}
+                ${SHADER_SRC}/${FILENAME}
+        COMMAND ${CMAKE_COMMAND} "-DHEADER_FILE=${OUT}" -P ${SHADER_SRC}/AddShaderHeaderInclude.cmake
+        DEPENDS ${SHADER_SRC}/${FILENAME} ${FFX_OWN_HEADERS} VERBATIM)
+    set(SHADER_HEADERS ${SHADER_HEADERS} ${OUT} PARENT_SCOPE)
+endfunction()
+add_ffx_shader(ffx/fi_interpolation.comp ffx_fi_neighbours FFX_HALF=0 BB_FI_NEIGHBOURS=1)
+add_ffx_shader(ffx/fi_setup.comp ffx_fi_setup FFX_HALF=0)
+add_ffx_shader(ffx/fi_dilate.comp ffx_fi_dilate FFX_HALF=0 FFX_FRAMEINTERPOLATION_OPTION_LOW_RES_MOTION_VECTORS=1)
+add_ffx_shader(ffx/fi_field.comp ffx_fi_field FFX_HALF=0)
+add_ffx_shader(ffx/fi_mask.comp ffx_fi_mask FFX_HALF=0)
 foreach(BPP IN ITEMS 8 16 32 64 96 128)
     add_host_shader(tiling.comp tiling_micro_${BPP}_comp BITS_PER_PIXEL=${BPP} IS_MACRO_TILED=0)
     add_host_shader(tiling.comp tiling_macro_${BPP}_comp BITS_PER_PIXEL=${BPP} IS_MACRO_TILED=1)
@@ -475,6 +505,10 @@ endif()
 add_executable(motion-history-test EXCLUDE_FROM_ALL ../tests/test_motion_history.cpp)
 target_compile_options(motion-history-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
 target_include_directories(motion-history-test PRIVATE ..)
+# The effects' vertices half way between two frames (vk_effect_middle.cpp): no GPU.
+add_executable(effect-vertices-test EXCLUDE_FROM_ALL ../tests/test_effect_vertices.cpp)
+target_compile_options(effect-vertices-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
+target_include_directories(effect-vertices-test PRIVATE .. shadps4)
 if (NOT WIN32)
     add_executable(object-motion-cache-test EXCLUDE_FROM_ALL ../tests/test_object_motion_cache.cpp
         ../tests/test_gpu_runtime_stubs.cpp)

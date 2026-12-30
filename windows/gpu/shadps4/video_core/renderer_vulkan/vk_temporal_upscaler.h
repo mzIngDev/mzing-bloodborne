@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "common/types.h"
+#include "video_core/renderer_vulkan/vk_effect_middle.h"
 #include "video_core/renderer_vulkan/vk_common.h"
 #include "video_core/renderer_vulkan/vk_dlss.h"
 #include "video_core/renderer_vulkan/vk_fsr4.h"
@@ -71,6 +72,11 @@ public:
     /// A full-screen pass into the scene color: after a snapshot, the reactive mask is taken
     /// before it (the fog composite rewrites every pixel).
     void OnSceneComposite();
+
+    /// The scene as it is now, for the effects half way: its image, ready to be copied from.
+    std::optional<EffectMiddle::Source> CopySource();
+    /// Its depth, ready to be read by a shader.
+    std::optional<EffectMiddle::Depth> ReadDepth();
 
     /// Before a compute dispatch: the post-processing combine shader triggers the upscale.
     void OnDispatch(u64 cs_hash);

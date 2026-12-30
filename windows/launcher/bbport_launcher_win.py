@@ -436,7 +436,7 @@ INI_DEFAULTS = {'upscaler': 'fsr3', 'preset': '1', 'sharpen': '1', 'sharpness': 
                 'pad_invert_look_y': '0', 'pad_camera_diagonal': '0', 'ui_2k': '0', 'mute_unfocused': '0',
                 'button_prompts': 'auto', 'anti_aliasing': 'game', 'effect_game_aa': '1',
                 'texture_quality': 'full', 'vbao': '0',
-                'frame_gen': 'off', 'frame_gen_multiplier': '2', 'frame_gen_fit_display': '0',
+                'frame_gen': 'off', 'frame_gen_fsr3': 'improved', 'frame_gen_multiplier': '2', 'frame_gen_fit_display': '0',
                 **{key: '1' if on else '0' for key, _t, on in EFFECTS + EXTRAS + CHEATS + TWEAKS}}
 APP_DEFAULTS = {'ui_language': '', 'game_dir': str(PORT_DIR.parent / 'CUSA03173'), 'user_dir': '', 'cache_dir': '',
                 'dlc_dir': '',
@@ -512,6 +512,21 @@ FRAME_GENERATION = [('off', ('Off', 'Выключена')),
                     ('fsr402', ('AMD ML-FG 4.0.2 (RX 9000, 2× SDR, experimental)',)),
                     ('dlss', ('NVIDIA DLSS Frame Generation (GeForce RTX 40/50)',
                               'NVIDIA DLSS (GeForce RTX 40/50)'))]
+
+
+def frame_gen_choice(ini):
+    """bbport.ini's frame_gen and frame_gen_fsr3 as the one choice the Qt launcher shows."""
+    provider = ini.get('frame_gen', 'off')
+    kind = ini.get('frame_gen_fsr3', 'improved')
+    return f'fsr3_{kind}' if provider == 'fsr3' and kind in ('amd', 'effects') else provider
+
+
+def frame_gen_ini(choice):
+    if choice.startswith('fsr3'):
+        return {'frame_gen': 'fsr3', 'frame_gen_fsr3': choice[5:] or 'improved'}
+    return {'frame_gen': choice}
+
+
 FRAME_GEN_MULTIPLIERS = [('2', ('2× (one generated frame)', '2× (один кадр)')),
                          ('3', ('3× (DLSS on GeForce RTX 50)', '3× (DLSS на GeForce RTX 50)')),
                          ('4', ('4× (DLSS on GeForce RTX 50)', '4× (DLSS на GeForce RTX 50)'))]

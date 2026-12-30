@@ -475,6 +475,10 @@ bool SceneTargets::ProxyCurrent(const VideoCore::Image& image, u32 level, u32 le
     const auto it = entries.find(Key(image.image_uid, level));
     return it != entries.end() && it->second->state.valid;
 }
+bool SceneTargets::IsProxyView(const VideoCore::Image& image, vk::ImageView view) const {
+    const auto it = entries.find(Key(image.image_uid, 0));
+    return it != entries.end() && std::ranges::any_of(it->second->views, [&](const auto& v) { return *v.second == view; });
+}
 vk::ImageLayout SceneTargets::PrepareSample(const VideoCore::Image& image, u32 level) {
     auto& e = *entries.find(Key(image.image_uid, level))->second;
     constexpr auto layout = vk::ImageLayout::eShaderReadOnlyOptimal;

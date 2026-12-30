@@ -11,3 +11,7 @@ patches here to its working tree when they are not applied yet:
   retires that frame with the imported views. Without it every constant buffer and descriptor
   set the bridge made (one allocation each, per generated frame) was kept until the context
   was destroyed: video memory grew by about 60 MiB a second until the device was lost.
+- `0004-...`: `ffxVkShaderOverride` gives a pass its own SPIR-V (`renderer_vulkan/ffx_shaders.cpp`,
+  "FSR 3.1 improved"). The Linux port's patch.
+- `0005-...`: `ffxVkGameMotionOnly`, the frame interpolation without the optical flow's search, for
+  those passes. The Linux port's patch. Neither touches the 3.1.6 library ("FSR 3.1 (AMD)").

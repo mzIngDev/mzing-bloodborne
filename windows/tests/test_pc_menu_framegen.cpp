@@ -36,6 +36,16 @@ int main() {
                 }
             }
         }
+        for (const int kind : {Fsr3Amd, Fsr3Improved, Fsr3Effects}) { // FSR 3.1's three: saved and shown again
+            s.frame_gen_fsr3 = kind;
+            SelectFrameGen(FrameGenFsr3);
+            const int choice = FrameGenChoice(s);
+            s.frame_gen_fsr3 = (kind + 1) % Fsr3ModeCount;
+            SelectFrameGen(FrameGenOff);
+            Require(Apply(Line::FrameGen, choice), "FSR 3.1 choice refused");
+            Require(s.frame_gen == FrameGenFsr3 && s.frame_gen_fsr3 == kind, "FSR 3.1 choice lost");
+            ++cases;
+        }
         std::printf("PASS: %u native frame-generation support/selection cases\n", cases);
         return 0;
     } catch (const std::exception& error) {

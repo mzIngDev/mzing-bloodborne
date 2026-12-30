@@ -554,6 +554,14 @@ struct DynamicState {
         }
     }
 
+    const Viewports& CurrentViewports() const {
+        return viewports;
+    }
+    void WriteFirstColorOnly() {
+        ColorWriteMasks masks{};
+        masks[0] = color_write_masks[0];
+        SetColorWriteMasks(masks);
+    }
     void SetColorWriteMasks(const ColorWriteMasks& color_write_masks_) {
         if (!std::ranges::equal(color_write_masks, color_write_masks_)) {
             color_write_masks = color_write_masks_;

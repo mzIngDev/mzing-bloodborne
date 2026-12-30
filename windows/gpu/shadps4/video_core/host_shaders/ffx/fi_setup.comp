@@ -1,0 +1,53 @@
+// This file is part of the FidelityFX SDK.
+//
+// Copyright (C) 2024 Advanced Micro Devices, Inc.
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files(the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and /or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions :
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+// THE SOFTWARE.
+
+// bbport: the SDK's setup pass without what BB_FI_NEIGHBOURS does not read or the next passes write
+// whole (the optical flow's field, the mask).
+#version 450
+
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_samplerless_texture_functions : require
+
+#define FFX_FRAMEINTERPOLATION_BIND_SRV_OPTICAL_FLOW_SCENE_CHANGE_DETECTION     0
+#define FFX_FRAMEINTERPOLATION_BIND_UAV_GAME_MOTION_VECTOR_FIELD_X              1
+#define FFX_FRAMEINTERPOLATION_BIND_UAV_GAME_MOTION_VECTOR_FIELD_Y              2
+#define FFX_FRAMEINTERPOLATION_BIND_UAV_COUNTERS                                6
+#define FFX_FRAMEINTERPOLATION_BIND_CB_FRAMEINTERPOLATION                       7
+
+#include "frameinterpolation/ffx_frameinterpolation_callbacks_glsl.h"
+#include "frameinterpolation/ffx_frameinterpolation_common.h"
+
+layout (local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+void main()
+{
+    const FfxInt32x2 iPxPos = FfxInt32x2(gl_GlobalInvocationID.xy);
+    if (iPxPos == FfxInt32x2(0))
+    {
+        StoreCounter(COUNTER_SPD, 0);
+        if (Reset() || HasSceneChanged())
+            StoreCounter(COUNTER_FRAME_INDEX_SINCE_LAST_RESET, 0);
+        else
+            StoreCounter(COUNTER_FRAME_INDEX_SINCE_LAST_RESET, RWLoadCounter(COUNTER_FRAME_INDEX_SINCE_LAST_RESET) + 1);
+    }
+    StoreGameMotionVectorFieldX(iPxPos, 0);
+    StoreGameMotionVectorFieldY(iPxPos, 0);
+}

@@ -236,7 +236,24 @@ int NearestFov(int value) {
     return FovSteps[best];
 }
 
-static_assert(FRAME_GEN_TEXT + BbSettings::FrameGenCount <= MULTIPLIER_TEXT,
+// FSR 3.1 is three choices of the line: improved is the provider's own number, the other two come after the providers.
+constexpr int FrameGenFsr3Amd = BbSettings::FrameGenCount;
+constexpr int FrameGenFsr3Effects = BbSettings::FrameGenCount + 1;
+constexpr int FrameGenLineCount = BbSettings::FrameGenCount + 2;
+constexpr int FrameGenOrder[] = {BbSettings::FrameGenOff, FrameGenFsr3Amd, BbSettings::FrameGenFsr3, FrameGenFsr3Effects,
+                                 BbSettings::FrameGenDlss, BbSettings::FrameGenFsr401, BbSettings::FrameGenFsr402};
+static_assert(std::size(FrameGenOrder) == FrameGenLineCount);
+
+int FrameGenProvider(int choice) {
+    return choice >= BbSettings::FrameGenCount ? BbSettings::FrameGenFsr3 : choice;
+}
+
+int FrameGenChoice(const BbSettings::Values& s) {
+    if (s.frame_gen != BbSettings::FrameGenFsr3 || s.frame_gen_fsr3 == BbSettings::Fsr3Improved) return s.frame_gen;
+    return s.frame_gen_fsr3 == BbSettings::Fsr3Amd ? FrameGenFsr3Amd : FrameGenFsr3Effects;
+}
+
+static_assert(FRAME_GEN_TEXT + FrameGenLineCount <= MULTIPLIER_TEXT,
               "Frame-generation text IDs overlap the multiplier choice block");
 
 bool FrameGenSupported(int provider) {
@@ -252,7 +269,7 @@ void ReadSettings(int32_t* out) {
     out[Upscaler] = s.upscaler;
     out[Quality] = s.preset;
     out[Sharpness] = s.sharpen ? NearestSharpness(s.sharpness) : 0;
-    out[FrameGen] = s.frame_gen;
+    out[FrameGen] = FrameGenChoice(s);
     out[Multiplier] = std::clamp(s.frame_gen_multiplier.load(), 2, 4);
     out[Output] = s.output_res;
     out[FrameRate] = s.fps_mode;
@@ -341,13 +358,19 @@ bool Apply(Line line, int32_t v) {
         if (v > 0) s.sharpness = SharpnessSteps[std::clamp(v, 1, SharpnessCount - 1)];
         return true;
     case FrameGen:
-        v = std::clamp(v, 0, BbSettings::FrameGenCount - 1);
-        if (v != s.frame_gen && !FrameGenSupported(v)) {
-            SetValue(FrameGen, s.frame_gen);
-            applied[FrameGen] = s.frame_gen;
+        v = std::clamp(v, 0, FrameGenLineCount - 1);
+        if (FrameGenProvider(v) != s.frame_gen && !FrameGenSupported(FrameGenProvider(v))) {
+            const int selected = FrameGenChoice(s);
+            SetValue(FrameGen, selected);
+            applied[FrameGen] = selected;
             return false;
         }
-        BbSettings::SelectFrameGen(v);
+        if (FrameGenProvider(v) == BbSettings::FrameGenFsr3) {
+            s.frame_gen_fsr3 = v == FrameGenFsr3Amd       ? BbSettings::Fsr3Amd
+                               : v == FrameGenFsr3Effects ? BbSettings::Fsr3Effects
+                                                          : BbSettings::Fsr3Improved;
+        }
+        BbSettings::SelectFrameGen(FrameGenProvider(v));
         return true;
     case Multiplier: s.frame_gen_multiplier = std::clamp(v, 2, 4); return true;
     case Output: s.output_res = std::clamp(v, 0, BbSettings::OutputCount - 1); return true;
@@ -445,8 +468,8 @@ void LineChoices(Line line, const int32_t* now, Choices& c) {
         for (int i = 0; i < SharpnessCount; ++i) c.Add(i, SHARPNESS_TEXT + i);
         break;
     case FrameGen:
-        for (int f = 0; f < BbSettings::FrameGenCount; ++f) {
-            const bool supported = FrameGenSupported(f);
+        for (const int f : FrameGenOrder) {
+            const bool supported = FrameGenSupported(FrameGenProvider(f));
             if (supported || f == now[FrameGen]) c.Add(f, FRAME_GEN_TEXT + f);
         }
         break;

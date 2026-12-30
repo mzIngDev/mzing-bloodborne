@@ -203,5 +203,10 @@ inline bool DetourStepStore(unsigned char* image, std::uint64_t site, unsigned c
 void PatchImage(unsigned char* image, std::uint64_t size);
 /// VideoOut showed a frame: the live values follow the game's frame time.
 void OnFlip();
+/// The game hands over a frame's commands: the effects' clock follows (its thread).
+void OnGameSubmit();
+/// The time the game's effects are at (s) in the frame the GPU's thread draws: with `meshes`, that of
+/// the constants of their meshes. 0: not known.
+double EffectClock(bool meshes);
 
 } // namespace BbFrameRate

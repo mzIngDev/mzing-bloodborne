@@ -1,0 +1,88 @@
+From: mzing
+Subject: [PATCH] ffxVkGameMotionOnly, frame generation without the optical flow's search
+
+For the port's own frame interpolation passes (gpu/upscale/ffx_shaders.cpp),
+which read the game's movement alone: the search, its vector field and the
+colour inpainting are not dispatched (the scene cut detection stays), the
+disocclusion mask has room for each pixel's movement, and the interpolation
+pass gets the frame with its HUD in the place of the optical flow's field.
+
+--- a/upstream/ffx-1.1.4/sdk/src/components/frameinterpolation/ffx_frameinterpolation.cpp
++++ b/upstream/ffx-1.1.4/sdk/src/components/frameinterpolation/ffx_frameinterpolation.cpp
+@@ -396,6 +396,13 @@ int GetFormatPrecisionGroup(FfxSurfaceFormat format)
+     }
+ }
+ 
++// bbport: set by the port, before the context is made, for its own passes: they read the game's
++// movement alone (no optical flow search but for its scene cut detection, no colour inpainting), the
++// disocclusion mask holds each pixel's movement too, and the interpolation pass lays the HUD.
++extern "C" {
++bool ffxVkGameMotionOnly = false;
++}
++
+ static FfxErrorCode frameinterpolationCreate(FfxFrameInterpolationContext_Private* context, const FfxFrameInterpolationContextDescription* contextDescription)
+ {
+     FFX_ASSERT(context);
+@@ -477,7 +484,7 @@ static FfxErrorCode frameinterpolationCreate(FfxFrameInterpolationContext_Privat
+         {FFX_FRAMEINTERPOLATION_RESOURCE_IDENTIFIER_INPAINTING_MASK,                        L"FI_InpaintingMask",                       FFX_RESOURCE_TYPE_TEXTURE2D, FFX_RESOURCE_USAGE_UAV,
+             FFX_SURFACE_FORMAT_R8_UNORM, contextDescription->displaySize.width, contextDescription->displaySize.height, 1,          FFX_RESOURCE_FLAGS_ALIASABLE, {FFX_RESOURCE_INIT_DATA_TYPE_UNINITIALIZED}},
+         {FFX_FRAMEINTERPOLATION_RESOURCE_IDENTIFIER_DISOCCLUSION_MASK,                      L"FI_DisocclusionMask",                     FFX_RESOURCE_TYPE_TEXTURE2D, FFX_RESOURCE_USAGE_UAV, 
+-            FFX_SURFACE_FORMAT_R8G8_UNORM, contextDescription->maxRenderSize.width, contextDescription->maxRenderSize.height, 1,    FFX_RESOURCE_FLAGS_ALIASABLE, {FFX_RESOURCE_INIT_DATA_TYPE_UNINITIALIZED}},
++            ffxVkGameMotionOnly ? FFX_SURFACE_FORMAT_R16G16B16A16_FLOAT : FFX_SURFACE_FORMAT_R8G8_UNORM, contextDescription->maxRenderSize.width, contextDescription->maxRenderSize.height, 1,    FFX_RESOURCE_FLAGS_ALIASABLE, {FFX_RESOURCE_INIT_DATA_TYPE_UNINITIALIZED}},
+         {FFX_FRAMEINTERPOLATION_RESOURCE_IDENTIFIER_DEFAULT_DISTORTION_FIELD, L"FI_DefaultDistortionField", FFX_RESOURCE_TYPE_TEXTURE2D, FFX_RESOURCE_USAGE_READ_ONLY,
+             FFX_SURFACE_FORMAT_R8G8_UNORM, 1, 1, 1, FFX_RESOURCE_FLAGS_NONE, FfxResourceInitData::FfxResourceInitBuffer(sizeof(defaultDistortionFieldData), defaultDistortionFieldData) },
+ 
+@@ -1156,14 +1163,22 @@ FFX_API FfxErrorCode ffxFrameInterpolationDispatch(FfxFrameInterpolationContext*
+ 
+             scheduleDispatchGameVectorFieldInpaintingPyramid();
+ 
+-            scheduleDispatch(contextPrivate, &contextPrivate->pipelineFiOpticalFlowVectorField, opticalFlowDispatchSizeX, opticalFlowDispatchSizeY);
++            if (!ffxVkGameMotionOnly)
++                scheduleDispatch(contextPrivate, &contextPrivate->pipelineFiOpticalFlowVectorField, opticalFlowDispatchSizeX, opticalFlowDispatchSizeY);
+ 
+             scheduleDispatch(contextPrivate, &contextPrivate->pipelineFiDisocclusionMask, renderDispatchSizeX, renderDispatchSizeY);
+         }
+ 
++        // bbport: the port's pass has the frame with its HUD where the SDK's has the optical flow's field.
++        FfxResourceInternal& opticalFlowFieldX = contextPrivate->srvResources[FFX_FRAMEINTERPOLATION_RESOURCE_IDENTIFIER_OPTICAL_FLOW_MOTION_VECTOR_FIELD_X];
++        const FfxResourceInternal savedFieldX  = opticalFlowFieldX;
++        if (ffxVkGameMotionOnly)
++            opticalFlowFieldX = contextPrivate->srvResources[FFX_FRAMEINTERPOLATION_RESOURCE_IDENTIFIER_PRESENT_BACKBUFFER];
+         scheduleDispatch(contextPrivate, &contextPrivate->pipelineFiScfi, displayDispatchSizeX, displayDispatchSizeY);
++        opticalFlowFieldX = savedFieldX;
+ 
+         // inpainting pyramid
++        if (!ffxVkGameMotionOnly)
+         {
+             // Auto exposure
+             uint32_t dispatchThreadGroupCountXY[2];
+@@ -1187,7 +1202,8 @@ FFX_API FfxErrorCode ffxFrameInterpolationDispatch(FfxFrameInterpolationContext*
+             scheduleDispatch(contextPrivate, &contextPrivate->pipelineInpaintingPyramid, dispatchThreadGroupCountXY[0], dispatchThreadGroupCountXY[1]);
+         }
+ 
+-        scheduleDispatch(contextPrivate, &contextPrivate->pipelineInpainting, displayDispatchSizeX, displayDispatchSizeY);
++        if (!ffxVkGameMotionOnly)
++            scheduleDispatch(contextPrivate, &contextPrivate->pipelineInpainting, displayDispatchSizeX, displayDispatchSizeY);
+ 
+         if (params->flags & FFX_FRAMEINTERPOLATION_DISPATCH_DRAW_DEBUG_VIEW)
+         {
+--- a/upstream/ffx-1.1.4/sdk/src/components/opticalflow/ffx_opticalflow.cpp
++++ b/upstream/ffx-1.1.4/sdk/src/components/opticalflow/ffx_opticalflow.cpp
+@@ -462,6 +462,8 @@ static FfxErrorCode opticalflowRelease(FfxOpticalflowContext_Private* context)
+     return FFX_OK;
+ }
+ 
++extern "C" bool ffxVkGameMotionOnly; // bbport: ffx_frameinterpolation.cpp
++
+ static void scheduleDispatch(FfxOpticalflowContext_Private* context, const FfxPipelineState* pipeline, const wchar_t* pipelineName, uint32_t dispatchX, uint32_t dispatchY, uint32_t dispatchZ = 1)
+ {
+     FfxComputeJobDescription jobDescriptor = {};
+@@ -723,7 +725,7 @@ static FfxErrorCode dispatch(FfxOpticalflowContext_Private* context, const FfxOp
+                 };
+             }
+ 
+-            for (int level = pyramidMaxIterations - 1; level >= 0; level--)
++            for (int level = ffxVkGameMotionOnly ? -1 : pyramidMaxIterations - 1; level >= 0; level--)
+             {
+                 bool isOddLevel = !!(level & 1);
+ 

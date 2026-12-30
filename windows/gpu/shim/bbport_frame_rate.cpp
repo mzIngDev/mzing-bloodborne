@@ -29,7 +29,10 @@
 
 #include "bbport_frame_rate.h"
 
+#include <algorithm>
+#include <array>
 #include <atomic>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <iterator>
@@ -178,7 +181,44 @@ void DescribeMainStep(const MainStep& m, char* out, std::size_t size) {
         std::snprintf(out, size, "the measured time between the target and %.6f s", double(m.bound));
     }
 }
+
+/// The effects' update takes whole 1/60 s steps of the frames' time and keeps the rest
+/// (scripts/effect_time.py): how far it went in a frame is what came in less what the rest grew by.
+constexpr u64 EffectSite = 0x1f77cea, EffectRest = 0x56d3fa0, EffectFixedStep = 0x4929170;
+std::array<std::atomic<double>, 2> effects_at{}; ///< EffectClock: of vertices, of meshes
 } // namespace
+
+void OnGameSubmit() {
+    const unsigned char* image = image_base.load(std::memory_order_acquire);
+    if (!image || image[EffectSite] != 0xeb || image[EffectSite + 2] != 0x75) {
+        return; // without that patch
+    }
+    float step = 0.0f, rest = 0.0f;
+    if (image[EffectSite + 4] == 0x48) { // the measured time
+        std::uint64_t pacer = 0;
+        std::memcpy(&pacer, image + PacerPointer, sizeof(pacer));
+        if (!pacer) {
+            return;
+        }
+        std::memcpy(&step, reinterpret_cast<const void*>(pacer + 0x264), sizeof(step));
+    } else {
+        std::memcpy(&step, image + EffectFixedStep, sizeof(step));
+    }
+    std::memcpy(&rest, image + EffectRest, sizeof(rest));
+    static float last_rest = 0.0f;
+    static std::array<double, 2> at{};
+    const double went = std::round((double(step) + last_rest - rest) * 60.0) / 60.0;
+    last_rest = rest;
+    // Read as the frame is handed over: the vertices of its particles and ribbons were made with this
+    // time (measured on a flame's pictures), the constants of meshes with that of the frame before.
+    at = {at[1], at[1] + (std::isfinite(went) ? std::clamp(went, 0.0, 1.0) : 0.0)};
+    effects_at[0].store(at[1], std::memory_order_relaxed);
+    effects_at[1].store(at[0], std::memory_order_relaxed);
+}
+
+double EffectClock(bool meshes) {
+    return effects_at[meshes].load(std::memory_order_relaxed);
+}
 
 void PatchImage(unsigned char* image, std::uint64_t size) {
     if (const char* off = std::getenv("BB_FRAME_VALUES"); off && off[0] == '0') {

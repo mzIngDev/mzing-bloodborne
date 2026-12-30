@@ -77,6 +77,7 @@ Rasterizer::Rasterizer(const Instance& instance_, Scheduler& scheduler_, Runtime
     camera_motion->SetObjectMotion(object_motion.get());
     upscaler = std::make_unique<TemporalUpscaler>(instance, scheduler, texture_cache, runtime,
                                                   *camera_motion, *scene_targets);
+    effect_middle = std::make_unique<EffectMiddle>(instance, scheduler);
     vbao = std::make_unique<Vbao>(instance, scheduler, texture_cache, runtime, *camera_motion);
     if (!EmulatorSettings.IsNullGPU()) {
         liverpool->BindRasterizer(this);
@@ -92,6 +93,9 @@ Rasterizer::Rasterizer(const Instance& instance_, Scheduler& scheduler_, Runtime
     // bbport: this thread joins the texture binding helper before it changes image state.
     runtime.SetImageAccessHook(&JoinBindHelper, this);
     scheduler.SetSubmitCallback([this](Vulkan::SubmitInfo& info) {
+        if (num_effect_draws) {
+            DrawEffectsInTheMiddle();
+        }
         runtime.FlushBarriers();
         buffer_cache.SubmitPendingArenaBinds(info);
     });
@@ -295,12 +299,17 @@ void Rasterizer::PrepareRenderState(const GraphicsPipeline* pipeline) {
         camera_motion->OnGBufferPass(db_desc.first, cb_descs[0].first,
                                      regs.viewports[0].yscale < 0.0f ? -1.0f : 1.0f);
     }
+    if (effects_open && cb_descs[0].first != effect_scene) {
+        EndEffects();
+    }
+    effect_draw = false;
     if (upscaler->Enabled() && cb_descs[0].first) {
         upscaler->OnColorTarget(cb_descs[0].first);
     }
     // bbport: scene color: a full-size RGBA16F target drawn with the scene depth.
     if (upscaler->Enabled() && db_desc.first && db_desc.first == camera_motion->Depth() &&
-        cb_descs[0].first && std::popcount(key.mrt_mask) <= 2) {
+        cb_descs[0].first &&
+        std::popcount(key.mrt_mask & ~(1u << Shader::MotionVectors::Output)) <= 2) {
         const auto& color = texture_cache.GetImage(cb_descs[0].first);
         const auto& depth = texture_cache.GetImage(db_desc.first);
         if (color.info.pixel_format == vk::Format::eR16G16B16A16Sfloat &&
@@ -317,6 +326,23 @@ void Rasterizer::PrepareRenderState(const GraphicsPipeline* pipeline) {
             } else if (regs.num_indices <= 6 && regs.num_instances.NumInstances() <= 1) {
                 // A full-screen pass over the scene (the fog composite): the transparents are in.
                 upscaler->OnSceneComposite();
+            }
+            if (EffectMiddle::Wanted()) {
+                const auto& vs = pipeline->GetStage(Shader::SwStage::Vertex);
+                if (!effect_middle->Begun() && regs.blend_control[0].enable &&
+                    !regs.depth_control.depth_write_enable && Effects::FindLayout(vs.pgm_hash)) {
+                    const auto scene = upscaler->CopySource();
+                    const auto depth = scene ? upscaler->ReadDepth() : std::nullopt;
+                    if (depth && effect_middle->Begin(*scene, *depth, upscaler->Jitter(), [&](vk::ImageView motion) {
+                            camera_motion->RecordMotion(scheduler.CommandBuffer(), depth->view, motion,
+                                                        scene->width, scene->height);
+                        })) {
+                        effect_scene = cb_descs[0].first;
+                    }
+                }
+                // The game leaves the scene and comes back to it for more effects.
+                effects_open = effect_middle->Begun() && cb_descs[0].first == effect_scene;
+                effect_draw = effects_open;
             }
         }
     }
@@ -997,6 +1023,9 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
         }
         camera_motion->SetJitter(upscaler->Jitter());
         object_motion->OnFrameStart();
+        num_effect_draws = 0;
+        effects_open = false;
+        effect_middle->OnFrameStart();
         pipeline_cache.NoteMotionFrame();
         NoteFrameStart();
         static const char* scene_debug = std::getenv("BB_SCENE_DEBUG");
@@ -1068,24 +1097,40 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
             const char* value = std::getenv("BB_OBJECT_MOTION_ALL");
             return value && value[0] == '1';
         }();
+        // Instanced draws (foliage) hash their per-instance matrices into the draw's identity and
+        // every draw anchors its object by the first bone's translation (Motion::Draw, Anchor).
+        const u32 instances = regs.num_instances.NumInstances();
         bool gated = !all_motion;
-        u64 palette = 0;
+        u64 palette = 0, instance_data = 0;
+        Motion::Anchor anchor{};
         for (const auto& resource : vs.buffers) {
             if (resource.IsSpecial()) continue;
             const auto buffer = resource.GetSharp(vs);
             const u32 size = buffer.GetSize();
             if (!buffer.Valid() || buffer.GetStride() != 16) continue;
             const auto role = Motion::ClassifyBuffer(size);
+            if (role == Motion::BufferRole::Other) continue;
+            const VAddr address = buffer.base_address;
+            if (!memory->IsValidGpuMapping(address, 0) ||
+                memory->ClampRangeSize(address, size) != size) {
+                if (role == Motion::BufferRole::Skeleton) gated = false;
+                continue;
+            }
+            const void* data = reinterpret_cast<const void*>(address);
+            if (!anchor.valid) {
+                const float* bone = static_cast<const float*>(data);
+                anchor = {bone[3], bone[7], bone[11], true};
+            }
+            // The instances' 3x4 world matrices (a 48-byte stride buffer) up to the instance count;
+            // past them and in the other buffers the game leaves per-frame data.
+            if (instances > 1 && size % 48 == 0) {
+                instance_data = XXH3_64bits_withSeed(data, std::min<u64>(size, u64(instances) * 48),
+                                                     instance_data | 1);
+            }
             if (role == Motion::BufferRole::Skeleton) {
                 gated = false;
-                break;
-            }
-            const VAddr address = buffer.base_address;
-            if (role == Motion::BufferRole::SmallSkeleton &&
-                memory->IsValidGpuMapping(address, 0) &&
-                memory->ClampRangeSize(address, size) == size) {
-                palette = XXH3_64bits_withSeed(reinterpret_cast<const void*>(address), size,
-                                               palette);
+            } else if (gated) {
+                palette = XXH3_64bits_withSeed(data, size, palette);
             }
         }
         push_data.motion_param = 0;
@@ -1093,9 +1138,9 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
                                              .geometry = motion_geometry,
                                              .indices = index_address,
                                              .index_count = regs.num_indices,
-                                             .instances = regs.num_instances.NumInstances(),
+                                             .instances = instances,
                                              .first_instance = first_instance},
-                                            palette)) {
+                                            palette, anchor)) {
             Motion::VertexRange range{base_vertex, regs.num_indices};
             u64 topology = 0;
             if (is_indexed) {
@@ -1128,11 +1173,12 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
                 .geometry = motion_geometry,
                 .indices = index_address,
                 .topology = topology,
+                .instance_data = instance_data,
                 .index_count = regs.num_indices,
-                .instances = regs.num_instances.NumInstances(),
+                .instances = instances,
                 .first_instance = first_instance,
                 .vertices = range,
-            });
+            }, anchor);
         }
         motion_unwritten = push_data.motion_param == 0;
     }
@@ -1173,6 +1219,15 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
         }
         Checkpoints::Finish(cmdbuf, checkpoint);
     });
+    if (effect_draw) {
+        KeepEffectDraw(pipeline, state, is_indexed, index_offset,
+                       {num_indices, num_instances, first_vertex, first_instance});
+        if (effect_reads_scene) {
+            // The game copies the scene again for the next one (the glow of the Augur of Ebrietas
+            // adds what it reads there, blurred): now, while the copy holds what it was drawn with.
+            DrawEffectsInTheMiddle();
+        }
+    }
     // bbport: the game's AO is drawn (either path); VBAO overwrites its target (vk_vbao.h).
     if (marked_ps && Vbao::AoShader(marked_ps->pgm_hash) && vbao->Enabled()) {
         vbao->OnAoPass(cb_descs[0].first, upscaler->Accumulating());
@@ -1326,6 +1381,22 @@ void Rasterizer::DrawIndirectRecord(const GraphicsPipeline* pipeline, bool is_in
         }
         Checkpoints::Finish(cmdbuf, checkpoint);
     });
+    if (effect_draw) {
+        // The game's CPU writes the arguments of its particles.
+        VkDrawIndirectCommand draw{};
+        if (max_count == 1 && !counts && !is_indexed &&
+            memory->IsValidGpuMapping(indirect.args, 0) &&
+            memory->ClampRangeSize(indirect.args, sizeof(draw)) == sizeof(draw) &&
+            !buffer_cache.IsRegionGpuModified(indirect.args, sizeof(draw))) {
+            std::memcpy(&draw, reinterpret_cast<const void*>(indirect.args), sizeof(draw));
+            KeepEffectDraw(pipeline, state, false, 0, draw);
+            if (effect_reads_scene) {
+                DrawEffectsInTheMiddle(); // as in DrawRecord
+            }
+        } else {
+            effect_middle->Drop();
+        }
+    }
     DebugState.IncDrawCall();
 
     ResetBindings(false);
@@ -1871,6 +1942,10 @@ void Rasterizer::ResolveVertexBuffers(const GraphicsPipeline* pipeline,
         // If there are no bindings, there is nothing further to do.
         return;
     }
+    v.guest.clear();
+    if (effect_draw) {
+        v.guest = guest_buffers;
+    }
     if (motion_draw && !guest_buffers.empty()) {
         // Include every stream: identical position buffers can be paired with different
         // skinning/instance data. Index topology and base offsets are matched separately.
@@ -1983,6 +2058,287 @@ void Rasterizer::EmitIndexBuffer() {
             cmdbuf.bindIndexBuffer(handle, offset, type);
         }
     });
+}
+
+namespace {
+/// The vertices a direct draw reads, as Vulkan numbers them (index plus
+/// vertexOffset; DrawRecord passes the same offsets). None: unknown (indices written by the GPU,
+/// not mapped, or none valid).
+std::optional<Motion::VertexRange> DrawVertexRange(const AmdGpu::Regs& regs,
+                                                   const GraphicsPipeline& pipeline,
+                                                   bool is_indexed, u32 index_offset,
+                                                   VideoCore::BufferCache& buffer_cache,
+                                                   Core::MemoryManager& memory) {
+    const auto& vs = pipeline.GetStage(Shader::SwStage::Vertex);
+    const auto& fetch = pipeline.GetFetchShader();
+    u32 vertex_offset = regs.index_offset;
+    if (fetch && vertex_offset == 0 && fetch->vertex_offset_sgpr != -1) {
+        vertex_offset = vs.UserData()[fetch->vertex_offset_sgpr];
+    }
+    const u32 count = regs.num_indices;
+    if (count == 0) {
+        return std::nullopt;
+    }
+    if (!is_indexed) {
+        if (u64(vertex_offset) + count > u64(INT32_MAX)) {
+            return std::nullopt;
+        }
+        return Motion::VertexRange{vertex_offset, count};
+    }
+    const u32 index_size = regs.index_buffer_type.index_type == AmdGpu::IndexType::Index16 ? 2u : 4u;
+    const VAddr address = regs.index_base_address.Address<VAddr>() + u64(index_offset) * index_size;
+    const u64 bytes = u64(count) * index_size;
+    if (address == 0 || memory.ClampRangeSize(address, bytes) != bytes ||
+        buffer_cache.IsRegionGpuModified(address, bytes)) {
+        return std::nullopt;
+    }
+    const bool restart = regs.enable_primitive_restart != 0;
+    const auto* data = reinterpret_cast<const void*>(address);
+    const auto range =
+        index_size == 2
+            ? Motion::IndexedRange(std::span(static_cast<const u16*>(data), count),
+                                   s32(vertex_offset), restart)
+            : Motion::IndexedRange(std::span(static_cast<const u32*>(data), count),
+                                   s32(vertex_offset), restart);
+    if (range.count == 0) {
+        return std::nullopt;
+    }
+    return range;
+}
+} // namespace
+
+void Rasterizer::KeepEffectDraw(const GraphicsPipeline* pipeline, const RenderState& state,
+                                bool is_indexed, u32 index_offset,
+                                const VkDrawIndirectCommand& args) {
+    const auto& regs = Regs();
+    if (state.num_color_attachments > 1 && !instance.IsDynamicColorWriteMaskSupported()) {
+        effect_middle->Drop(); // the others would be written twice
+        return;
+    }
+    if (num_effect_draws == effect_draws.size()) {
+        effect_draws.emplace_back();
+    }
+    EffectDraw& d = effect_draws[num_effect_draws++];
+    d.pipeline = pipeline;
+    d.state = state;
+    d.dynamic = scheduler.GetDynamicState();
+    d.push_data = push_data;
+    d.set_writes = set_writes;
+    d.image_infos = image_infos;
+    d.buffer_infos = buffer_infos;
+    d.vertex_binds = vertex_binds;
+    d.index_bind = index_bind;
+    d.args = args;
+    d.is_indexed = is_indexed;
+    d.placed = vertex_binds.guest.empty(); // over the whole screen
+
+    // They fade near what the scene's depth, or the game's copy of it, holds: the middle's now.
+    const auto& scene_depth = texture_cache.GetImage(camera_motion->Depth()).info;
+    const auto& scene_color = texture_cache.GetImage(effect_scene).info;
+    for (const auto id : bound_images) {
+        const auto& image = texture_cache.GetImage(id);
+        effect_reads_scene |= !image.binding.is_target && image.info.pixel_format == scene_color.pixel_format &&
+                              image.info.size == scene_color.size;
+        const bool is_scenes = image.info.guest_address == scene_depth.guest_address;
+        if (!image.info.props.is_depth || !image.backing ||
+            (!is_scenes && (image.info.size != scene_depth.size || image.info.pixel_format != scene_depth.pixel_format))) {
+            continue;
+        }
+        for (auto& read : d.image_infos) {
+            const bool proxy = read.imageView && scene_targets->IsProxyView(image, read.imageView);
+            const bool same = proxy || (read.imageView && (is_scenes || image.info.size.width == effect_middle->width) &&
+                 std::ranges::any_of(image.backing->image_view_ids, [&](const auto view) {
+                     return *(*image.slot_image_views)[view].image_view == read.imageView;
+                 }));
+            if (!same) {
+                continue;
+            }
+            const auto middle = is_scenes ? effect_middle->DepthToRead()
+                                          : effect_middle->CopyToRead(image.info.guest_address, read.imageView,
+                                                                      read.imageLayout);
+            if (middle != read.imageView) {
+                read = {read.sampler, middle, vk::ImageLayout::eGeneral};
+            }
+        }
+    }
+
+    const auto* ps = pipeline->GetStages()[u32(Shader::SwStage::Fragment)];
+    const u64 vs = pipeline->GetStage(Shader::SwStage::Vertex).pgm_hash;
+    const auto& guest = vertex_binds.guest;
+    if (!Effects::FindLayout(vs)) {
+        d.placed = d.placed || PlaceMesh(d, pipeline);
+        return;
+    }
+    if (guest.empty() || args.instanceCount != 1 || !args.vertexCount) {
+        return;
+    }
+    const auto range = is_indexed ? DrawVertexRange(regs, *pipeline, true, index_offset, buffer_cache, *memory)
+                                  : std::optional{Motion::VertexRange{args.firstVertex, args.vertexCount}};
+    if (!range) {
+        return;
+    }
+    const u32 stride = guest[0].GetStride();
+    VAddr base = ~VAddr{0};
+    for (const auto& stream : guest) {
+        base = std::min(base, VAddr(stream.base_address));
+    }
+    const u64 bytes = u64(range->count) * stride;
+    if (!memory->IsValidGpuMapping(base + u64(range->first) * stride, 0) ||
+        memory->ClampRangeSize(base + u64(range->first) * stride, bytes) != bytes) {
+        return;
+    }
+    const auto placed = effect_middle->Place({vs, ps ? ps->pgm_hash : 0, std::bit_cast<u32>(regs.blend_control[0])},
+                                             {guest.data(), guest.size()}, range->first, range->count,
+                                             camera_motion->SceneView(), !is_indexed);
+    if (!placed) {
+        return;
+    }
+    auto& v = d.vertex_binds;
+    for (u32 i = 0; i < v.num_buffers; ++i) {
+        const u64 at = guest[i].base_address - base;
+        v.host_buffers[i] = placed->buffer;
+        v.host_offsets[i] = placed->offset + at;
+        v.host_sizes[i] = bytes + u64(placed->more) * stride - at;
+    }
+    d.placed = true;
+    d.args.firstVertex -= range->first; // the copy starts at the first vertex drawn
+    d.args.vertexCount += placed->more;
+}
+
+bool Rasterizer::PlaceMesh(EffectDraw& d, const GraphicsPipeline* pipeline) {
+    std::vector<EffectMiddle::Block> blocks;
+    u32 slot = 0;
+    for (const auto* stage : pipeline->GetStages()) {
+        if (!stage) {
+            continue;
+        }
+        if (stage->sw_stage != Shader::SwStage::Vertex) {
+            slot += u32(stage->buffers.size());
+            continue;
+        }
+        for (const auto& desc : stage->buffers) {
+            const u32 at = slot++;
+            if (desc.IsSpecial()) {
+                continue; // the descriptors of the others
+            }
+            const auto sharp = desc.GetSharp(*stage);
+            const u64 bytes = sharp.GetSize();
+            if (!sharp.base_address || !bytes) {
+                continue;
+            }
+            const u32 adjust = d.push_data.buf_offsets[at];
+            if (desc.is_written || bytes > 65536 || bytes % 4 || d.buffer_infos[at].range != bytes + adjust ||
+                !memory->IsValidGpuMapping(sharp.base_address, 0) ||
+                memory->ClampRangeSize(sharp.base_address, bytes) != bytes) {
+                return false;
+            }
+            blocks.push_back({reinterpret_cast<const u32*>(sharp.base_address), u32(bytes), adjust, &d.buffer_infos[at]});
+        }
+    }
+    const auto* ps = pipeline->GetStages()[u32(Shader::SwStage::Fragment)];
+    return slot == d.buffer_infos.size() &&
+           effect_middle->PlaceMesh({pipeline->GetStage(Shader::SwStage::Vertex).pgm_hash, ps ? ps->pgm_hash : 0,
+                                     d.vertex_binds.guest.front().base_address,
+                                     d.args.vertexCount, 0},
+                                    {blocks.data(), blocks.size()});
+}
+
+void Rasterizer::DrawEffectsInTheMiddle() {
+    effect_reads_scene = false;
+    const u32 count = std::exchange(num_effect_draws, 0);
+    if (!count) {
+        return;
+    }
+    // Also called by a submission, which may come while a draw binds its resources.
+    const auto binds = vertex_binds;
+    const auto index = index_bind;
+    const auto images = image_infos;
+    const auto buffers = buffer_infos;
+    const auto writes = set_writes;
+    DynamicState& dynamic = scheduler.GetDynamicState();
+    const DynamicState live = dynamic;
+    scheduler.EndRendering();
+    effect_middle->MoveCopy();
+    const auto draw = [&](EffectDraw& d, vk::ImageView target, bool tested, std::array<float, 2> moved) {
+        RenderState state = d.state;
+        state.color_attachments[0].image_view = target;
+        state.color_attachments[0].image_layout = vk::ImageLayout::eGeneral;
+        for (auto& color : state.color_attachments) {
+            color.is_clear = 0;
+        }
+        auto& depth = state.depth_stencil_attachment;
+        depth.depth_clear = false;
+        depth.stencil_clear = false;
+        if (depth.image_view) {
+            depth.image_view = effect_middle->DepthTarget();
+            depth.image_layout = vk::ImageLayout::eGeneral;
+        }
+        dynamic = d.dynamic;
+        auto viewports = dynamic.CurrentViewports();
+        for (auto& viewport : viewports) {
+            viewport.x += moved[0];
+            viewport.y += moved[1];
+        }
+        dynamic.SetViewports(viewports);
+        if (!tested) {
+            dynamic.SetDepthTestEnabled(false);
+        }
+        dynamic.SetDepthWriteEnabled(false);
+        dynamic.WriteFirstColorOnly();
+        dynamic.Invalidate();
+        dynamic.CommitWith(instance.IsDepthBoundsSupported(), instance.IsDynamicColorWriteMaskSupported(),
+                           instance.IsAttachmentFeedbackLoopLayoutSupported(),
+                           [&](auto&& command) { scheduler.Record(std::move(command)); });
+        vertex_binds = d.vertex_binds;
+        EmitVertexBuffers();
+        if (d.is_indexed) {
+            index_bind = d.index_bind;
+            EmitIndexBuffer();
+        }
+        scheduler.BeginRendering(state);
+        // The writes point into these arrays.
+        image_infos = d.image_infos;
+        buffer_infos = d.buffer_infos;
+        set_writes = d.set_writes;
+        d.pipeline->BindResources(set_writes, d.push_data);
+        scheduler.Record([handle = d.pipeline->Handle(), indexed = d.is_indexed,
+                          args = d.args](vk::CommandBuffer cmdbuf) {
+            cmdbuf.bindPipeline(vk::PipelineBindPoint::eGraphics, handle);
+            if (indexed) {
+                cmdbuf.drawIndexed(args.vertexCount, args.instanceCount, 0, s32(args.firstVertex), args.firstInstance);
+            } else {
+                cmdbuf.draw(args.vertexCount, args.instanceCount, args.firstVertex, args.firstInstance);
+            }
+        });
+    };
+    const std::span draws{effect_draws.data(), count};
+    for (u32 i = 0; i < EffectMiddle::Samples.size(); ++i) {
+        for (EffectDraw& d : draws) {
+            draw(d, effect_middle->Target(i), true, EffectMiddle::Samples[i]);
+        }
+    }
+    for (EffectDraw& d : draws) {
+        if (!d.placed) {
+            // What hides them half way is not what hides them in either frame.
+            draw(d, effect_middle->Unplaced(), false, {});
+        }
+    }
+    scheduler.EndRendering();
+    dynamic = live;
+    dynamic.Invalidate();
+    vertex_binds = binds;
+    index_bind = index;
+    image_infos = images;
+    buffer_infos = buffers;
+    set_writes = writes;
+}
+
+void Rasterizer::EndEffects() {
+    DrawEffectsInTheMiddle();
+    effects_open = false;
+    if (const auto scene = upscaler->CopySource()) {
+        effect_middle->End(*scene);
+    }
 }
 
 void Rasterizer::ResolveIndexBuffer(u32 index_offset) {

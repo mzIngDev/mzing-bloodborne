@@ -257,11 +257,11 @@ void ObjectMotion::BindParameters(vk::PipelineLayout layout) {
     });
 }
 
-u32 ObjectMotion::PrepareDraw(const DrawInfo& draw) {
+u32 ObjectMotion::PrepareDraw(const DrawInfo& draw, Motion::Anchor anchor) {
     if (!enabled || BbToggle::Disabled(1u << 29) || params_used >= ParamsPerFrame) {
         return 0;
     }
-    const auto allocation = history.Prepare(draw);
+    const auto allocation = history.Prepare(draw, anchor);
     if (Shader::MotionVectors::storage_buffers && allocation.load && !ssbo_history_reported) {
         std::printf("Object motion: SSBO previous-frame history prepared (frame=%llu)\n",
                     (unsigned long long)frame);

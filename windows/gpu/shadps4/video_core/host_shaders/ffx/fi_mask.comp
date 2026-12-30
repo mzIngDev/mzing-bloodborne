@@ -1,0 +1,86 @@
+// This file is part of the FidelityFX SDK.
+//
+// Copyright (C) 2024 Advanced Micro Devices, Inc.
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files(the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and /or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions :
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+// THE SOFTWARE.
+
+// bbport: the SDK's disocclusion mask pass with less work (its Kfov is one number for the whole
+// frame, the depth cancels out; no distortion field), and with each pixel's movement, its holes
+// filled, beside the mask: BB_FI_NEIGHBOURS reads many a pixel (ffxVkGameMotionOnly makes the
+// texture for it).
+#version 450
+
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_samplerless_texture_functions : require
+
+#define FFX_FRAMEINTERPOLATION_BIND_SRV_GAME_MOTION_VECTOR_FIELD_X              0
+#define FFX_FRAMEINTERPOLATION_BIND_SRV_GAME_MOTION_VECTOR_FIELD_Y              1
+#define FFX_FRAMEINTERPOLATION_BIND_SRV_RECONSTRUCTED_DEPTH_PREVIOUS_FRAME      2
+#define FFX_FRAMEINTERPOLATION_BIND_SRV_DILATED_DEPTH                           3
+#define FFX_FRAMEINTERPOLATION_BIND_SRV_RECONSTRUCTED_DEPTH_INTERPOLATED_FRAME  4
+#define FFX_FRAMEINTERPOLATION_BIND_SRV_INPAINTING_PYRAMID                      5
+#define FFX_FRAMEINTERPOLATION_BIND_CB_FRAMEINTERPOLATION                       8
+
+#include "frameinterpolation/ffx_frameinterpolation_callbacks_glsl.h"
+#include "frameinterpolation/ffx_frameinterpolation_common.h"
+
+layout (set = 0, binding = 7, rgba16f) uniform writeonly image2D rw_movement_and_mask;
+
+// Whether a frame shows, at a place, something no nearer than fDepth (view space).
+FfxFloat32 bbSeen(FfxBoolean bPrevious, FfxFloat32x2 fUv, FfxFloat32 fDepth, FfxFloat32 fSeparation)
+{
+    const BilinearSamplingData bilinear = GetBilinearSamplingData(fUv, RenderSize());
+    FfxFloat32 fClear = 0.0f, fSum = 0.0f;
+    for (FfxInt32 i = 0; i < 4; i++)
+    {
+        const FfxInt32x2 iPos = bilinear.iBasePos + bilinear.iOffsets[i];
+        if (bilinear.fWeights[i] > fReconstructedDepthBilinearWeightThreshold && IsOnScreen(iPos, RenderSize()))
+        {
+            const FfxFloat32 fThere = ConvertFromDeviceDepthToViewSpace(bPrevious ? LoadReconstructedDepthPreviousFrame(iPos) : LoadDilatedDepth(iPos));
+            const FfxFloat32 fBehind = fDepth - fThere;
+            if (fBehind > 0.0f)
+            {
+                fClear += fSeparation * min(fDepth, fThere) >= fBehind ? bilinear.fWeights[i] : 0.0f;
+                fSum += bilinear.fWeights[i];
+            }
+        }
+    }
+    const FfxFloat32 fHidden = fSum > 0.0f ? ffxSaturate(1.0f - fClear / fSum) : 0.0f;
+    return FfxFloat32(1.0f - fHidden >= FFX_FRAMEINTERPOLATION_EPSILON);
+}
+
+layout (local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+void main()
+{
+    const FfxInt32x2 iPxPos = FfxInt32x2(gl_GlobalInvocationID.xy);
+    if (!IsOnScreen(iPxPos, RenderSize()))
+        return;
+    const FfxFloat32x2 fUv = (iPxPos + 0.5f) / RenderSize();
+    const FfxFloat32 fDepth = ConvertFromDeviceDepthToViewSpace(LoadEstimatedInterpolationFrameDepth(iPxPos));
+    const FfxFloat32x2 fCorner = DeviceToViewSpaceTransformFactors().zw;
+    const FfxFloat32 fSeparation = 1.37e-05f * sqrt(1.0f + dot(fCorner, fCorner)) * length(FfxFloat32x2(RenderSize()));
+    VectorFieldEntry gameMv;
+    LoadInpaintedGameFieldMv(fUv, gameMv);
+    const FfxFloat32x2 fMv = gameMv.fMotionVector;
+    // Not hidden where the whole movement leaves the screen, but not seen where half of it does.
+    const FfxFloat32x2 fMask = FfxFloat32x2(
+        IsOnScreen(FfxInt32x2((fUv + fMv * 2.0f) * RenderSize()), RenderSize()) ? bbSeen(true, fUv + fMv, fDepth, fSeparation) : 1.0f,
+        IsOnScreen(FfxInt32x2((fUv - fMv * 2.0f) * RenderSize()), RenderSize()) ? bbSeen(false, fUv - fMv, fDepth, fSeparation) : 1.0f);
+    imageStore(rw_movement_and_mask, iPxPos, FfxFloat32x4(fMv, fMask * FfxFloat32x2(!gameMv.bPosOutside, !gameMv.bNegOutside)));
+}

@@ -1,0 +1,85 @@
+// This file is part of the FidelityFX SDK.
+//
+// Copyright (C) 2024 Advanced Micro Devices, Inc.
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files(the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and /or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions :
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+// THE SOFTWARE.
+
+// bbport: the SDK's game motion vector field pass without its secondary vectors (a walk back along
+// each pixel's movement, to fill holes: BB_FI_NEIGHBOURS weighs what the holes get by the colours)
+// and without the distortion field, which the port does not give.
+#version 450
+
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_samplerless_texture_functions : require
+
+#define FFX_FRAMEINTERPOLATION_BIND_SRV_DILATED_MOTION_VECTORS                  0
+#define FFX_FRAMEINTERPOLATION_BIND_SRV_DILATED_DEPTH                           1
+#define FFX_FRAMEINTERPOLATION_BIND_SRV_PREVIOUS_INTERPOLATION_SOURCE           2
+#define FFX_FRAMEINTERPOLATION_BIND_SRV_CURRENT_INTERPOLATION_SOURCE            3
+#define FFX_FRAMEINTERPOLATION_BIND_SRV_DISTORTION_FIELD                        4 // the header names it
+#define FFX_FRAMEINTERPOLATION_BIND_UAV_GAME_MOTION_VECTOR_FIELD_X              5
+#define FFX_FRAMEINTERPOLATION_BIND_UAV_GAME_MOTION_VECTOR_FIELD_Y              6
+#define FFX_FRAMEINTERPOLATION_BIND_CB_FRAMEINTERPOLATION                       7
+
+#include "frameinterpolation/ffx_frameinterpolation_callbacks_glsl.h"
+#include "frameinterpolation/ffx_frameinterpolation_common.h"
+#include "frameinterpolation/ffx_frameinterpolation_game_motion_vector_field.h"
+
+layout (local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+void main()
+{
+    const FfxInt32x2 iPxPos = FfxInt32x2(gl_GlobalInvocationID.xy);
+    if (!IsOnScreen(iPxPos, RenderSize()))
+        return;
+    const FfxFloat32x2 fUv = (FfxFloat32x2(iPxPos) + 0.5f) / RenderSize();
+    const FfxFloat32x2 fMv = LoadDilatedMotionVector(iPxPos);
+    const FfxUInt32 uNear = getPriorityFactorFromViewSpaceDepth(ConvertFromDeviceDepthToViewSpace(LoadDilatedDepth(iPxPos)));
+    // Where all around moves alike each place has its own nearest pixel: one write, no tie.
+    FfxFloat32x2 fLow = fMv, fHigh = fMv;
+    for (FfxInt32 i = 0; i < 4; i++)
+    {
+        const FfxInt32x2 iNear = iPxPos + (i < 2 ? FfxInt32x2(i * 2 - 1, 0) : FfxInt32x2(0, i * 2 - 5));
+        const FfxFloat32x2 fNear = LoadDilatedMotionVector(clamp(iNear, FfxInt32x2(0, 0), FfxInt32x2(RenderSize()) - 1));
+        fLow = min(fLow, fNear);
+        fHigh = max(fHigh, fNear);
+    }
+    const FfxFloat32x2 fSpread = (fHigh - fLow) * RenderSize();
+    if (max(fSpread.x, fSpread.y) < 0.05f) // render pixels
+    {
+        const FfxInt32x2 iPos = FfxInt32x2(floor((fUv + fMv * 0.5f) * RenderSize()));
+        if (IsOnScreen(iPos, RenderSize()))
+            UpdateGameMotionVectorField(iPos, PackVectorFieldEntries(true, uNear, PRIORITY_LOW_MAX, fMv * 0.5f));
+        return;
+    }
+    // Of two as near, the one whose colour agrees more.
+    const FfxFloat32x2 fScale = FfxFloat32x2(InterpolationRectSize()) / DisplaySize();
+    const FfxFloat32x2 fUvInRect = FfxFloat32x2(InterpolationRectBase()) / DisplaySize() + fUv * fScale;
+    const FfxFloat32x2 fUvBefore = fUvInRect + fMv * fScale;
+    const FfxFloat32 fBefore = 0.001f + RawRGBToLuminance(SamplePreviousBackbuffer(fUvBefore).xyz);
+    const FfxFloat32 fNow = 0.001f + RawRGBToLuminance(SampleCurrentBackbuffer(fUvInRect).xyz);
+    const FfxUInt32 uAgree = FfxUInt32(ffxRound(MinDividedByMax(fBefore, fNow) * PRIORITY_LOW_MAX)) * FfxUInt32(IsUvInside(fUvBefore));
+    const FfxUInt32x2 uPacked = PackVectorFieldEntries(true, uNear, uAgree, fMv * 0.5f);
+    const FfxInt32x2 iBase = FfxInt32x2(floor((fUv + fMv * 0.5f) * RenderSize() - 0.5f));
+    for (FfxInt32 i = 0; i < 4; i++)
+    {
+        const FfxInt32x2 iPos = iBase + FfxInt32x2(i & 1, i >> 1);
+        if (IsOnScreen(iPos, RenderSize()))
+            UpdateGameMotionVectorField(iPos, uPacked);
+    }
+}

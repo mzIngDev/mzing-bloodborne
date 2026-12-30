@@ -1251,6 +1251,7 @@ from bbport_lang_window import TRANSLATIONS as WINDOW_TRANSLATIONS  # noqa: E402
 from bbport_lang_relay import TRANSLATIONS as RELAY_TRANSLATIONS  # noqa: E402
 from bbport_lang_lod import TRANSLATIONS as LOD_TRANSLATIONS  # noqa: E402
 from bbport_lang_mz import TRANSLATIONS as MZ_TRANSLATIONS  # noqa: E402
+from bbport_lang_fsr3 import TRANSLATIONS as FSR3_TRANSLATIONS  # noqa: E402
 
 EXTRA_TRANSLATIONS = {
     'zh': {
@@ -1296,6 +1297,7 @@ def table(language):
         _tables[language].update(ONLINE_LAYOUT_TRANSLATIONS.get(language, {}))
         _tables[language].update(SHARP_UI_TRANSLATIONS.get(language, {}))
         _tables[language].update(FG401_TRANSLATIONS.get(language, {}))
+        _tables[language].update(FSR3_TRANSLATIONS.get(language, {}))
         _tables[language].update(FSR411_SUPPORT_TRANSLATIONS.get(language, {}))
         _tables[language].update(TROPHY_TRANSLATIONS.get(language, {}))
         _tables[language].update(EXIT_TRANSLATIONS.get(language, {}))

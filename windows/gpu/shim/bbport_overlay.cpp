@@ -804,17 +804,35 @@ void Menu() {
     ImGui::EndDisabled(); // upscaler off
 
     ImGui::SeparatorText("Frame generation");
-    static const char* frame_gens[] = {"Off", "FSR 3.1 (any GPU)", "DLSS (NVIDIA RTX 40/50)",
-        "AMD ML-FG 4.0.1 (RX 9000, 2x SDR, experimental)",
-        "AMD ML-FG 4.0.2 (RX 9000, 2x SDR, experimental)"};
-    static_assert(sizeof(frame_gens) / sizeof(*frame_gens) == BbSettings::FrameGenCount);
-    const int frame_gen = s.frame_gen;
-    if (ImGui::BeginCombo("Frame generation", frame_gens[frame_gen])) {
-        for (int i = 0; i < BbSettings::FrameGenCount; ++i) {
+    struct FrameGenKind {
+        int provider;
+        int fsr3; ///< FrameGenFsr3Mode; -1: not FSR 3.1
+        const char* name;
+        const char* about;
+    };
+    static constexpr FrameGenKind frame_gens[] = {
+        {BbSettings::FrameGenOff, -1, "Off", nullptr},
+        {BbSettings::FrameGenFsr3, BbSettings::Fsr3Amd, "FSR 3.1 (AMD)", "AMD's original version, unchanged."},
+        {BbSettings::FrameGenFsr3, BbSettings::Fsr3Improved, "FSR 3.1 improved",
+         "FSR 3.1 modified: sharper in motion and lighter than the original."},
+        {BbSettings::FrameGenFsr3, BbSettings::Fsr3Effects, "FSR 3.1 improved + effects",
+         "It also works out flames, sparks and spells again, so they do not look doubled. Better effects; it uses more of the GPU."},
+        {BbSettings::FrameGenDlss, -1, "DLSS (NVIDIA RTX 40/50)", nullptr},
+        {BbSettings::FrameGenFsr401, -1, "AMD ML-FG 4.0.1 (RX 9000, 2x SDR, experimental)", nullptr},
+        {BbSettings::FrameGenFsr402, -1, "AMD ML-FG 4.0.2 (RX 9000, 2x SDR, experimental)", nullptr}};
+    static_assert(std::size(frame_gens) == BbSettings::FrameGenCount + BbSettings::Fsr3ModeCount - 1);
+    const auto chosen = [&](const FrameGenKind& kind) {
+        return kind.provider == s.frame_gen && (kind.fsr3 < 0 || kind.fsr3 == s.frame_gen_fsr3);
+    };
+    const FrameGenKind& frame_gen = *std::ranges::find_if(frame_gens, chosen);
+    if (ImGui::BeginCombo("Frame generation", frame_gen.name)) {
+        for (const auto& kind : frame_gens) {
+            const int i = kind.provider;
             const bool supported = (i != BbSettings::FrameGenDlss || s.dlssg_max_multiplier > 1) &&
                 (!BbSettings::IsMlFrameGen(i) || s.MlFgSupported(i));
             ImGui::BeginDisabled(!supported);
-            if (ImGui::Selectable(frame_gens[i], i == frame_gen)) {
+            if (ImGui::Selectable(kind.name, &kind == &frame_gen)) {
+                if (kind.fsr3 >= 0) s.frame_gen_fsr3 = kind.fsr3;
                 BbSettings::SelectFrameGen(i);
                 dirty = true;
             }
@@ -829,6 +847,7 @@ void Menu() {
         ImGui::EndCombo();
     }
     Hint("Generates frames between two of the game's frames: 60 FPS on screen becomes 120. Needs a display with that refresh rate (120 Hz or more at 60 FPS); it pauses when the display cannot show the extra frames, and 3x/4x drop to what it can. Adds a little input latency. Menus and movies are not generated.");
+    if (frame_gen.about) ImGui::TextWrapped("%s", frame_gen.about);
     const int max_multiplier =
         s.frame_gen == BbSettings::FrameGenDlss ? s.dlssg_max_multiplier.load() : 2;
     ImGui::BeginDisabled(s.frame_gen == BbSettings::FrameGenOff || max_multiplier <= 2);

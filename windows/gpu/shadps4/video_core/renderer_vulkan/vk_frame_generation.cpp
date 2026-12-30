@@ -16,9 +16,13 @@
 
 #include "bbport_settings.h"
 #include "ffx_vk_fsr3_3_1_5_bridge.h"
+#include "ffx_vk_portable.h"
 #include "video_core/host_shaders/frame_gen_inputs_comp.h"
 #include "video_core/host_shaders/frame_gen_ui_comp.h"
+#include "video_core/renderer_vulkan/ffx_shaders.h"
 #include "video_core/renderer_vulkan/vk_dlss.h"
+#include "video_core/renderer_vulkan/vk_effect_middle.h"
+#include "video_core/renderer_vulkan/vk_effect_picture.h"
 #include "video_core/renderer_vulkan/vk_instance.h"
 #include "video_core/renderer_vulkan/vk_scheduler.h"
 #include "video_core/renderer_vulkan/vk_shader_util.h"
@@ -200,7 +204,7 @@ void FrameGenerator::DrainOverlap() {
 
 void FrameGenerator::Release() {
     Skip();
-    if (!depth_image && !hudless_image && !fsr3 && last_provider == 0) {
+    if (!depth_image && !hudless_image && !fsr3 && !improved && last_provider == 0) {
         return; // nothing held
     }
     // Submitted frames may still use them. The feature and FSR 3 are not in the open command buffer
@@ -643,6 +647,10 @@ u32 FrameGenerator::Generate(vk::CommandBuffer& cmdbuf, vk::Image color, vk::Ima
         generated = GenerateDlss(cmdbuf, color, color_view, with_hudless ? hudless : vk::Image{},
                                  with_hudless ? hudless_view : vk::ImageView{}, width, height,
                                  outputs, count, frame_ms);
+    } else if (ImprovedWanted()) {
+        generated = GenerateImproved(cmdbuf, color, with_hudless ? hudless : vk::Image{}, color_usage,
+                                     width, height, outputs[0], frame_ms, color_view,
+                                     with_hudless ? hudless_view : vk::ImageView{});
     } else if (with_hudless) {
         // The picture without UI is interpolated, then this frame's UI goes on top.
         generated = GenerateFsr3(cmdbuf, hudless, color_usage, width, height, outputs[0], frame_ms);
@@ -675,6 +683,7 @@ u32 FrameGenerator::Generate(vk::CommandBuffer& cmdbuf, vk::Image color, vk::Ima
 }
 
 void FrameGenerator::DestroyFsr3() {
+    DestroyImproved();
     if (!fsr3) {
         return;
     }
@@ -792,9 +801,156 @@ u32 FrameGenerator::GenerateFsr401Overlap(vk::CommandBuffer& draw_command, vk::I
 
 #endif
 
+bool FrameGenerator::ImprovedWanted() const {
+    return !improved_failed && BbSettings::Get().frame_gen_fsr3 != BbSettings::Fsr3Amd;
+}
+
+void FrameGenerator::DestroyImproved() {
+    if (improved) {
+        scheduler.WaitSubmitted();
+        ffxVkPortableFrameGenerationContextDestroy(improved);
+        improved = nullptr;
+        effect_picture.reset();
+    }
+}
+
+u32 FrameGenerator::GenerateImproved(vk::CommandBuffer cmdbuf, vk::Image color, vk::Image hudless,
+                                     vk::ImageUsageFlags color_usage, u32 width, u32 height,
+                                     const Output& output, float frame_ms,
+                                     vk::ImageView color_view, vk::ImageView hudless_view) {
+    if (improved && (improved_width != width || improved_height != height ||
+                     improved_render_width != input_width || improved_render_height != input_height)) {
+        DestroyImproved();
+    }
+    const auto failed = [&](const char* what) {
+        // AMD's own takes over from the next frame; this one is shown without a generated one.
+        std::printf("Frame generation: FSR 3.1 improved: %s; using AMD's own\n", what);
+        improved_failed = true;
+        return 0u;
+    };
+    if (!improved) {
+        DestroyFsr3(); // AMD's own, chosen until now
+        FfxVkPortableDeviceInfo device_info{};
+        device_info.structSize = sizeof(device_info);
+        device_info.instance = instance.GetInstance();
+        device_info.physicalDevice = instance.GetPhysicalDevice();
+        device_info.device = instance.GetDevice();
+        device_info.getDeviceProcAddr = VULKAN_HPP_DEFAULT_DISPATCHER.vkGetDeviceProcAddr;
+        device_info.queue = instance.GetGraphicsQueue();
+        device_info.queueFamilyIndex = instance.GetGraphicsQueueFamilyIndex();
+        device_info.shaderFloat16Enabled = instance.IsShaderFloat16Enabled();
+        device_info.subgroupSizeControlEnabled = instance.IsSubgroupSizeControlEnabled();
+        device_info.synchronization2Enabled = VK_TRUE;
+        device_info.shaderStorageImageWriteWithoutFormatEnabled = VK_TRUE;
+        FfxVkPortableFrameGenerationCreateInfo create{};
+        create.structSize = sizeof(create);
+        create.maxRenderSize = {input_width, input_height};
+        create.displaySize = {width, height};
+        create.interpolationSourceFormat = static_cast<VkFormat>(ColorFormat);
+        create.outputFormat = static_cast<VkFormat>(ColorFormat);
+        FfxShaders::Install(); // before the pipelines are made
+        if (ffxVkPortableFrameGenerationContextCreate(&device_info, &create, &improved) !=
+            FFX_VK_PORTABLE_OK) {
+            improved = nullptr;
+            return failed("the context could not be made");
+        }
+        improved_width = width;
+        improved_height = height;
+        improved_render_width = input_width;
+        improved_render_height = input_height;
+        reset = true;
+        std::printf("Frame generation: FSR 3.1 improved %ux%u (depth and motion %ux%u)\n", width,
+                    height, input_width, input_height);
+    }
+    const auto image = [](vk::Image handle, vk::Format format, u32 w, u32 h,
+                          vk::ImageUsageFlags usage, FfxVkPortableResourceState state) {
+        FfxVkPortableImage out{};
+        out.structSize = sizeof(out);
+        out.image = handle;
+        out.format = static_cast<VkFormat>(format);
+        out.extent = {w, h};
+        out.mipCount = 1;
+        out.arrayLayers = 1;
+        out.usage = static_cast<VkImageUsageFlags>(usage);
+        out.aspect = VK_IMAGE_ASPECT_COLOR_BIT;
+        out.state = state;
+        return out;
+    };
+    constexpr auto Read = FFX_VK_PORTABLE_RESOURCE_STATE_GENERIC_READ;
+    const u64 id = ++improved_frame_id;
+    FfxVkPortableFrameGenerationDispatchInfo dispatch{};
+    dispatch.structSize = sizeof(dispatch);
+    dispatch.commandBuffer = cmdbuf;
+    dispatch.currentColor = image(color, ColorFormat, width, height, color_usage, Read);
+    dispatch.hudlessColor.structSize = sizeof(dispatch.hudlessColor); // none: described, null
+    if (hudless) {
+        dispatch.hudlessColor = image(hudless, ColorFormat, width, height, color_usage, Read);
+    }
+    dispatch.distortionField.structSize = sizeof(dispatch.distortionField);
+    dispatch.output = image(output.image, ColorFormat, width, height,
+                            InputUsage | vk::ImageUsageFlagBits::eTransferSrc,
+                            FFX_VK_PORTABLE_RESOURCE_STATE_UNORDERED_ACCESS);
+    dispatch.displaySize = {width, height};
+    dispatch.interpolationRect = {0, 0, width, height};
+    dispatch.frameTimeMilliseconds = frame_ms;
+    dispatch.cameraNear = capture_camera.near_plane;
+    dispatch.cameraFar = capture_camera.far_plane;
+    dispatch.cameraVerticalFovRadians = capture_camera.vertical_fov;
+    dispatch.viewSpaceToMeters = 1.0f;
+    dispatch.minLuminance = 0.0f;
+    dispatch.maxLuminance = 1.0f;
+    dispatch.transferFunction = FFX_VK_PORTABLE_TRANSFER_FUNCTION_SRGB;
+    dispatch.reset = reset ? VK_TRUE : VK_FALSE;
+    dispatch.frameId = id;
+    FfxVkPortableFrameGenerationPrepareInfo prepare{};
+    prepare.structSize = sizeof(prepare);
+    prepare.commandBuffer = cmdbuf;
+    prepare.depth =
+        image(depth_image, vk::Format::eR32Sfloat, input_width, input_height, InputUsage, Read);
+    prepare.motionVectors =
+        image(motion_image, vk::Format::eR16G16Sfloat, input_width, input_height, InputUsage, Read);
+    prepare.renderSize = {input_width, input_height};
+    prepare.jitterOffset = {capture_jitter[0], capture_jitter[1]};
+    prepare.motionVectorScale = {1.0f, 1.0f};
+    prepare.frameTimeMilliseconds = frame_ms;
+    prepare.cameraNear = capture_camera.near_plane;
+    prepare.cameraFar = capture_camera.far_plane;
+    prepare.cameraVerticalFovRadians = capture_camera.vertical_fov;
+    prepare.viewSpaceToMeters = 1.0f;
+    prepare.minLuminance = 0.0f;
+    prepare.maxLuminance = 1.0f;
+    prepare.transferFunction = FFX_VK_PORTABLE_TRANSFER_FUNCTION_SRGB;
+    prepare.cameraUp = {0.0f, 1.0f, 0.0f}; // only checked for not being all zero
+    prepare.cameraRight = {1.0f, 0.0f, 0.0f};
+    prepare.cameraForward = {0.0f, 0.0f, 1.0f};
+    prepare.reset = dispatch.reset;
+    prepare.frameId = id;
+    const auto& source = hudless ? dispatch.hudlessColor : dispatch.currentColor;
+    if (ffxVkPortableFrameGenerationContextPrepare(improved, &prepare, &source) !=
+        FFX_VK_PORTABLE_OK) {
+        return failed("prepare failed");
+    }
+    if (ffxVkPortableFrameGenerationContextRecordDispatch(improved, &dispatch) !=
+        FFX_VK_PORTABLE_OK) {
+        return failed("dispatch failed");
+    }
+    if (effects && effects->finished && !reset) {
+        const vk::ImageView shown = hudless_view ? hudless_view : color_view;
+        if (!effect_picture) {
+            effect_picture = std::make_unique<EffectPicture>(instance, scheduler, std::identity{});
+        }
+        if (effect_picture->Prepare(*effects, shown, width, height, 0, [this] { scheduler.WaitSubmitted(); })) {
+            // Recorded through the scheduler: done before more goes into the buffer.
+            effect_picture->Compose(scheduler.CommandBuffer(), 0, output.view, color_view, shown);
+        }
+    }
+    return 1;
+}
+
 u32 FrameGenerator::GenerateFsr3(vk::CommandBuffer cmdbuf, vk::Image color,
                                  vk::ImageUsageFlags color_usage, u32 width, u32 height,
                                  const Output& output, float frame_ms) {
+    DestroyImproved(); // the port's own, chosen until now
     if (fsr3 && (fsr3_width != width || fsr3_height != height ||
                  fsr3_render_width != input_width || fsr3_render_height != input_height)) {
         DestroyFsr3();

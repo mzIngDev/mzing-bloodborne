@@ -184,11 +184,7 @@ GRAPHICS = [
         Option('frame_generation', 'Frame generation', "Frames between the game's frames. FSR 3.1: any GPU, "
                'experimental. DLSS: GeForce RTX 40 or newer; 3x and 4x, RTX 50', 'tool', platforms=LINUX),
         Option({'windows': 'frame_gen'}, 'Frame generation',
-               'Frames between the game\'s frames', 'combo', platforms=WINDOWS, choices={
-                   'windows': [('off', 'Off'), ('fsr3', 'AMD FSR 3.1 Frame Generation (any GPU)'),
-                               ('fsr401', 'AMD ML-FG 4.0.1 (RX 9000, experimental)'),
-                               ('fsr402', 'AMD ML-FG 4.0.2 (RX 9000, experimental)'),
-                               ('dlss', 'NVIDIA DLSS Frame Generation (RTX 40/50)')]}),
+               'Frames between the game\'s frames', 'tool', platforms=WINDOWS),
         Option('fps_limit', 'FPS limit', "0: no limit. Above 120 FPS the game's movement may break: running and "
                'rolls slow down', 'spin', store='app', platforms=LINUX, low=0, high=480),
         app_combo('frame_cap', 'FPS limit', "Above 120 FPS the game's movement may break: running and rolls slow down",
