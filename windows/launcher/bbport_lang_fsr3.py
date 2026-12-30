@@ -5,10 +5,10 @@ TRANSLATIONS = {
     'ru': {
         'The launcher could not open ({}). Download mzing again and unpack it in a new folder. It needs Windows 10 version 1809 or newer.':
             'Не удалось открыть лаунчер ({}). Скачайте mzing заново и распакуйте в новую папку. Нужна Windows 10 версии 1809 или новее.',
-        'FSR 3.1 improved':
-            'FSR 3.1 улучшенный',
-        'FSR 3.1 improved + effects':
-            'FSR 3.1 улучшенный + эффекты',
+        'FSR 3.1 optimized by mzing':
+            'FSR 3.1, оптимизированный mzing',
+        'FSR 3.1 mzing with effects (alpha)':
+            'FSR 3.1 mzing с эффектами (альфа)',
         "AMD's original version, unchanged.":
             'Оригинальная версия AMD, без изменений.',
         'FSR 3.1 modified: sharper in motion and lighter than the original.':
@@ -19,10 +19,10 @@ TRANSLATIONS = {
     'ar': {
         'The launcher could not open ({}). Download mzing again and unpack it in a new folder. It needs Windows 10 version 1809 or newer.':
             'تعذّر فتح المشغّل ({}). نزّل mzing مرة أخرى وفك ضغطه في مجلد جديد. يتطلب Windows 10 الإصدار 1809 أو أحدث.',
-        'FSR 3.1 improved':
-            'FSR 3.1 محسّن',
-        'FSR 3.1 improved + effects':
-            'FSR 3.1 محسّن + المؤثرات',
+        'FSR 3.1 optimized by mzing':
+            'FSR 3.1 محسّن من mzing',
+        'FSR 3.1 mzing with effects (alpha)':
+            'FSR 3.1 mzing مع المؤثرات (ألفا)',
         "AMD's original version, unchanged.":
             'نسخة AMD الأصلية دون تغيير.',
         'FSR 3.1 modified: sharper in motion and lighter than the original.':
@@ -33,10 +33,10 @@ TRANSLATIONS = {
     'es': {
         'The launcher could not open ({}). Download mzing again and unpack it in a new folder. It needs Windows 10 version 1809 or newer.':
             'No se pudo abrir el launcher ({}). Descarga mzing de nuevo y descomprímelo en una carpeta nueva. Necesita Windows 10 versión 1809 o posterior.',
-        'FSR 3.1 improved':
-            'FSR 3.1 mejorado',
-        'FSR 3.1 improved + effects':
-            'FSR 3.1 mejorado + efectos',
+        'FSR 3.1 optimized by mzing':
+            'FSR 3.1 optimizado por mzing',
+        'FSR 3.1 mzing with effects (alpha)':
+            'FSR 3.1 mzing con efectos (alpha)',
         "AMD's original version, unchanged.":
             'La versión original de AMD, sin cambios.',
         'FSR 3.1 modified: sharper in motion and lighter than the original.':
@@ -47,10 +47,10 @@ TRANSLATIONS = {
     'pt': {
         'The launcher could not open ({}). Download mzing again and unpack it in a new folder. It needs Windows 10 version 1809 or newer.':
             'Não foi possível abrir o launcher ({}). Baixe o mzing novamente e extraia-o em uma pasta nova. Requer Windows 10 versão 1809 ou mais recente.',
-        'FSR 3.1 improved':
-            'FSR 3.1 melhorado',
-        'FSR 3.1 improved + effects':
-            'FSR 3.1 melhorado + efeitos',
+        'FSR 3.1 optimized by mzing':
+            'FSR 3.1 otimizado por mzing',
+        'FSR 3.1 mzing with effects (alpha)':
+            'FSR 3.1 mzing com efeitos (alpha)',
         "AMD's original version, unchanged.":
             'A versão original da AMD, sem alterações.',
         'FSR 3.1 modified: sharper in motion and lighter than the original.':
@@ -61,10 +61,10 @@ TRANSLATIONS = {
     'fr': {
         'The launcher could not open ({}). Download mzing again and unpack it in a new folder. It needs Windows 10 version 1809 or newer.':
             "Impossible d'ouvrir le launcher ({}). Téléchargez à nouveau mzing et décompressez-le dans un nouveau dossier. Windows 10 version 1809 ou ultérieure est nécessaire.",
-        'FSR 3.1 improved':
-            'FSR 3.1 amélioré',
-        'FSR 3.1 improved + effects':
-            'FSR 3.1 amélioré + effets',
+        'FSR 3.1 optimized by mzing':
+            'FSR 3.1 optimisé par mzing',
+        'FSR 3.1 mzing with effects (alpha)':
+            'FSR 3.1 mzing avec effets (alpha)',
         "AMD's original version, unchanged.":
             "La version originale d'AMD, sans modification.",
         'FSR 3.1 modified: sharper in motion and lighter than the original.':
@@ -75,10 +75,10 @@ TRANSLATIONS = {
     'it': {
         'The launcher could not open ({}). Download mzing again and unpack it in a new folder. It needs Windows 10 version 1809 or newer.':
             'Impossibile aprire il launcher ({}). Scarica di nuovo mzing ed estrailo in una nuova cartella. Richiede Windows 10 versione 1809 o successiva.',
-        'FSR 3.1 improved':
-            'FSR 3.1 migliorato',
-        'FSR 3.1 improved + effects':
-            'FSR 3.1 migliorato + effetti',
+        'FSR 3.1 optimized by mzing':
+            'FSR 3.1 ottimizzato da mzing',
+        'FSR 3.1 mzing with effects (alpha)':
+            'FSR 3.1 mzing con effetti (alpha)',
         "AMD's original version, unchanged.":
             'La versione originale di AMD, senza modifiche.',
         'FSR 3.1 modified: sharper in motion and lighter than the original.':
@@ -89,10 +89,10 @@ TRANSLATIONS = {
     'de': {
         'The launcher could not open ({}). Download mzing again and unpack it in a new folder. It needs Windows 10 version 1809 or newer.':
             'Der Launcher konnte nicht geöffnet werden ({}). Lade mzing erneut herunter und entpacke es in einen neuen Ordner. Benötigt Windows 10 Version 1809 oder neuer.',
-        'FSR 3.1 improved':
-            'FSR 3.1 verbessert',
-        'FSR 3.1 improved + effects':
-            'FSR 3.1 verbessert + Effekte',
+        'FSR 3.1 optimized by mzing':
+            'FSR 3.1 optimiert von mzing',
+        'FSR 3.1 mzing with effects (alpha)':
+            'FSR 3.1 mzing mit Effekten (Alpha)',
         "AMD's original version, unchanged.":
             'AMDs Originalversion, unverändert.',
         'FSR 3.1 modified: sharper in motion and lighter than the original.':
@@ -103,10 +103,10 @@ TRANSLATIONS = {
     'pl': {
         'The launcher could not open ({}). Download mzing again and unpack it in a new folder. It needs Windows 10 version 1809 or newer.':
             'Nie udało się otworzyć launchera ({}). Pobierz mzing ponownie i rozpakuj do nowego folderu. Wymaga Windows 10 w wersji 1809 lub nowszej.',
-        'FSR 3.1 improved':
-            'FSR 3.1 ulepszony',
-        'FSR 3.1 improved + effects':
-            'FSR 3.1 ulepszony + efekty',
+        'FSR 3.1 optimized by mzing':
+            'FSR 3.1 zoptymalizowany przez mzing',
+        'FSR 3.1 mzing with effects (alpha)':
+            'FSR 3.1 mzing z efektami (alfa)',
         "AMD's original version, unchanged.":
             'Oryginalna wersja AMD, bez zmian.',
         'FSR 3.1 modified: sharper in motion and lighter than the original.':
@@ -117,10 +117,10 @@ TRANSLATIONS = {
     'tr': {
         'The launcher could not open ({}). Download mzing again and unpack it in a new folder. It needs Windows 10 version 1809 or newer.':
             "Başlatıcı açılamadı ({}). mzing'i yeniden indirip yeni bir klasöre çıkarın. Windows 10 sürüm 1809 veya üstü gerekir.",
-        'FSR 3.1 improved':
-            'FSR 3.1 geliştirilmiş',
-        'FSR 3.1 improved + effects':
-            'FSR 3.1 geliştirilmiş + efektler',
+        'FSR 3.1 optimized by mzing':
+            'FSR 3.1 mzing optimizasyonu',
+        'FSR 3.1 mzing with effects (alpha)':
+            'FSR 3.1 mzing efektli (alfa)',
         "AMD's original version, unchanged.":
             "AMD'nin özgün sürümü, değiştirilmemiş.",
         'FSR 3.1 modified: sharper in motion and lighter than the original.':
@@ -131,10 +131,10 @@ TRANSLATIONS = {
     'zh': {
         'The launcher could not open ({}). Download mzing again and unpack it in a new folder. It needs Windows 10 version 1809 or newer.':
             '无法打开启动器（{}）。请重新下载 mzing 并解压到新文件夹。需要 Windows 10 版本 1809 或更高版本。',
-        'FSR 3.1 improved':
-            'FSR 3.1 改进版',
-        'FSR 3.1 improved + effects':
-            'FSR 3.1 改进版 + 特效',
+        'FSR 3.1 optimized by mzing':
+            'FSR 3.1 mzing 优化版',
+        'FSR 3.1 mzing with effects (alpha)':
+            'FSR 3.1 mzing 特效版 (alpha)',
         "AMD's original version, unchanged.":
             'AMD 原版，未作改动。',
         'FSR 3.1 modified: sharper in motion and lighter than the original.':
@@ -145,10 +145,10 @@ TRANSLATIONS = {
     'ja': {
         'The launcher could not open ({}). Download mzing again and unpack it in a new folder. It needs Windows 10 version 1809 or newer.':
             'ランチャーを開けませんでした（{}）。mzing をもう一度ダウンロードし、新しいフォルダーに展開してください。Windows 10 バージョン 1809 以降が必要です。',
-        'FSR 3.1 improved':
-            'FSR 3.1 改良版',
-        'FSR 3.1 improved + effects':
-            'FSR 3.1 改良版 + エフェクト',
+        'FSR 3.1 optimized by mzing':
+            'FSR 3.1 mzing 最適化版',
+        'FSR 3.1 mzing with effects (alpha)':
+            'FSR 3.1 mzing エフェクト対応 (アルファ)',
         "AMD's original version, unchanged.":
             'AMD のオリジナル版（変更なし）。',
         'FSR 3.1 modified: sharper in motion and lighter than the original.':
@@ -159,10 +159,10 @@ TRANSLATIONS = {
     'ko': {
         'The launcher could not open ({}). Download mzing again and unpack it in a new folder. It needs Windows 10 version 1809 or newer.':
             '런처를 열 수 없습니다({}). mzing을 다시 다운로드하여 새 폴더에 압축을 푸세요. Windows 10 버전 1809 이상이 필요합니다.',
-        'FSR 3.1 improved':
-            'FSR 3.1 개선판',
-        'FSR 3.1 improved + effects':
-            'FSR 3.1 개선판 + 효과',
+        'FSR 3.1 optimized by mzing':
+            'FSR 3.1 mzing 최적화판',
+        'FSR 3.1 mzing with effects (alpha)':
+            'FSR 3.1 mzing 효과 포함 (알파)',
         "AMD's original version, unchanged.":
             'AMD 원본 버전, 변경 없음.',
         'FSR 3.1 modified: sharper in motion and lighter than the original.':

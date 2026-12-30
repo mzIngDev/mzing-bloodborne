@@ -336,8 +336,8 @@ class WindowsTools:
             self._input = WindowsInput(self)
         return self._input
 
-    FRAME_GENS = [('off', 'Off'), ('fsr3_amd', 'FSR 3.1 (AMD)'), ('fsr3', 'FSR 3.1 improved'),
-                  ('fsr3_effects', 'FSR 3.1 improved + effects'),
+    FRAME_GENS = [('off', 'Off'), ('fsr3_amd', 'FSR 3.1 (AMD)'), ('fsr3', 'FSR 3.1 optimized by mzing'),
+                  ('fsr3_effects', 'FSR 3.1 mzing with effects (alpha)'),
                   ('fsr401', 'AMD ML-FG 4.0.1 (RX 9000, experimental)'),
                   ('fsr402', 'AMD ML-FG 4.0.2 (RX 9000, experimental)'),
                   ('dlss', 'NVIDIA DLSS Frame Generation (RTX 40/50)')]

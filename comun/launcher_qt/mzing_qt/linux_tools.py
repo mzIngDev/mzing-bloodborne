@@ -344,8 +344,8 @@ class LinuxTools(PadTest):
         switch.toggled.connect(toggled)
         return Row(o.label, o.help, switch)
 
-    FRAME_GENS = [('off', 'Off'), ('fsr3_amd', 'FSR 3.1 (AMD)'), ('fsr3', 'FSR 3.1 improved'),
-                  ('fsr3_effects', 'FSR 3.1 improved + effects'), ('dlss2', 'DLSS 2x (NVIDIA RTX 40/50)'),
+    FRAME_GENS = [('off', 'Off'), ('fsr3_amd', 'FSR 3.1 (AMD)'), ('fsr3', 'FSR 3.1 optimized by mzing'),
+                  ('fsr3_effects', 'FSR 3.1 mzing with effects (alpha)'), ('dlss2', 'DLSS 2x (NVIDIA RTX 40/50)'),
                   ('dlss3', 'DLSS 3x (NVIDIA RTX 50)'), ('dlss4', 'DLSS 4x (NVIDIA RTX 50)')]
 
     def frame_gen_row(self, o):

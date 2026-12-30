@@ -732,6 +732,23 @@ NOTES['0.1.10-windows.2'] = (
         'kept.',
     ])])
 
+NOTES['0.1.16-windows.1'] = (
+    None,
+    [('English', [
+        'Changed: "FSR 3.1 improved" is now called "FSR 3.1 optimized by mzing". It is the same version, and still the '
+        'default.',
+        'Changed: "FSR 3.1 improved + effects" is now called "FSR 3.1 mzing with effects (alpha)", because it still has '
+        'errors: candle flames can flicker, and swirls can show in the picture when you move. If you see them, choose '
+        '"FSR 3.1 optimized by mzing". Your choice is kept.',
+    ]),
+     ('Español', [
+        'Cambio: «FSR 3.1 mejorado» se llama ahora «FSR 3.1 optimizado por mzing». Es la misma versión y sigue siendo la '
+        'opción por defecto.',
+        'Cambio: «FSR 3.1 mejorado + efectos» se llama ahora «FSR 3.1 mzing con efectos (alpha)», porque todavía tiene '
+        'errores: las llamas de las velas pueden tiritar y a veces salen vórtices en la imagen al moverte. Si te pasa, '
+        'elige «FSR 3.1 optimizado por mzing». Se mantiene la opción que tenías elegida.',
+    ])])
+
 NOTES['0.1.15-windows.1'] = (
     None,
     [('English', [

@@ -104,7 +104,7 @@ LABELS = [
     (119100, ['Off', 'FSR 3.1', 'FSR 4', 'FSR 4.1.1', 'TAA', 'DLSS', 'FSR 4.1.2']),
     (119110, ['Native', 'Quality', 'Balanced', 'Performance', 'Ultra Performance']),
     (119120, ['Off', '0.1', '0.2', '0.3', '0.4', '0.5', '0.6', '0.7', '0.8', '0.9', '1.0', '1.5', '2.0']),
-    (119140, ['Off', 'FSR 3.1 Improved', 'DLSS', 'AMD ML 4.0.1', 'AMD ML 4.0.2', 'FSR 3.1 (AMD)', 'FSR 3.1 + Effects']),
+    (119140, ['Off', 'FSR 3.1 mzing', 'DLSS', 'AMD ML 4.0.1', 'AMD ML 4.0.2', 'FSR 3.1 (AMD)', 'FSR 3.1 Effects (alpha)']),
     (119150, ['2x', '3x', '4x']),
     (119160, ['1280 x 720', '1920 x 1080', '2560 x 1440', '3840 x 2160', '2560 x 1080 (21:9)',
               '3440 x 1440 (21:9)', '3840 x 1600 (21:9)', '5120 x 2160 (21:9)', '3840 x 1080 (32:9)',
@@ -205,9 +205,9 @@ KOREAN = {
     'Restart Now': '지금 재시작',
     'AMD ML 4.0.1': 'AMD ML 4.0.1',
     'AMD ML 4.0.2': 'AMD ML 4.0.2',
-    'FSR 3.1 Improved': 'FSR 3.1 개선판',
+    'FSR 3.1 mzing': 'FSR 3.1 mzing',
     'FSR 3.1 (AMD)': 'FSR 3.1 (AMD)',
-    'FSR 3.1 + Effects': 'FSR 3.1 + 효과',
+    'FSR 3.1 Effects (alpha)': 'FSR 3.1 효과 (알파)',
 }
 
 
@@ -221,8 +221,8 @@ SPANISH = {
     'Upscaler Quality': 'Calidad del escalado',
     'Sharpness': 'Nitidez',
     'Frame Generation': 'Generación de fotogramas',
-    'FSR 3.1 Improved': 'FSR 3.1 mejorado',
-    'FSR 3.1 + Effects': 'FSR 3.1 + efectos',
+    'FSR 3.1 mzing': 'FSR 3.1 mzing',
+    'FSR 3.1 Effects (alpha)': 'FSR 3.1 efectos (alpha)',
     'Generated Frames': 'Fotogramas generados',
     'Output Resolution': 'Resolución de salida',
     'Frame Rate': 'Fotogramas por segundo',

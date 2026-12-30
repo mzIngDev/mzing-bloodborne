@@ -392,9 +392,9 @@ bool UpscalerSection(BbSettings::Values& s) {
                 {BbSettings::FrameGenOff, -1, BbSettings::MenuText("Off", "Выкл")},
                 {BbSettings::FrameGenFsr3, BbSettings::Fsr3Amd, "FSR 3.1 (AMD)"},
                 {BbSettings::FrameGenFsr3, BbSettings::Fsr3Improved,
-                 BbSettings::MenuText("FSR 3.1 improved", "FSR 3.1 улучшенный")},
+                 BbSettings::MenuText("FSR 3.1 optimized by mzing", "FSR 3.1, оптимизированный mzing")},
                 {BbSettings::FrameGenFsr3, BbSettings::Fsr3Effects,
-                 BbSettings::MenuText("FSR 3.1 improved + effects", "FSR 3.1 улучшенный + эффекты")},
+                 BbSettings::MenuText("FSR 3.1 mzing with effects (alpha)", "FSR 3.1 mzing с эффектами (альфа)")},
                 {BbSettings::FrameGenDlss, -1, "DLSS (NVIDIA RTX 40/50)"},
                 {BbSettings::FrameGenFsrAmd, -1, BbSettings::MenuText("FSR 4 (AMD's DLL)", "FSR 4 (DLL AMD)")}};
             const int fsr3 = s.frame_gen_fsr3.load(std::memory_order_relaxed);

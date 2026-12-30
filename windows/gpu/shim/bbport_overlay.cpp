@@ -813,9 +813,9 @@ void Menu() {
     static constexpr FrameGenKind frame_gens[] = {
         {BbSettings::FrameGenOff, -1, "Off", nullptr},
         {BbSettings::FrameGenFsr3, BbSettings::Fsr3Amd, "FSR 3.1 (AMD)", "AMD's original version, unchanged."},
-        {BbSettings::FrameGenFsr3, BbSettings::Fsr3Improved, "FSR 3.1 improved",
+        {BbSettings::FrameGenFsr3, BbSettings::Fsr3Improved, "FSR 3.1 optimized by mzing",
          "FSR 3.1 modified: sharper in motion and lighter than the original."},
-        {BbSettings::FrameGenFsr3, BbSettings::Fsr3Effects, "FSR 3.1 improved + effects",
+        {BbSettings::FrameGenFsr3, BbSettings::Fsr3Effects, "FSR 3.1 mzing with effects (alpha)",
          "It also works out flames, sparks and spells again, so they do not look doubled. Better effects; it uses more of the GPU."},
         {BbSettings::FrameGenDlss, -1, "DLSS (NVIDIA RTX 40/50)", nullptr},
         {BbSettings::FrameGenFsr401, -1, "AMD ML-FG 4.0.1 (RX 9000, 2x SDR, experimental)", nullptr},
