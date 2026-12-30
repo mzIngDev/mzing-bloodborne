@@ -191,6 +191,10 @@ void Rasterizer::PrepareRenderState(const GraphicsPipeline* pipeline) {
         camera_motion->OnGBufferPass(db_desc.first, cb_descs[0].first, vp.xscale < 0.0f ? -1.0f : 1.0f,
                                      vp.yscale < 0.0f ? -1.0f : 1.0f);
     }
+    if (effects_open && cb_descs[0].first != effect_scene) {
+        EndEffects();
+    }
+    effect_draw = false;
     if (upscaler->Enabled() && cb_descs[0].first) {
         upscaler->OnColorTarget(cb_descs[0].first);
     }
@@ -213,6 +217,22 @@ void Rasterizer::PrepareRenderState(const GraphicsPipeline* pipeline) {
             } else if (regs.num_indices <= 6 && regs.num_instances.NumInstances() <= 1) {
                 // A full-screen pass over the scene (the fog composite): the transparents are in.
                 upscaler->OnSceneComposite();
+            }
+            if (EffectMiddle::Wanted()) {
+                const auto& vs = pipeline->GetStage(Shader::SwStage::Vertex);
+                if (!effect_middle->Begun() && regs.blend_control[0].enable &&
+                    !regs.depth_control.depth_write_enable && Effects::FindLayout(vs.pgm_hash)) {
+                    const auto scene = upscaler->CopySource();
+                    const auto depth = scene ? upscaler->ReadDepth() : std::nullopt;
+                    if (depth && effect_middle->Begin(*scene, *depth, upscaler->Jitter(), [&](vk::ImageView motion) {
+                            camera_motion->RecordMotion(depth->view, motion, scene->width, scene->height);
+                        })) {
+                        effect_scene = cb_descs[0].first;
+                    }
+                }
+                // The game leaves the scene and comes back to it for more effects.
+                effects_open = effect_middle->Begun() && cb_descs[0].first == effect_scene;
+                effect_draw = effects_open;
             }
         }
     }

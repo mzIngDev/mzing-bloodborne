@@ -12,6 +12,7 @@
 #include <functional>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include <vk_mem_alloc.h>
 
@@ -22,6 +23,7 @@
 #include "render/scheduler.h"
 #include "upscale/fg_profile.h"
 #include "upscale/ffx_shaders.h"
+#include "upscale/vk_effect_picture.h"
 #include "upscale/vk_fsr_amd.h"
 #include "render/vk_gpu_profiler.h"
 #include "vulkan/shader_module.h"
@@ -454,6 +456,7 @@ void FrameGeneration::CaptureScene(const Scene& in) {
     scene_captured = true;
     scene_id = ++frame_id;
     hudless_ready = false;
+    effects_ready = false;
     scene_reset = reset_next || in.reset;
     reset_next = false;
     ++stat_captured;
@@ -590,6 +593,24 @@ void FrameGeneration::CaptureHudless(vk::Image color) {
     });
 }
 
+void FrameGeneration::PrepareEffects(const EffectMiddle& effects, vk::Image color) {
+    if (!scene_captured || color != scene.color || effects_ready || scene_reset ||
+        last_provider != BbSettings::FrameGenFsr3) {
+        return;
+    }
+    if (!effect_picture) {
+        effect_picture = std::make_unique<EffectPicture>(
+            instance, scheduler, [this](vk::ImageCreateInfo info) { return Shared(info); });
+    }
+    const GpuProfiler::Nested timed{0xEFF2'0000ull, "effects: their picture"};
+    effects_ready = effect_picture->Prepare(
+        effects, hudless_ready ? *In().hudless_view : ColorView(color, scene.color_format), scene.width,
+        scene.height, in_slot, [this] {
+            WaitAsyncIdle();
+            scheduler.Finish();
+        });
+}
+
 FrameGeneration::Target& FrameGeneration::EnsureTarget(u32 index) {
     Target& target = targets[index];
     if (!target.image || target.format != scene.color_format || target.width != scene.width ||
@@ -719,7 +740,7 @@ FrameGeneration::Job FrameGeneration::BuildFsr(vk::Image color, vk::Image motion
     } else {
         dispatch.hudlessColor.structSize = sizeof(dispatch.hudlessColor); // none: described, null
     }
-    hudless_ready = false;
+    const bool with_hudless = std::exchange(hudless_ready, false);
     dispatch.distortionField.structSize = sizeof(dispatch.distortionField); // absent: described, null
     dispatch.output = Describe(vk::Image(target.image), scene.color_format, scene.width,
                                scene.height, ColorUsage, vk::ImageAspectFlagBits::eColor,
@@ -788,6 +809,13 @@ FrameGeneration::Job FrameGeneration::BuildFsr(vk::Image color, vk::Image motion
     job.out = vk::Image(target.image);
     job.width = target.width;
     job.height = target.height;
+    job.effects = std::exchange(effects_ready, false) && !reset;
+    if (job.effects) {
+        job.slot = in_slot;
+        job.out_view = *target.view;
+        job.with_ui = color == scene.color ? ColorView(color, scene.color_format) : *In().color_copy_view;
+        job.without_ui = with_hudless ? *In().hudless_view : job.with_ui;
+    }
     return job;
 }
 
@@ -807,8 +835,11 @@ void FrameGeneration::RecordJob(vk::CommandBuffer cmdbuf, Job& job) {
     const auto dispatched = prepared == FFX_VK_PORTABLE_OK
                                 ? ffxVkPortableFrameGenerationContextRecordDispatch(context, &job.dispatch)
                                 : prepared;
-    FgProfile::End(cmdbuf);
     const bool ok = dispatched == FFX_VK_PORTABLE_OK;
+    if (ok && job.effects) {
+        effect_picture->Compose(cmdbuf, job.slot, job.out_view, job.with_ui, job.without_ui);
+    }
+    FgProfile::End(cmdbuf);
     if (!ok) {
         static int told = 0;
         if (told++ < 4) {
@@ -844,6 +875,9 @@ void FrameGeneration::InterpolateAsync(vk::Image color, u64 id, bool reset) {
         }
         WaitAsyncIdle();
         scheduler.Finish();
+        if (&image == &in.color_copy) {
+            in.color_copy_view.reset();
+        }
         image = VideoCore::HostImage(instance.GetDevice(), instance.GetAllocator());
         image.Create(Shared(vk::ImageCreateInfo{
             .flags = flags,
@@ -860,6 +894,15 @@ void FrameGeneration::InterpolateAsync(vk::Image color, u64 id, bool reset) {
     };
     ensure(in.color_copy, scene.color_format, scene.width, scene.height,
            ColorUsage | vk::ImageUsageFlagBits::eColorAttachment, {});
+    if (!in.color_copy_view) {
+        in.color_copy_view = Check<"create a frame generation colour copy view">(
+            instance.GetDevice().createImageViewUnique({
+                .image = vk::Image(in.color_copy),
+                .viewType = vk::ImageViewType::e2D,
+                .format = scene.color_format,
+                .subresourceRange = ColorRange,
+            }));
+    }
     ensure(in.motion_copy, vk::Format::eR16G16Sfloat, scene.render_width, scene.render_height,
            vk::ImageUsageFlagBits::eStorage | vk::ImageUsageFlagBits::eSampled |
                vk::ImageUsageFlagBits::eTransferDst,

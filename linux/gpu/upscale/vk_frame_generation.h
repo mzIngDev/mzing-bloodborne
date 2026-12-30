@@ -49,6 +49,8 @@ namespace Vulkan {
 class Instance;
 class Scheduler;
 class FgAmd;
+class EffectMiddle;
+class EffectPicture;
 
 class FrameGeneration {
 public:
@@ -93,6 +95,10 @@ public:
     /// The first UI draw of the frame is about to run over `color` (the scene's image): what it
     /// holds now is the frame without its UI, post processing included (recording thread).
     void CaptureHudless(vk::Image color);
+
+    /// The frame is finished but for its UI, `color` or its copy (recording thread): prepares the
+    /// effects half way to the frame before, if `effects` holds them.
+    void PrepareEffects(const EffectMiddle& effects, vk::Image color);
 
     /// The game's display pass of `display` (recording thread): `color` (the scene's image) now
     /// holds the frame with its UI. Records the generation if this frame's scene was captured.
@@ -205,6 +211,7 @@ private:
         u32 depth_copy_w = 0, depth_copy_h = 0;
         /// Asynchronous: the frame with its UI and the motion vectors (the next frame reuses both).
         VideoCore::HostImage color_copy, motion_copy;
+        vk::UniqueImageView color_copy_view;
         u64 compute_value = 0;
     };
     std::array<Inputs, 2> inputs;
@@ -213,6 +220,8 @@ private:
         return inputs[in_slot];
     }
     bool hudless_ready = false; ///< taken for the captured scene
+    std::unique_ptr<EffectPicture> effect_picture;
+    bool effects_ready = false; ///< prepared for the captured scene, in its set of inputs
     vk::Image color_viewed{};
     vk::Format color_view_format{};
     vk::UniqueImageView color_view;
@@ -253,6 +262,10 @@ private:
         u64 wait_handed; ///< the target's last hand-out before: given back first
         vk::Image color, out;
         u32 width, height;
+        /// The effects to compose over `out`, if any (`with_ui`: `color`'s; EffectPicture::Compose).
+        bool effects;
+        u32 slot;
+        vk::ImageView out_view, with_ui, without_ui;
     };
     std::mutex job_mutex;
     std::condition_variable_any job_cv;   ///< a job queued, a target given back, the worker idle

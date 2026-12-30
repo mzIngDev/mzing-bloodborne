@@ -244,6 +244,12 @@ public:
     void SetColorWriteMasks(const ColorWriteMasks& v) {
         Update(color_write_masks, v, ColorWriteMasksBit);
     }
+    /// Only the first colour target is written.
+    void WriteFirstColorOnly() {
+        ColorWriteMasks masks{};
+        masks[0] = color_write_masks[0];
+        SetColorWriteMasks(masks);
+    }
     void SetLineWidth(float v) {
         Update(line_width, v, LineWidthBit);
     }

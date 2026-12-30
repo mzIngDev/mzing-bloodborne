@@ -50,6 +50,8 @@ Rasterizer::Rasterizer(const Instance& instance_, Scheduler& scheduler_, Runtime
     upscaler->on_upscaled = [this](vk::Image output, u32 width, u32 height) {
         vbao->OnUpscaled(output, width, height);
     };
+    effect_middle = std::make_unique<EffectMiddle>(instance, scheduler);
+    upscaler->effects = effect_middle.get();
     prompts = std::make_unique<ButtonPrompts>(instance, scheduler, buffer_cache);
     if (!EmulatorSettings.IsNullGPU()) {
         liverpool->BindRasterizer(this);
@@ -88,6 +90,9 @@ Rasterizer::Rasterizer(const Instance& instance_, Scheduler& scheduler_, Runtime
     // bbport: this thread joins the texture binding helper before it changes image state.
     runtime.SetImageAccessHook(&JoinBindHelper, this);
     scheduler.SetSubmitCallback([this](Vulkan::SubmitInfo& info) {
+        if (num_effect_draws) {
+            DrawEffectsInTheMiddle();
+        }
         runtime.FlushBarriers();
         buffer_cache.SubmitPendingArenaBinds(info);
     });
@@ -373,6 +378,9 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
         }
         camera_motion->SetJitter(upscaler->Jitter());
         object_motion->OnFrameStart();
+        num_effect_draws = 0;
+        effects_open = false;
+        effect_middle->OnFrameStart();
         NoteFrameStart();
         static const char* scene_debug = bb_env("BB_SCENE_DEBUG");
         scene_debug_frame = scene_debug && std::remove(scene_debug) == 0;
@@ -809,6 +817,10 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
             cmdbuf.draw(num_indices, num_instances, first_vertex, first_instance);
         }
     });
+    if (effect_draw) {
+        KeepEffectDraw(pipeline, state, is_indexed, index_offset,
+                       {num_indices, num_instances, first_vertex, first_instance});
+    }
     // BB_TRACE_SHADER with BB_GPU_PROFILE: a mark right after the traced vertex shader's draws,
     // so the profile splits their pass into the draw and what follows it unlabeled.
     if (auto* profiler = GpuProfiler::Get()) {
@@ -1151,6 +1163,19 @@ void Rasterizer::DrawIndirectRecord(const GraphicsPipeline* pipeline, bool is_in
             cmdbuf.drawIndirect(args, args_offset, max_count, stride);
         }
     });
+    if (effect_draw) {
+        // The game's CPU writes the arguments of its particles.
+        VkDrawIndirectCommand draw{};
+        if (max_count == 1 && !counts && !is_indexed &&
+            memory->IsValidGpuMapping(indirect.args, 0) &&
+            memory->ClampRangeSize(indirect.args, sizeof(draw)) == sizeof(draw) &&
+            !buffer_cache.IsRegionGpuModified(indirect.args, sizeof(draw))) {
+            std::memcpy(&draw, reinterpret_cast<const void*>(indirect.args), sizeof(draw));
+            KeepEffectDraw(pipeline, state, false, 0, draw);
+        } else {
+            effect_middle->Drop();
+        }
+    }
 
     ResetBindings(false);
     scheduler.KickRecording();

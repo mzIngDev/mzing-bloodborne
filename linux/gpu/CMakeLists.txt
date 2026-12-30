@@ -136,6 +136,10 @@ add_own_shader(buffers/shaders/fault_scan.comp fault_scan_comp)
 add_own_shader(render/shaders/fullscreen.vert fullscreen_vert)
 add_own_shader(render/shaders/present_encode.frag present_encode_frag)
 add_own_shader(upscale/shaders/camera_motion.comp camera_motion_comp)
+add_own_shader(upscale/shaders/effect_backdrop.frag effect_backdrop_frag)
+foreach(PASS RANGE 5)
+    add_own_shader(upscale/shaders/effect_picture.comp effect_picture_${PASS}_comp PASS=${PASS})
+endforeach()
 # GT-VBAO in place of the game's SSAO (upscale/vk_vbao.cpp, docs/vbao.md; contributed by redditor69).
 add_own_shader(upscale/shaders/vbao.comp vbao_comp)
 add_own_shader(upscale/shaders/vbao_blur.comp vbao_blur_comp)
@@ -376,6 +380,11 @@ target_include_directories(settings-test PRIVATE .. . shim)
 add_executable(camera-matrices-test EXCLUDE_FROM_ALL ../tests/test_camera_matrices.cpp)
 target_compile_options(camera-matrices-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
 target_include_directories(camera-matrices-test PRIVATE ..)
+
+# The effects' vertices half way between two frames (upscale/effect_vertices.h): no GPU.
+add_executable(effect-vertices-test EXCLUDE_FROM_ALL ../tests/test_effect_vertices.cpp)
+target_compile_options(effect-vertices-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
+target_include_directories(effect-vertices-test PRIVATE .. .)
 
 # When a mirror is made again over its valid blocks only (gpu/layer/layer_mirror_policy.h). Pure,
 # no Vulkan device: the regression test for the default run of 0.7 that compacted nothing at all.

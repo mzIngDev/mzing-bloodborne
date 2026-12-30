@@ -227,6 +227,7 @@ bool TemporalUpscaler::RedirectColor(VideoCore::ImageId color,
             hudless_taken = true;
             if (frame_generation) {
                 frame_generation->CaptureHudless(vk::Image(ui_image));
+                frame_generation->PrepareEffects(*effects, vk::Image(ui_image));
             }
         }
         target = {Mirror(vk::Image(ui_image), ui_views, view_info.format, {}),
@@ -401,6 +402,7 @@ void TemporalUpscaler::OnDisplayPassStart(VAddr address) {
     }
     if (frame_generation && ui_phase && ui_image) {
         // After the display pass's draw (RunPendingInterpolation): it reads the same image.
+        frame_generation->PrepareEffects(*effects, vk::Image(ui_image)); // no UI drawn: not yet
         pending_interpolation = vk::Image(ui_image);
         pending_display = address;
     }

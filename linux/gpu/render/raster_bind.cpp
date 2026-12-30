@@ -602,6 +602,10 @@ void Rasterizer::ResolveVertexBuffers(const GraphicsPipeline* pipeline,
         // If there are no bindings, there is nothing further to do.
         return;
     }
+    v.guest.clear();
+    if (effect_draw) {
+        v.guest = guest_buffers;
+    }
     if (motion_draw && !guest_buffers.empty()) {
         // Include every stream: identical position buffers can be paired with different
         // skinning/instance data. Index topology and base offsets are matched separately.
@@ -792,6 +796,229 @@ void Rasterizer::EmitIndexBuffer() {
                       type = index_bind.type](vk::CommandBuffer cmdbuf) {
         cmdbuf.bindIndexBuffer(handle, offset, type);
     });
+}
+
+void Rasterizer::KeepEffectDraw(const GraphicsPipeline* pipeline, const RenderState& state,
+                                bool is_indexed, u32 index_offset,
+                                const VkDrawIndirectCommand& args) {
+    const auto& regs = Regs();
+    if (state.num_color_attachments > 1 && !instance.IsDynamicColorWriteMaskSupported()) {
+        effect_middle->Drop(); // the others would be written twice
+        return;
+    }
+    if (num_effect_draws == effect_draws.size()) {
+        effect_draws.emplace_back();
+    }
+    EffectDraw& d = effect_draws[num_effect_draws++];
+    d.pipeline = pipeline;
+    d.state = state;
+    d.dynamic = scheduler.GetDynamicState();
+    d.push_data = push_data;
+    d.set_writes = set_writes;
+    d.image_infos = image_infos;
+    d.buffer_infos = buffer_infos;
+    d.vertex_binds = vertex_binds;
+    d.index_bind = index_bind;
+    d.args = args;
+    d.is_indexed = is_indexed;
+    d.placed = vertex_binds.guest.empty(); // over the whole screen
+
+    // They fade near what the scene's depth, or the game's copy of it, holds: the middle's now.
+    const auto& scene_depth = texture_cache.GetImage(camera_motion->Depth()).info;
+    for (const auto id : bound_images) {
+        const auto& image = texture_cache.GetImage(id);
+        const bool is_scenes = image.info.guest_address == scene_depth.guest_address;
+        if (!image.info.props.is_depth || !image.backing ||
+            (!is_scenes && (image.info.size != scene_depth.size || image.info.pixel_format != scene_depth.pixel_format))) {
+            continue;
+        }
+        for (auto& read : d.image_infos) {
+            const bool proxy = read.imageView && scene_targets->IsProxyView(image, read.imageView);
+            const bool same = proxy || (read.imageView && (is_scenes || image.info.size.width == effect_middle->width) &&
+                 std::ranges::any_of(image.backing->image_view_ids, [&](const auto view) {
+                     return *(*image.slot_image_views)[view].image_view == read.imageView;
+                 }));
+            if (!same) {
+                continue;
+            }
+            const auto middle = is_scenes ? effect_middle->DepthToRead()
+                                          : effect_middle->CopyToRead(image.info.guest_address, read.imageView,
+                                                                      read.imageLayout);
+            if (middle != read.imageView) {
+                read = {read.sampler, middle, vk::ImageLayout::eGeneral};
+            }
+        }
+    }
+
+    const auto* ps = pipeline->GetStages()[u32(Shader::SwStage::Fragment)];
+    const u64 vs = pipeline->GetStage(Shader::SwStage::Vertex).pgm_hash;
+    const auto& guest = vertex_binds.guest;
+    if (!Effects::FindLayout(vs)) {
+        d.placed = d.placed || PlaceMesh(d, pipeline);
+        return;
+    }
+    if (guest.empty() || args.instanceCount != 1 || !args.vertexCount) {
+        return;
+    }
+    const auto range = is_indexed ? DrawVertexRange(regs, *pipeline, true, index_offset, buffer_cache, *memory)
+                                  : std::optional{Motion::VertexRange{args.firstVertex, args.vertexCount}};
+    if (!range) {
+        return;
+    }
+    const u32 stride = guest[0].GetStride();
+    VAddr base = ~VAddr{0};
+    for (const auto& stream : guest) {
+        base = std::min(base, VAddr(stream.base_address));
+    }
+    const u64 bytes = u64(range->count) * stride;
+    if (!memory->IsValidGpuMapping(base + u64(range->first) * stride, 0) ||
+        memory->ClampRangeSize(base + u64(range->first) * stride, bytes) != bytes) {
+        return;
+    }
+    const auto placed = effect_middle->Place({vs, ps ? ps->pgm_hash : 0, std::bit_cast<u32>(regs.blend_control[0])},
+                                             {guest.data(), guest.size()}, range->first, range->count,
+                                             camera_motion->SceneView());
+    if (!placed) {
+        return;
+    }
+    auto& v = d.vertex_binds;
+    for (u32 i = 0; i < v.num_buffers; ++i) {
+        const u64 at = guest[i].base_address - base;
+        v.host_buffers[i] = placed->buffer;
+        v.host_offsets[i] = placed->offset + at;
+        v.host_sizes[i] = bytes - at;
+    }
+    d.placed = true;
+    d.args.firstVertex -= range->first; // the copy starts at the first vertex drawn
+}
+
+bool Rasterizer::PlaceMesh(EffectDraw& d, const GraphicsPipeline* pipeline) {
+    std::vector<EffectMiddle::Block> blocks;
+    u32 slot = 0;
+    for (const auto* stage : pipeline->GetStages()) {
+        if (!stage) {
+            continue;
+        }
+        if (stage->sw_stage != Shader::SwStage::Vertex) {
+            slot += u32(stage->buffers.size());
+            continue;
+        }
+        for (const auto& desc : stage->buffers) {
+            const u32 at = slot++;
+            if (desc.IsSpecial()) {
+                continue; // the descriptors of the others
+            }
+            const auto sharp = desc.GetSharp(*stage);
+            const u64 bytes = sharp.GetSize();
+            if (!sharp.base_address || !bytes) {
+                continue;
+            }
+            const u32 adjust = d.push_data.buf_offsets[at];
+            if (desc.is_written || bytes > 65536 || bytes % 4 || d.buffer_infos[at].range != bytes + adjust ||
+                !memory->IsValidGpuMapping(sharp.base_address, 0) ||
+                memory->ClampRangeSize(sharp.base_address, bytes) != bytes) {
+                return false;
+            }
+            blocks.push_back({reinterpret_cast<const u32*>(sharp.base_address), u32(bytes), adjust, &d.buffer_infos[at]});
+        }
+    }
+    const auto* ps = pipeline->GetStages()[u32(Shader::SwStage::Fragment)];
+    return slot == d.buffer_infos.size() &&
+           effect_middle->PlaceMesh({pipeline->GetStage(Shader::SwStage::Vertex).pgm_hash, ps ? ps->pgm_hash : 0,
+                                     d.vertex_binds.guest.front().base_address,
+                                     d.args.vertexCount, 0},
+                                    {blocks.data(), blocks.size()});
+}
+
+void Rasterizer::DrawEffectsInTheMiddle() {
+    const u32 count = std::exchange(num_effect_draws, 0);
+    if (!count) {
+        return;
+    }
+    const GpuProfiler::Nested timed{0xEFF1'0000ull, "effects: drawn half way"};
+    // Also called by a submission, which may come while a draw binds its resources.
+    const auto binds = vertex_binds;
+    const auto index = index_bind;
+    const auto images = image_infos;
+    const auto buffers = buffer_infos;
+    const auto writes = set_writes;
+    DynamicState& dynamic = scheduler.GetDynamicState();
+    const DynamicState live = dynamic;
+    scheduler.EndRendering();
+    effect_middle->MoveCopy();
+    const auto draw = [&](EffectDraw& d, vk::ImageView target, bool tested) {
+        RenderState state = d.state;
+        state.color_attachments[0].image_view = target;
+        state.color_attachments[0].image_layout = vk::ImageLayout::eGeneral;
+        for (auto& color : state.color_attachments) {
+            color.is_clear = 0;
+        }
+        auto& depth = state.depth_stencil_attachment;
+        depth.depth_clear = false;
+        depth.stencil_clear = false;
+        if (depth.image_view) {
+            depth.image_view = effect_middle->DepthTarget();
+            depth.image_layout = vk::ImageLayout::eGeneral;
+        }
+        dynamic = d.dynamic;
+        if (!tested) {
+            dynamic.SetDepthTestEnabled(false);
+        }
+        dynamic.SetDepthWriteEnabled(false);
+        dynamic.WriteFirstColorOnly();
+        dynamic.Invalidate();
+        dynamic.CommitWith(instance.IsDepthBoundsSupported(), instance.IsDynamicColorWriteMaskSupported(),
+                           instance.IsAttachmentFeedbackLoopLayoutSupported(),
+                           [&](auto&& command) { scheduler.Record(std::move(command)); });
+        vertex_binds = d.vertex_binds;
+        EmitVertexBuffers();
+        if (d.is_indexed) {
+            index_bind = d.index_bind;
+            EmitIndexBuffer();
+        }
+        scheduler.BeginRendering(state);
+        // The writes point into these arrays.
+        image_infos = d.image_infos;
+        buffer_infos = d.buffer_infos;
+        set_writes = d.set_writes;
+        d.pipeline->BindResources(set_writes, d.push_data, {image_infos.data(), image_infos.size()},
+                                  {buffer_infos.data(), buffer_infos.size()});
+        scheduler.Record([handle = d.pipeline->Handle(), indexed = d.is_indexed,
+                          args = d.args](vk::CommandBuffer cmdbuf) {
+            cmdbuf.bindPipeline(vk::PipelineBindPoint::eGraphics, handle);
+            if (indexed) {
+                cmdbuf.drawIndexed(args.vertexCount, args.instanceCount, 0, s32(args.firstVertex), args.firstInstance);
+            } else {
+                cmdbuf.draw(args.vertexCount, args.instanceCount, args.firstVertex, args.firstInstance);
+            }
+        });
+    };
+    const std::span draws{effect_draws.data(), count};
+    for (EffectDraw& d : draws) {
+        draw(d, effect_middle->Target(), true);
+    }
+    for (EffectDraw& d : draws) {
+        if (!d.placed) {
+            // What hides them half way is not what hides them in either frame.
+            draw(d, effect_middle->Unplaced(), false);
+        }
+    }
+    scheduler.EndRendering();
+    dynamic = live;
+    dynamic.Invalidate();
+    vertex_binds = binds;
+    index_bind = index;
+    image_infos = images;
+    buffer_infos = buffers;
+    set_writes = writes;
+}
+
+void Rasterizer::EndEffects() {
+    DrawEffectsInTheMiddle();
+    effects_open = false;
+    if (const auto scene = upscaler->CopySource()) {
+        effect_middle->End(*scene);
+    }
 }
 
 void Rasterizer::ResolveIndexBuffer(u32 index_offset, bool indirect) {

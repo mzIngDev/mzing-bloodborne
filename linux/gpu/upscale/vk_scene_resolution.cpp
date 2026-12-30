@@ -771,6 +771,10 @@ std::optional<SceneTargets::Target> SceneTargets::SampleProxy(
     const auto layout = PrepareSample(image, level);
     return Target{e.image, View(e, image, info), layout, e.image.image_ci.usage};
 }
+bool SceneTargets::IsProxyView(const VideoCore::Image& image, vk::ImageView view) const {
+    const auto it = entries.find(Key(image.image_uid, 0));
+    return it != entries.end() && std::ranges::any_of(it->second->views, [&](const auto& v) { return *v.second == view; });
+}
 SceneTargets::Target SceneTargets::Read(VideoCore::ImageId id,
                                        const VideoCore::ImageViewInfo& info,
                                        vk::PipelineStageFlags2 stages, vk::AccessFlags2 access) {

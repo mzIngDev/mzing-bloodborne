@@ -24,6 +24,7 @@
 #include "common/types.h"
 #include "vulkan/vk_common.h"
 #include "upscale/vk_dlss.h"
+#include "upscale/vk_effect_middle.h"
 #include "upscale/vk_fsr4.h"
 #include "textures/image.h"
 
@@ -74,6 +75,8 @@ public:
     /// Called after a scaled upscale with the output image (RGBA8, General layout, before the
     /// UI draws over it) and its size: debug views of the frame (Vbao's AO view).
     std::function<void(vk::Image, u32, u32)> on_upscaled;
+    /// The scene's effects half way to the frame before, for frame generation.
+    const EffectMiddle* effects = nullptr;
 
     /// A draw into a full-size RGBA16F target with the scene depth: the scene color.
     void OnSceneColor(VideoCore::ImageId color);
@@ -81,6 +84,12 @@ public:
     /// A blended (transparent) draw into the scene color that is not a full-screen pass: the
     /// first one of a frame snapshots the opaque scene for the reactive mask.
     void OnBlendedSceneDraw();
+
+    /// The scene color to copy from (a live preset: its proxy); none before it is known, or when
+    /// it cannot be copied.
+    std::optional<EffectMiddle::Source> CopySource();
+    /// Its depth, for a shader to read; the same size, or none.
+    std::optional<EffectMiddle::Depth> ReadDepth();
 
     /// A full-screen pass into the scene color: after a snapshot, the reactive mask is taken
     /// before it (the fog composite rewrites every pixel).

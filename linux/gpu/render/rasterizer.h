@@ -29,6 +29,7 @@ class CommandProcessor;
 #include "upscale/vk_camera_motion.h"
 #include "render/vk_constant_ring.h"
 #include "upscale/vk_scene_resolution.h"
+#include "upscale/vk_effect_middle.h"
 #include "upscale/vk_object_motion.h"
 #include "render/vk_draw_pipe.h"
 #include "render/vk_draw_prep.h"
@@ -694,6 +695,7 @@ private:
         VertexInputs<vk::DeviceSize> host_offsets;
         VertexInputs<vk::DeviceSize> host_sizes;
         VertexInputs<vk::DeviceSize> host_strides;
+        VertexInputs<Gcn::Buffer> guest; ///< the streams of a draw kept for EffectMiddle
         u32 num_buffers = 0;
     } vertex_binds;
     struct IndexBind {
@@ -701,6 +703,33 @@ private:
         u64 offset;
         vk::IndexType type;
     } index_bind{};
+    /// The effects half way between two frames, for frame generation: the scene's blended draws are
+    /// kept as they are recorded and drawn again in one pass once the game leaves the scene.
+    std::unique_ptr<EffectMiddle> effect_middle;
+    struct EffectDraw {
+        const GraphicsPipeline* pipeline;
+        RenderState state;
+        DynamicState dynamic;
+        Shader::PushData push_data;
+        Pipeline::DescriptorWrites set_writes;
+        boost::container::static_vector<vk::DescriptorImageInfo, Shader::NUM_IMAGES> image_infos;
+        boost::container::static_vector<vk::DescriptorBufferInfo, Shader::NUM_BUFFERS> buffer_infos;
+        VertexBinds vertex_binds;
+        IndexBind index_bind;
+        VkDrawIndirectCommand args;
+        bool is_indexed;
+        bool placed; ///< half way; else where it is now
+    };
+    bool PlaceMesh(EffectDraw& draw, const GraphicsPipeline* pipeline);
+    std::vector<EffectDraw> effect_draws;
+    u32 num_effect_draws = 0;
+    VideoCore::ImageId effect_scene{};
+    bool effects_open = false; ///< the last draws went into the scene, its effects begun
+    bool effect_draw = false; ///< the current draw is one of them
+    void KeepEffectDraw(const GraphicsPipeline* pipeline, const RenderState& state, bool is_indexed,
+                        u32 index_offset, const VkDrawIndirectCommand& args);
+    void DrawEffectsInTheMiddle(); ///< those kept so far, before what they read may go
+    void EndEffects();
     /// The direct draw whose vertex/index buffers BindResources may resolve early.
     struct DrawInputs {
         const GraphicsPipeline* pipeline;

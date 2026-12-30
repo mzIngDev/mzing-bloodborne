@@ -67,6 +67,26 @@ public:
     /// At the display pass: closes the frame's last segment, reads an old frame's results.
     void BeginFrame();
 
+    /// Times what its scope records under `name`, then goes on with the segment it is within.
+    class Nested {
+    public:
+        Nested(u64 key, const char* name) : outer{instance_ptr ? instance_ptr->current : 0} {
+            if (instance_ptr) {
+                instance_ptr->Mark(key, [&] { return std::string{name}; });
+            }
+        }
+        ~Nested() {
+            if (instance_ptr) {
+                instance_ptr->Resume(outer);
+            }
+        }
+        Nested(const Nested&) = delete;
+        Nested& operator=(const Nested&) = delete;
+
+    private:
+        u64 outer;
+    };
+
 private:
     GpuProfiler(const Instance& instance, Scheduler& scheduler);
     void WriteTimestamp(u64 key, bool end_rendering = true);
