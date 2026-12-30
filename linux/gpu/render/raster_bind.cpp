@@ -825,8 +825,11 @@ void Rasterizer::KeepEffectDraw(const GraphicsPipeline* pipeline, const RenderSt
 
     // They fade near what the scene's depth, or the game's copy of it, holds: the middle's now.
     const auto& scene_depth = texture_cache.GetImage(camera_motion->Depth()).info;
+    const auto& scene_color = texture_cache.GetImage(effect_scene).info;
     for (const auto id : bound_images) {
         const auto& image = texture_cache.GetImage(id);
+        effect_reads_scene |= !image.binding.is_target && image.info.pixel_format == scene_color.pixel_format &&
+                              image.info.size == scene_color.size;
         const bool is_scenes = image.info.guest_address == scene_depth.guest_address;
         if (!image.info.props.is_depth || !image.backing ||
             (!is_scenes && (image.info.size != scene_depth.size || image.info.pixel_format != scene_depth.pixel_format))) {
@@ -931,6 +934,7 @@ bool Rasterizer::PlaceMesh(EffectDraw& d, const GraphicsPipeline* pipeline) {
 }
 
 void Rasterizer::DrawEffectsInTheMiddle() {
+    effect_reads_scene = false;
     const u32 count = std::exchange(num_effect_draws, 0);
     if (!count) {
         return;

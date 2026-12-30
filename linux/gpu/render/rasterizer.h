@@ -726,6 +726,7 @@ private:
     VideoCore::ImageId effect_scene{};
     bool effects_open = false; ///< the last draws went into the scene, its effects begun
     bool effect_draw = false; ///< the current draw is one of them
+    bool effect_reads_scene = false; ///< the last one kept reads a copy of the scene
     void KeepEffectDraw(const GraphicsPipeline* pipeline, const RenderState& state, bool is_indexed,
                         u32 index_offset, const VkDrawIndirectCommand& args);
     void DrawEffectsInTheMiddle(); ///< those kept so far, before what they read may go

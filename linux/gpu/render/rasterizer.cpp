@@ -820,6 +820,11 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
     if (effect_draw) {
         KeepEffectDraw(pipeline, state, is_indexed, index_offset,
                        {num_indices, num_instances, first_vertex, first_instance});
+        if (effect_reads_scene) {
+            // The game copies the scene again for the next one (the glow of the Augur of Ebrietas
+            // adds what it reads there, blurred): now, while the copy holds what it was drawn with.
+            DrawEffectsInTheMiddle();
+        }
     }
     // BB_TRACE_SHADER with BB_GPU_PROFILE: a mark right after the traced vertex shader's draws,
     // so the profile splits their pass into the draw and what follows it unlabeled.
@@ -1172,6 +1177,9 @@ void Rasterizer::DrawIndirectRecord(const GraphicsPipeline* pipeline, bool is_in
             !buffer_cache.IsRegionGpuModified(indirect.args, sizeof(draw))) {
             std::memcpy(&draw, reinterpret_cast<const void*>(indirect.args), sizeof(draw));
             KeepEffectDraw(pipeline, state, false, 0, draw);
+            if (effect_reads_scene) {
+                DrawEffectsInTheMiddle(); // as in DrawRecord
+            }
         } else {
             effect_middle->Drop();
         }
