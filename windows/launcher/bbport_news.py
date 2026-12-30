@@ -732,6 +732,25 @@ NOTES['0.1.10-windows.2'] = (
         'kept.',
     ])])
 
+NOTES['0.1.15-windows.1'] = (
+    None,
+    [('English', [
+        "Fixed: a guest who quit to the title and loaded another character no longer takes the host's world and "
+        'progress into it. Quitting now ends the session for both players.',
+        'Fixed: a guest whose game closed suddenly can ring the bell and join again.',
+        "Changed: Shared progress is now off by default, because it could leave a guest's quests and key items half "
+        'done. If you had set it yourself, your choice is kept. You can still turn it on in the Seamless Co-op '
+        'settings.',
+    ]),
+     ('Español', [
+        'Arreglado: un invitado que salía al título y cargaba otro personaje ya no le pasa a ese personaje el mundo y'
+        ' el avance del anfitrión. Ahora, al salir, la sesión se cierra para los dos.',
+        'Arreglado: un invitado al que se le cerró el juego de golpe puede tocar la campana y volver a entrar.',
+        'Cambio: «Avance compartido» viene ahora apagado, porque podía dejar a medias las misiones y los objetos '
+        'clave del invitado. Sigue como estaba si lo habías cambiado tú. Se puede encender en los ajustes de Seamless'
+        ' Co-op.',
+    ])])
+
 NOTES['0.1.14-windows.1'] = (
     None,
     [('English', [

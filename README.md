@@ -13,6 +13,7 @@ Play Bloodborne on your PC, natively, on **Linux, Steam Deck and Windows**. **[D
 
 - **Co-op in Chalice Dungeons:** summon a friend in Seamless Co-op and explore the dungeon together.
 - **Summons that join at the first call:** no more waiting about a minute for your friend to appear.
+- **Your world stays yours:** a guest goes home to its own world, even after quitting to the title or a crash.
 - **An online server of its own, ready to use:** online play and Seamless Co-op (BBSC) use the Mz Server (bb.mzing.dev) from
   the start; you can choose another one on the launcher's Multiplayer page.
 - **Seamless Co-op fixes brought from
@@ -44,7 +45,7 @@ Play Bloodborne on your PC, natively, on **Linux, Steam Deck and Windows**. **[D
 
 - **One launcher for Linux and Windows:** the same look and pages on both, and it installs new versions for you.
 - **The launcher in 13 languages:** English, Spanish, Portuguese, French, Italian, German, Russian, Polish, Turkish, Arabic,
-  Chinese, Japanese and Korean.
+  Chinese, Japanese and Korean. On Linux, so is the port's menu inside the game.
 - **Jump on L3** and a **gestures menu without the motion-control (gyro) icons**, as launcher options
   (see [Included mods](#included-mods)).
 

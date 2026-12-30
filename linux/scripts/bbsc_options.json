@@ -224,7 +224,7 @@
    "name": "Shared progress",
    "description": "When a guest goes home, bosses, shortcuts, doors and lamps the host has done are added to the guest's own world (adds only, never removes; NPC quests and your character are not touched; saves backed up first)",
    "type": "bool",
-   "default": true,
+   "default": false,
    "env": "SHADPS4_BBSC_SHARED_PROGRESS"
   },
   {

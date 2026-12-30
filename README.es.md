@@ -13,6 +13,7 @@ Juega Bloodborne en tu PC, de forma nativa, en **Linux, Steam Deck y Windows**. 
 
 - **Cooperativo en las mazmorras de cáliz:** invoca a un amigo en Seamless Co-op y exploren la mazmorra juntos.
 - **Invocaciones que entran al primer llamado:** ya no hay que esperar cerca de un minuto a que aparezca tu amigo.
+- **Tu mundo sigue siendo tuyo:** el invitado vuelve a su propio mundo, aunque salga al título o se le cierre el juego.
 - **Un servidor en línea propio, listo para usar:** el juego en línea y Seamless Co-op (BBSC) usan Mz Server (bb.mzing.dev)
   desde el principio; puedes elegir otro en la página Multijugador del launcher.
 - **Arreglos de Seamless Co-op traídos de
@@ -46,7 +47,7 @@ Juega Bloodborne en tu PC, de forma nativa, en **Linux, Steam Deck y Windows**. 
 
 - **Un mismo launcher para Linux y Windows:** el mismo aspecto y las mismas páginas en ambos, y te instala las versiones nuevas.
 - **El launcher en 13 idiomas:** inglés, español, portugués, francés, italiano, alemán, ruso, polaco, turco, árabe, chino,
-  japonés y coreano.
+  japonés y coreano. En Linux, también el menú del port dentro del juego.
 - **Saltar con L3** y un **menú de gestos sin los iconos del control por movimiento (giroscopio)**, como opciones del
   launcher (mira [Mods incluidos](#mods-incluidos)).
 

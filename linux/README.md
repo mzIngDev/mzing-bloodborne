@@ -40,8 +40,8 @@ Deck](docs/steam-deck.md) and [when something goes wrong](docs/TROUBLESHOOTING.m
 - **Trophies and the platinum**, with a notice in the game like on the PS4.
 - **Add to Steam** in one click, and **Discord Rich Presence** with your area, your co-op
   partners and a button to this repository.
-- **Launcher and in-game menu** (Insert, or hold L3 + R3) in English, Spanish, French, German, Italian,
-  Portuguese, Russian and Simplified Chinese.
+- **Launcher and in-game menu** (Insert, or hold L3 + R3) in 13 languages: English, Spanish, Portuguese,
+  French, Italian, German, Russian, Polish, Turkish, Arabic, Simplified Chinese, Japanese and Korean.
 - **AppImage** ready for any distribution and the Steam Deck, which **updates itself** from the
   launcher (and can go back to an earlier release).
 - **Mods and community patches**, without touching the game files ([how](docs/MODS.en.md)).
