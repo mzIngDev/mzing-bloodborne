@@ -19,7 +19,7 @@ from PySide6.QtWidgets import QDialog, QFileDialog, QHBoxLayout, QPushButton, QS
 from .i18n import tr
 from .pkg import install_pkg
 from .pad_test import PadTest
-from .widgets import Alert, Combo, Row, Switch, lightbar_row
+from .widgets import Alert, Combo, Row, Switch, frame_gen_row, lightbar_row
 
 
 class Signals(QObject):
