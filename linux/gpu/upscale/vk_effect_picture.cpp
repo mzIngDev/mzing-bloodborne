@@ -3,6 +3,7 @@
 #include "upscale/vk_effect_picture.h"
 
 #include <span>
+#include <utility>
 #include <vk_mem_alloc.h>
 
 #include "bbgpu/shaders/effect_picture_0_comp.h"
@@ -11,6 +12,8 @@
 #include "bbgpu/shaders/effect_picture_3_comp.h"
 #include "bbgpu/shaders/effect_picture_4_comp.h"
 #include "bbgpu/shaders/effect_picture_5_comp.h"
+#include "bbgpu/shaders/effect_picture_6_comp.h"
+#include "bbgpu/shaders/effect_picture_7_comp.h"
 #include "render/scheduler.h"
 #include "upscale/vk_effect_middle.h"
 #include "vulkan/instance.h"
@@ -79,7 +82,7 @@ bool EffectPicture::EnsurePipelines() {
     }));
     const auto stage = vk::ShaderStageFlagBits::eCompute;
     const std::array bindings{
-        vk::DescriptorSetLayoutBinding{0, vk::DescriptorType::eSampledImage, 10, stage},
+        vk::DescriptorSetLayoutBinding{0, vk::DescriptorType::eSampledImage, 8, stage},
         vk::DescriptorSetLayoutBinding{1, vk::DescriptorType::eStorageImage, 1, stage},
         vk::DescriptorSetLayoutBinding{2, vk::DescriptorType::eStorageBuffer, 1, stage},
         vk::DescriptorSetLayoutBinding{3, vk::DescriptorType::eSampler, 1, stage, &*sampler},
@@ -91,9 +94,10 @@ bool EffectPicture::EnsurePipelines() {
     layout = Check(device.createPipelineLayoutUnique({.setLayoutCount = 1, .pSetLayouts = &*set_layout,
                                                       .pushConstantRangeCount = 1,
                                                       .pPushConstantRanges = &range}));
-    const std::array<std::span<const u32>, 6> codes{EFFECT_PICTURE_0_COMP, EFFECT_PICTURE_1_COMP,
+    const std::array<std::span<const u32>, 8> codes{EFFECT_PICTURE_0_COMP, EFFECT_PICTURE_1_COMP,
                                                     EFFECT_PICTURE_2_COMP, EFFECT_PICTURE_3_COMP,
-                                                    EFFECT_PICTURE_4_COMP, EFFECT_PICTURE_5_COMP};
+                                                    EFFECT_PICTURE_4_COMP, EFFECT_PICTURE_5_COMP,
+                                                    EFFECT_PICTURE_6_COMP, EFFECT_PICTURE_7_COMP};
     for (u32 i = 0; i < codes.size(); ++i) {
         const vk::UniqueShaderModule module{CompileSPV(codes[i], device), device};
         pipelines[i] = Check(device.createComputePipelineUnique(
@@ -127,7 +131,7 @@ void EffectPicture::Create(Picture& picture, vk::Format format, u32 width, u32 h
 
 void EffectPicture::Dispatch(vk::CommandBuffer cmdbuf, u32 pass, std::initializer_list<vk::ImageView> read,
                              vk::ImageView write, const Push& push, u32 width, u32 height) const {
-    std::array<vk::DescriptorImageInfo, 10> infos;
+    std::array<vk::DescriptorImageInfo, 8> infos;
     // Those the pass does not read hold its first one.
     infos.fill({.imageView = *read.begin(), .imageLayout = vk::ImageLayout::eGeneral});
     u32 i = 0;
@@ -167,6 +171,11 @@ bool EffectPicture::Prepare(const EffectMiddle& middle, vk::ImageView shown, u32
         for (Picture& picture : pictures) {
             Create(picture, vk::Format::eR8G8B8A8Unorm, scene_w, scene_h);
         }
+        Create(change, vk::Format::eR8G8B8A8Unorm, (scene_w + 1) / 2, (scene_h + 1) / 2);
+        for (Added& layer : added) {
+            Create(layer, vk::Format::eR16G16B16A16Sfloat, (scene_w + 1) / 2, (scene_h + 1) / 2);
+            layer.frame = ~0ull;
+        }
         for (Picture& picture : low) {
             Create(picture, vk::Format::eR16G16B16A16Sfloat, (width + 7) / 8, (height + 7) / 8);
         }
@@ -175,21 +184,35 @@ bool EffectPicture::Prepare(const EffectMiddle& middle, vk::ImageView shown, u32
     push = {now->jitter, {before.jitter[0] - now->jitter[0], before.jitter[1] - now->jitter[1]},
             {float(width), float(height)}, middle.Part()};
     scheduler.EndRendering();
+    const auto add = [&](const EffectMiddle::Scene& scene) {
+        Added& layer = added[scene.frame % added.size()];
+        if (std::exchange(layer.frame, scene.frame) != scene.frame) {
+            scheduler.Record([this, push, w = scene_w, h = scene_h, image = vk::Image(layer.image), view = *layer.view,
+                              effects = *scene.effects.view, color = *scene.color.view](vk::CommandBuffer cmdbuf) {
+                Barrier(cmdbuf);
+                Renew(cmdbuf, image);
+                Dispatch(cmdbuf, 7, {effects, color}, view, push, (w + 1) / 2, (h + 1) / 2);
+            });
+        }
+        return *layer.view;
+    };
+    const vk::ImageView adds = add(*now), old_adds = add(before);
     scheduler.Record([this, push, shown, width, height, w = scene_w, h = scene_h,
                       image = vk::Image(pictures[slot].image), view = *pictures[slot].view,
-                      effects = *now->effects.view, color = *now->color.view,
-                      old_effects = *before.effects.view, old_color = *before.color.view,
+                      change_image = vk::Image(change.image), change_view = *change.view,
+                      effects = *now->effects.view, adds, old_adds,
                       half = *middle.middle.view, other_half = *middle.more.view, behind = *middle.backdrop.view,
                       stray = *now->unplaced.view, old_stray = *before.unplaced.view,
                       motion = *now->motion.view](vk::CommandBuffer cmdbuf) {
         Barrier(cmdbuf);
         cmdbuf.fillBuffer(curve, 0, CurveBytes, 0);
         Renew(cmdbuf, image);
+        Renew(cmdbuf, change_image);
         Barrier(cmdbuf);
-        Dispatch(cmdbuf, 0, {effects, shown}, {}, push, width / 3, height / 3);
+        Dispatch(cmdbuf, 0, {effects, shown}, {}, push, width / 6, height / 6);
         Dispatch(cmdbuf, 1, {effects}, {}, push, 1, 1);
-        Dispatch(cmdbuf, 2, {effects, color, old_effects, old_color, half, behind, stray, old_stray, motion,
-                             other_half}, view, push, w, h);
+        Dispatch(cmdbuf, 6, {adds, old_adds, half, other_half, behind, stray, old_stray, motion}, change_view, push, (w + 1) / 2, (h + 1) / 2);
+        Dispatch(cmdbuf, 2, {half, other_half, change_view}, view, push, w, h);
     });
     return true;
 }

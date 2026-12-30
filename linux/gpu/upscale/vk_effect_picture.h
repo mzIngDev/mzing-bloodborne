@@ -56,11 +56,17 @@ private:
     std::array<Picture, 2> pictures;
     std::array<Push, 2> pushes{};
     std::array<Picture, 2> low; ///< an eighth of the frame, before and after the blur
+    Picture change;             ///< half the scene's size: how much its effects change
+    /// Likewise: what the effects add to the scene of a frame, by its number.
+    struct Added : Picture {
+        u64 frame = ~0ull;
+    };
+    std::array<Added, 3> added;
     u32 scene_w = 0, scene_h = 0, shown_w = 0, shown_h = 0;
     vk::UniqueSampler sampler;
     vk::UniqueDescriptorSetLayout set_layout;
     vk::UniquePipelineLayout layout;
-    std::array<vk::UniquePipeline, 6> pipelines;
+    std::array<vk::UniquePipeline, 8> pipelines;
     vk::Buffer curve{};
     VmaAllocation curve_allocation{};
 };

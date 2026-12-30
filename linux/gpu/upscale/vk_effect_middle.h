@@ -110,14 +110,15 @@ public:
     };
     Picture middle;
     Picture more;                 ///< its other sample
-    Picture backdrop;             ///< `middle` before its effects
+    Picture backdrop;             ///< `middle` before its effects, half the size
     Picture middle_depth;         ///< General layout
     Picture middle_copy;          ///< likewise, of the game's copy
-    Picture came_from;            ///< from where in this frame (xy) and in the one before (zw): the way there
+    Picture ways;                 ///< half the size: which texels come around there (effect_search.comp)
     /// The scene of this frame and of the one before: without effects, and with them (General
     /// layout).
     struct Scene {
-        Picture color, depth, motion, effects;
+        Picture color, depth, motion;
+        Picture effects;  ///< half the size
         Picture copy;     ///< the game's copy of the depth
         Picture unplaced; ///< over grey, the effects drawn where they are now: their vertices are not known
         std::array<float, 2> jitter{};
@@ -147,16 +148,17 @@ public:
     }
 
 private:
-    void Create(Picture& picture, vk::Format format, vk::ImageUsageFlags usage, vk::ImageAspectFlags aspect);
+    void Create(Picture& picture, vk::Format format, vk::ImageUsageFlags usage, vk::ImageAspectFlags aspect,
+                u32 part = 1); ///< of the scene's size
     [[nodiscard]] vk::ImageAspectFlags DepthAspects() const;
     bool EnsurePipeline(vk::Format depth);
     void Barrier(const Picture& picture, vk::ImageAspectFlags aspect, bool keep);
     /// A depth, with the scene's colour or without, half way into `target` (its colour into `middle`).
-    /// The one with colour finds where each pixel comes from; the other takes that.
+    /// The one with colour goes first: it looks for where things come from, and the other uses that.
     /// `kept` is where each scene keeps that depth.
     void DrawBackdrop(vk::DescriptorImageInfo depth, Picture Scene::*kept, const Picture& target, bool color,
                       const Scene* before);
-    void Copy(const Source& from, std::initializer_list<vk::Image> to);
+    void Copy(const Source& from, vk::Image to, bool halve = false);
 
     static constexpr u32 Slots = 4;
     static constexpr vk::DeviceSize SlotBytes = 1u << 20;
@@ -180,6 +182,10 @@ private:
     vk::UniqueDescriptorSetLayout set_layout;
     vk::UniquePipelineLayout pipeline_layout;
     vk::UniquePipeline pipeline, copy_pipeline; ///< the second one: without colour
+    vk::UniqueSampler sampler;
+    vk::UniqueDescriptorSetLayout search_set_layout;
+    vk::UniquePipelineLayout search_layout;
+    vk::UniquePipeline search_pipeline;
     struct {
         u64 id;
         vk::DescriptorImageInfo read; ///< this frame's, or none
