@@ -105,11 +105,17 @@ int main() {
     write_frame_gen("frame_generation=1\n");
     BbSettings::Load();
     assert(s.frame_generation == BbSettings::FrameGenFsr3); // "1" from earlier versions: FSR 3.1
+    assert(s.frame_gen_fsr3 == BbSettings::Fsr3Improved); // as before there were three
+    write_frame_gen("frame_generation=fsr3\nframe_gen_fsr3=effects\n");
+    BbSettings::Load();
+    assert(s.frame_generation == BbSettings::FrameGenFsr3 && s.frame_gen_fsr3 == BbSettings::Fsr3Effects);
+    s.frame_gen_fsr3 = BbSettings::Fsr3Amd;
     s.frame_generation = BbSettings::FrameGenDlss;
     s.frame_generation_multiplier = 4;
     BbSettings::Save();
     assert(Read(path).find("frame_generation=dlss\n") != std::string::npos);
     assert(Read(path).find("frame_generation_multiplier=4\n") != std::string::npos);
+    assert(Read(path).find("frame_gen_fsr3=amd\n") != std::string::npos);
     assert(std::string(BbSettings::FrameGenName(BbSettings::FrameGenFsr3)) == "fsr3");
     // Low latency (NVIDIA Reflex): on by default, names and numbers parse, the environment wins.
     unsetenv("BB_LOW_LATENCY");

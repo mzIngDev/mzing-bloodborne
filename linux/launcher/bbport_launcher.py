@@ -131,6 +131,13 @@ FRAME_GENS = [("Выключена", "off"), ("DLSS 2x (NVIDIA RTX 40/50)", "dls
 # How long L3+R3 is held to open the in-game menu (bbport.ini menu_pad_hold_ms; 0: Insert only).
 MENU_PAD_HOLDS = [("Удерживать 0,8 с", "800"), ("Удерживать 2 с", "2000"),
                   ("Выключено (только Insert)", "0")]
+# FSR 3.1's three (bbport.ini frame_gen_fsr3: amd, improved, effects), each with what it is.
+FSR3_FRAME_GENS = [("FSR 3.1 (AMD)", "fsr3_amd", "Оригинальная версия AMD, без изменений."),
+                   ("FSR 3.1 улучшенный", "fsr3",
+                    "Изменённый FSR 3.1: чётче в движении и легче оригинала."),
+                   ("FSR 3.1 улучшенный + эффекты", "fsr3_effects",
+                    "Кроме того, заново рассчитывает пламя, искры и заклинания, чтобы они не двоились. "
+                    "Эффекты лучше, нагрузка на видеокарту выше.")]
 LOW_LATENCIES = [("Включена", "on"), ("Включена + Boost", "boost"), ("Выключена", "off")]
 # Game effects (patches applied at start): bbport.ini key, title, default.
 EFFECTS = [
@@ -366,6 +373,7 @@ INI_DEFAULTS = {
     "vbao": "0",
     "model_lod": "0",
     "frame_generation": "off",
+    "frame_gen_fsr3": "improved",
     "frame_generation_multiplier": "2",
     "frame_gen_fit_display": "0",
     "rebirth": "0",  # Rebirth at the Doll (scripts/doll_rebirth.py)
@@ -580,13 +588,18 @@ def frame_gen_choice(ini):
     if mode == "dlss":
         multiplier = ini.get("frame_generation_multiplier", "2")
         return f"dlss{multiplier}" if multiplier in ("2", "3", "4") else "dlss2"
-    return mode if mode in ("off", "fsr3") else "off"
+    if mode == "fsr3":
+        kind = ini.get("frame_gen_fsr3", "improved")
+        return f"fsr3_{kind}" if kind in ("amd", "effects") else "fsr3"
+    return "off"
 
 
 def frame_gen_ini(choice):
     """bbport.ini's frame_generation and frame_generation_multiplier for a FRAME_GENS value."""
     if choice.startswith("dlss"):
         return {"frame_generation": "dlss", "frame_generation_multiplier": choice[4:] or "2"}
+    if choice.startswith("fsr3"):
+        return {"frame_generation": "fsr3", "frame_gen_fsr3": choice[5:] or "improved"}
     return {"frame_generation": choice}
 
 
@@ -1867,7 +1880,7 @@ class LauncherWindow(Adw.ApplicationWindow):
         # where an NVIDIA GPU is connected (or the GPUs are unknown).
         vendors = {vendor.lower() for _index, vendor, _kind, _name, _best in connected_gpus()}
         nvidia = not vendors or any("10de" in vendor for vendor in vendors)
-        frame_gens = [FRAME_GENS[0], ("FSR 3.1 (экспериментально)", "fsr3")]
+        frame_gens = [FRAME_GENS[0], *FSR3_FRAME_GENS]
         frame_gens += [entry for entry in FRAME_GENS[1:] if nvidia or self.ini.get("frame_generation") == "dlss"]
         self.frame_gen_row = combo_row(
             tr("Генерация кадров"),

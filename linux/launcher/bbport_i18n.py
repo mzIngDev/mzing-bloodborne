@@ -1062,7 +1062,6 @@ EN = {
     'Половина при 3 ГБ видеопамяти и меньше': 'Half with 3 GB of video memory or less',
     'Вдвое меньше по каждой стороне': 'Half the size on each side',
     'Вчетверо меньше по каждой стороне': 'A quarter of the size on each side',
-    'FSR 3.1 (экспериментально)': 'FSR 3.1 (experimental)',
     "Кооператив с игроками bbhost через The Hunter's Dream; вход через Discord": "Co-op with bbhost's players through The Hunter's Dream; Discord sign-in",
     'Свечение (Bloom)': 'Bloom',
     'Свободная камера (Cross + L3)': 'Free camera (Cross + L3)',
@@ -1086,6 +1085,11 @@ EN = {
         'Enter the code {code} at {url}',
     'Не удалось привязать: код истёк, отклонён или нет сети':
         'Could not link: the code expired, was denied, or there is no connection',
+    'FSR 3.1 улучшенный': 'FSR 3.1 improved',
+    'FSR 3.1 улучшенный + эффекты': 'FSR 3.1 improved + effects',
+    'Оригинальная версия AMD, без изменений.': "AMD's original version, unchanged.",
+    'Изменённый FSR 3.1: чётче в движении и легче оригинала.': 'FSR 3.1 modified: sharper in motion and lighter than the original.',
+    'Кроме того, заново рассчитывает пламя, искры и заклинания, чтобы они не двоились. Эффекты лучше, нагрузка на видеокарту выше.': 'It also works out flames, sparks and spells again, so they do not look doubled. Better effects; it uses more of the GPU.',
 }
 
 PT_BR = {
@@ -2200,7 +2204,6 @@ PT_BR = {
     'Половина при 3 ГБ видеопамяти и меньше': 'Metade com 3 GB de memória de vídeo ou menos',
     'Вдвое меньше по каждой стороне': 'Metade do tamanho em cada lado',
     'Вчетверо меньше по каждой стороне': 'Um quarto do tamanho em cada lado',
-    'FSR 3.1 (экспериментально)': 'FSR 3.1 (experimental)',
     "Кооператив с игроками bbhost через The Hunter's Dream; вход через Discord": "Cooperativo com os jogadores do bbhost pelo The Hunter's Dream; login pelo Discord",
     'Свечение (Bloom)': 'Brilho (Bloom)',
     'Свободная камера (Cross + L3)': 'Câmera livre (Cross + L3)',
@@ -2224,6 +2227,11 @@ PT_BR = {
         'Digite o código {code} em {url}',
     'Не удалось привязать: код истёк, отклонён или нет сети':
         'Não foi possível vincular: o código expirou, foi recusado ou não há conexão',
+    'FSR 3.1 улучшенный': 'FSR 3.1 melhorado',
+    'FSR 3.1 улучшенный + эффекты': 'FSR 3.1 melhorado + efeitos',
+    'Оригинальная версия AMD, без изменений.': 'A versão original da AMD, sem alterações.',
+    'Изменённый FSR 3.1: чётче в движении и легче оригинала.': 'FSR 3.1 modificado: mais nítido em movimento e mais leve que o original.',
+    'Кроме того, заново рассчитывает пламя, искры и заклинания, чтобы они не двоились. Эффекты лучше, нагрузка на видеокарту выше.': 'Também recalcula chamas, faíscas e feitiços para que não apareçam duplicados. Efeitos melhores; consome mais.',
 }
 
 
@@ -3253,7 +3261,6 @@ ES = {
     'Половина при 3 ГБ видеопамяти и меньше': 'Mitad con 3 GB de memoria de vídeo o menos',
     'Вдвое меньше по каждой стороне': 'La mitad de tamaño por cada lado',
     'Вчетверо меньше по каждой стороне': 'Un cuarto de tamaño por cada lado',
-    'FSR 3.1 (экспериментально)': 'FSR 3.1 (experimental)',
     "Кооператив с игроками bbhost через The Hunter's Dream; вход через Discord": "Cooperativo con los jugadores de bbhost a través de The Hunter's Dream; inicio de sesión con Discord",
     'Свечение (Bloom)': 'Resplandor (Bloom)',
     'Свободная камера (Cross + L3)': 'Cámara libre (Cross + L3)',
@@ -3277,6 +3284,11 @@ ES = {
         'Introduce el código {code} en {url}',
     'Не удалось привязать: код истёк, отклонён или нет сети':
         'No se pudo vincular: el código caducó, se rechazó o no hay conexión',
+    'FSR 3.1 улучшенный': 'FSR 3.1 mejorado',
+    'FSR 3.1 улучшенный + эффекты': 'FSR 3.1 mejorado + efectos',
+    'Оригинальная версия AMD, без изменений.': 'La versión original de AMD, sin cambios.',
+    'Изменённый FSR 3.1: чётче в движении и легче оригинала.': 'FSR 3.1 modificado: más nítido en movimiento y más liviano que el original.',
+    'Кроме того, заново рассчитывает пламя, искры и заклинания, чтобы они не двоились. Эффекты лучше, нагрузка на видеокарту выше.': 'Además recalcula llamas, chispas y hechizos para que no se vean dobles. Mejor calidad en los efectos; consume más.',
 }
 
 
@@ -4306,7 +4318,6 @@ IT = {
     'Половина при 3 ГБ видеопамяти и меньше': 'Metà con 3 GB di memoria video o meno',
     'Вдвое меньше по каждой стороне': 'Metà della dimensione per lato',
     'Вчетверо меньше по каждой стороне': 'Un quarto della dimensione per lato',
-    'FSR 3.1 (экспериментально)': 'FSR 3.1 (sperimentale)',
     "Кооператив с игроками bbhost через The Hunter's Dream; вход через Discord": "Cooperativa con i giocatori di bbhost tramite The Hunter's Dream; accesso con Discord",
     'Свечение (Bloom)': 'Bagliore (Bloom)',
     'Свободная камера (Cross + L3)': 'Telecamera libera (Cross + L3)',
@@ -4330,6 +4341,11 @@ IT = {
         'Inserisci il codice {code} su {url}',
     'Не удалось привязать: код истёк, отклонён или нет сети':
         'Collegamento non riuscito: il codice è scaduto, è stato rifiutato o manca la connessione',
+    'FSR 3.1 улучшенный': 'FSR 3.1 migliorato',
+    'FSR 3.1 улучшенный + эффекты': 'FSR 3.1 migliorato + effetti',
+    'Оригинальная версия AMD, без изменений.': 'La versione originale di AMD, senza modifiche.',
+    'Изменённый FSR 3.1: чётче в движении и легче оригинала.': "FSR 3.1 modificato: più nitido in movimento e più leggero dell'originale.",
+    'Кроме того, заново рассчитывает пламя, искры и заклинания, чтобы они не двоились. Эффекты лучше, нагрузка на видеокарту выше.': 'Ricalcola anche fiamme, scintille e incantesimi, così non appaiono sdoppiati. Effetti migliori; consuma di più.',
 }
 
 
@@ -5359,7 +5375,6 @@ FR = {
     'Половина при 3 ГБ видеопамяти и меньше': 'Moitié avec 3 Go de mémoire vidéo ou moins',
     'Вдвое меньше по каждой стороне': 'Moitié de la taille sur chaque côté',
     'Вчетверо меньше по каждой стороне': 'Un quart de la taille sur chaque côté',
-    'FSR 3.1 (экспериментально)': 'FSR 3.1 (expérimental)',
     "Кооператив с игроками bbhost через The Hunter's Dream; вход через Discord": "Coop avec les joueurs de bbhost via The Hunter's Dream ; connexion par Discord",
     'Свечение (Bloom)': 'Lueur (Bloom)',
     'Свободная камера (Cross + L3)': 'Caméra libre (Cross + L3)',
@@ -5383,6 +5398,11 @@ FR = {
         'Saisissez le code {code} sur {url}',
     'Не удалось привязать: код истёк, отклонён или нет сети':
         "Association impossible : le code a expiré, a été refusé ou il n'y a pas de connexion",
+    'FSR 3.1 улучшенный': 'FSR 3.1 amélioré',
+    'FSR 3.1 улучшенный + эффекты': 'FSR 3.1 amélioré + effets',
+    'Оригинальная версия AMD, без изменений.': "La version originale d'AMD, sans modification.",
+    'Изменённый FSR 3.1: чётче в движении и легче оригинала.': "FSR 3.1 modifié : plus net en mouvement et plus léger que l'original.",
+    'Кроме того, заново рассчитывает пламя, искры и заклинания, чтобы они не двоились. Эффекты лучше, нагрузка на видеокарту выше.': "Recalcule aussi les flammes, les étincelles et les sorts pour qu'ils n'apparaissent pas dédoublés. Meilleurs effets ; consomme davantage.",
 }
 
 
@@ -6412,7 +6432,6 @@ DE = {
     'Половина при 3 ГБ видеопамяти и меньше': 'Halb bei 3 GB Grafikspeicher oder weniger',
     'Вдвое меньше по каждой стороне': 'Halbe Größe pro Seite',
     'Вчетверо меньше по каждой стороне': 'Ein Viertel der Größe pro Seite',
-    'FSR 3.1 (экспериментально)': 'FSR 3.1 (experimentell)',
     "Кооператив с игроками bbhost через The Hunter's Dream; вход через Discord": "Koop mit den Spielern von bbhost über The Hunter's Dream; Anmeldung mit Discord",
     'Свечение (Bloom)': 'Leuchten (Bloom)',
     'Свободная камера (Cross + L3)': 'Freie Kamera (Cross + L3)',
@@ -6436,6 +6455,11 @@ DE = {
         'Gib den Code {code} auf {url} ein',
     'Не удалось привязать: код истёк, отклонён или нет сети':
         'Verknüpfen fehlgeschlagen: Der Code ist abgelaufen, wurde abgelehnt oder es gibt keine Verbindung',
+    'FSR 3.1 улучшенный': 'FSR 3.1 verbessert',
+    'FSR 3.1 улучшенный + эффекты': 'FSR 3.1 verbessert + Effekte',
+    'Оригинальная версия AMD, без изменений.': 'AMDs Originalversion, unverändert.',
+    'Изменённый FSR 3.1: чётче в движении и легче оригинала.': 'Modifiziertes FSR 3.1: schärfer in Bewegung und sparsamer als das Original.',
+    'Кроме того, заново рассчитывает пламя, искры и заклинания, чтобы они не двоились. Эффекты лучше, нагрузка на видеокарту выше.': 'Berechnet außerdem Flammen, Funken und Zauber neu, damit sie nicht doppelt erscheinen. Bessere Effekte, höhere GPU-Last.',
 }
 
 
@@ -7434,7 +7458,6 @@ ZH_CN = {
     'Половина при 3 ГБ видеопамяти и меньше': '显存 3 GB 及以下时为一半',
     'Вдвое меньше по каждой стороне': '每边缩小一半',
     'Вчетверо меньше по каждой стороне': '每边缩小到四分之一',
-    'FSR 3.1 (экспериментально)': 'FSR 3.1（实验性）',
     "Кооператив с игроками bbhost через The Hunter's Dream; вход через Discord": "通过 The Hunter's Dream 与 bbhost 玩家合作；通过 Discord 登录",
     'Свечение (Bloom)': '泛光（Bloom）',
     'Свободная камера (Cross + L3)': '自由镜头（Cross + L3）',
@@ -7458,6 +7481,11 @@ ZH_CN = {
         '请在 {url} 输入代码 {code}',
     'Не удалось привязать: код истёк, отклонён или нет сети':
         '无法关联：代码已过期、被拒绝或没有网络连接',
+    'FSR 3.1 улучшенный': 'FSR 3.1 改进版',
+    'FSR 3.1 улучшенный + эффекты': 'FSR 3.1 改进版 + 特效',
+    'Оригинальная версия AMD, без изменений.': 'AMD 原版，未作改动。',
+    'Изменённый FSR 3.1: чётче в движении и легче оригинала.': '修改版 FSR 3.1：运动画面更清晰，且比原版开销更低。',
+    'Кроме того, заново рассчитывает пламя, искры и заклинания, чтобы они не двоились. Эффекты лучше, нагрузка на видеокарту выше.': '还会重新计算火焰、火花和法术，避免出现重影。特效更好，但占用更高。',
 }
 
 # Translations by language code; Russian is the key itself. Strings missing in a translation

@@ -106,11 +106,11 @@ bool Override(uint32_t effect, uint32_t pass, uint32_t options, const uint32_t**
 
 } // namespace
 
-void Install() {
+void Install(bool amd) {
     if (bb_env_off("BB_FFX_OWN_SHADERS")) {
         return;
     }
-    ffxVkGameMotionOnly = !bb_env_on("BB_FI_CHECK") && !bb_env_on("BB_FG_SDK_BLEND");
+    ffxVkGameMotionOnly = !amd && !bb_env_on("BB_FI_CHECK") && !bb_env_on("BB_FG_SDK_BLEND");
     ffxVkShaderOverride = &Override;
 }
 

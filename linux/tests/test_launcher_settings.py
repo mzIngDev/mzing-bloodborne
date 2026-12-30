@@ -100,11 +100,14 @@ class AddBindingTests(unittest.TestCase):
 
 class FrameGenerationTests(unittest.TestCase):
     def test_choices_and_bbport_ini(self):
-        for choice, ini in (("off", {"frame_generation": "off"}), ("fsr3", {"frame_generation": "fsr3"}),
+        for choice, ini in (("off", {"frame_generation": "off"}), ("fsr3", {"frame_generation": "fsr3", "frame_gen_fsr3": "improved"}),
+                            ("fsr3_amd", {"frame_generation": "fsr3", "frame_gen_fsr3": "amd"}),
+                            ("fsr3_effects", {"frame_generation": "fsr3", "frame_gen_fsr3": "effects"}),
                             ("dlss3", {"frame_generation": "dlss", "frame_generation_multiplier": "3"})):
             with self.subTest(choice=choice):
                 self.assertEqual(launcher.frame_gen_ini(choice), ini)
                 self.assertEqual(launcher.frame_gen_choice(ini), choice)
+        self.assertEqual(launcher.frame_gen_choice({"frame_generation": "fsr3"}), "fsr3")  # from before there were three
         self.assertEqual(launcher.frame_gen_choice({"frame_generation": "dlss",
                                                     "frame_generation_multiplier": "7"}), "dlss2")
 

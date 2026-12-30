@@ -499,7 +499,11 @@ ES.update({
     "Frames between the game's frames. FSR 3.1: any GPU, experimental. DLSS: GeForce RTX 40 or newer; 3x and 4x, "
     'RTX 50': 'Fotogramas entre los del juego. FSR 3.1: cualquier GPU, experimental. DLSS: GeForce RTX 40 o más '
               'nueva; 3x y 4x, RTX 50',
-    'FSR 3.1 (experimental)': 'FSR 3.1 (experimental)',
+    'FSR 3.1 improved': 'FSR 3.1 mejorado',
+    'FSR 3.1 improved + effects': 'FSR 3.1 mejorado + efectos',
+    "AMD's original version, unchanged.": 'La versión original de AMD, sin cambios.',
+    'FSR 3.1 modified: sharper in motion and lighter than the original.': 'FSR 3.1 modificado: más nítido en movimiento y más liviano que el original.',
+    'It also works out flames, sparks and spells again, so they do not look doubled. Better effects; it uses more of the GPU.': 'Además recalcula llamas, chispas y hechizos para que no se vean dobles. Mejor calidad en los efectos; consume más.',
 })
 
 ES.update({

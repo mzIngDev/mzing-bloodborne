@@ -120,6 +120,11 @@ void Set(Values& v, const std::string& key, const std::string& value) {
         for (int g = 0; g < FrameGenCount; ++g) {
             if (value == FrameGenName(g)) v.frame_generation = g;
         }
+    } else if (key == "frame_gen_fsr3") {
+        v.frame_gen_fsr3 = Fsr3Improved;
+        for (int m = 0; m < Fsr3ModeCount; ++m) {
+            if (value == FrameGenFsr3Name(m)) v.frame_gen_fsr3 = m;
+        }
     } else if (key == "frame_generation_multiplier") {
         v.frame_generation_multiplier = std::clamp(i, 2, 4);
     } else if (key == "frame_gen_fit_display") {
@@ -374,6 +379,7 @@ void Load() {
         {"BB_REACTIVE_THRESHOLD", "reactive_threshold"}, {"BB_REACTIVE_MAX", "reactive_max"},
         {"BB_UPSCALE_PRESET", "preset"},            {"BB_OBJECT_MOTION", "object_motion"},
         {"BB_FRAME_GEN", "frame_generation"},       {"BB_FRAME_GEN_MULTIPLIER", "frame_generation_multiplier"},
+        {"BB_FRAME_GEN_FSR3", "frame_gen_fsr3"},
         {"BB_FRAME_GEN_FIT_DISPLAY", "frame_gen_fit_display"}, {"BB_LOW_LATENCY", "low_latency"},
     };
     for (const auto& [env, key] : env_keys) {
@@ -561,6 +567,7 @@ void Save() {
     put("output_res", v.output_auto ? std::string{"auto"} : SizeText(CurrentOutput()));
     // Read by run.sh at start.
     put("frame_generation", FrameGenName(v.frame_generation));
+    put("frame_gen_fsr3", FrameGenFsr3Name(v.frame_gen_fsr3));
     put("frame_generation_multiplier", std::to_string(v.frame_generation_multiplier.load()));
     put("frame_gen_fit_display", v.frame_gen_fit_display ? "1" : "0");
     put("low_latency", LowLatencyName(v.low_latency));
@@ -650,6 +657,11 @@ int EffectiveLowLatency() {
 const char* FrameGenName(int frame_gen) {
     static constexpr const char* names[FrameGenCount] = {"off", "fsr3", "dlss", "fsr_amd"};
     return names[std::clamp(frame_gen, 0, FrameGenCount - 1)];
+}
+
+const char* FrameGenFsr3Name(int mode) {
+    static constexpr const char* names[Fsr3ModeCount] = {"amd", "improved", "effects"};
+    return names[std::clamp(mode, 0, Fsr3ModeCount - 1)];
 }
 
 } // namespace BbSettings

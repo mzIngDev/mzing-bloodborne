@@ -46,6 +46,9 @@ enum FrameGen : int {
     FrameGenFsrAmd = 3, ///< AMD's frame generation DLL (Windows; FSR 4.0.2 ML on RDNA4)
     FrameGenCount
 };
+/// FSR 3.1's frame generation: AMD's own, the port's (sharper in motion, lighter), or that with the
+/// effects drawn again half way (upscale/vk_effect_middle: better flames and spells, heavier).
+enum FrameGenFsr3Mode : int { Fsr3Amd = 0, Fsr3Improved, Fsr3Effects, Fsr3ModeCount };
 /// Low latency (render/vk_low_latency: NVIDIA Reflex through VK_NV_low_latency2, AMD Anti-Lag 2
 /// through VK_AMD_anti_lag).
 enum LowLatencyMode : int { LowLatencyOff = 0, LowLatencyOn = 1, LowLatencyBoost = 2, LowLatencyCount };
@@ -249,6 +252,7 @@ struct Values {
     /// the game's, shown between them (needs the upscaler's scaled path). Live. FrameGenFsr3 is
     /// offered as experimental in the launcher and the menu, and saved like the others.
     std::atomic<int> frame_generation{FrameGenOff};
+    std::atomic<int> frame_gen_fsr3{Fsr3Improved}; ///< FrameGenFsr3Mode, live
     /// Frames on screen per game frame with DLSS: 2 (RTX 40), up to 4 (RTX 50). FSR 3.1: 2.
     std::atomic<int> frame_generation_multiplier{2};
     /// No more generated frames than the display shows (bbport_frame_gen_fit.h); the presenter keeps
@@ -343,6 +347,7 @@ float PresetScale(int preset);
 const char* PresetName(int preset);
 /// "off", "fsr3", "dlss", "fsr_amd" (bbport.ini, BB_FRAME_GEN).
 const char* FrameGenName(int frame_gen);
+const char* FrameGenFsr3Name(int mode);
 /// "off", "on", "boost" (bbport.ini, BB_LOW_LATENCY).
 const char* LowLatencyName(int mode);
 /// The low latency mode that runs: the setting, but at least On with DLSS Frame Generation (as

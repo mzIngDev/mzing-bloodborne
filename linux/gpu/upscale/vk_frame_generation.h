@@ -188,6 +188,7 @@ private:
     FfxVkPortableFrameGenerationContext* context = nullptr;
     u32 context_render_w = 0, context_render_h = 0, context_w = 0, context_h = 0;
     vk::Format context_format{};
+    bool context_amd = false; ///< the FSR context is AMD's own way (FrameGenFsr3Mode)
     /// DLSS: the feature made (or to be made in the next recorded generation).
     std::optional<Dlss::FrameGenDesc> dlss_desc;
     bool dlss_create_pending = false;

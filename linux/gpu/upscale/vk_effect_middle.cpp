@@ -51,7 +51,9 @@ EffectMiddle::~EffectMiddle() {
 
 bool EffectMiddle::Wanted() {
     static const bool on = bb_env_on("BB_FG_EFFECTS");
-    return on && BbSettings::Get().frame_generation == BbSettings::FrameGenFsr3;
+    const auto& settings = BbSettings::Get();
+    return (on || settings.frame_gen_fsr3 == BbSettings::Fsr3Effects) &&
+           settings.frame_generation == BbSettings::FrameGenFsr3;
 }
 
 void EffectMiddle::OnFrameStart() {

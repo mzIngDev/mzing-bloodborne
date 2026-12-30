@@ -388,15 +388,24 @@ bool UpscalerSection(BbSettings::Values& s) {
         const bool shown = fsr3_shown || dlss_available || s.dlss_supported.load() ||
                            current != BbSettings::FrameGenOff;
         if (shown) {
-            const char* names[BbSettings::FrameGenCount] = {
-                BbSettings::MenuText("Off", "Выкл"),
-                BbSettings::MenuText("FSR 3.1 (experimental)", "FSR 3.1 (экспериментально)"),
-                "DLSS (NVIDIA RTX 40/50)",
-                BbSettings::MenuText("FSR 4 (AMD's DLL)", "FSR 4 (DLL AMD)")};
+            const struct { int provider, fsr3; const char* name; } kinds[] = {
+                {BbSettings::FrameGenOff, -1, BbSettings::MenuText("Off", "Выкл")},
+                {BbSettings::FrameGenFsr3, BbSettings::Fsr3Amd, "FSR 3.1 (AMD)"},
+                {BbSettings::FrameGenFsr3, BbSettings::Fsr3Improved,
+                 BbSettings::MenuText("FSR 3.1 improved", "FSR 3.1 улучшенный")},
+                {BbSettings::FrameGenFsr3, BbSettings::Fsr3Effects,
+                 BbSettings::MenuText("FSR 3.1 improved + effects", "FSR 3.1 улучшенный + эффекты")},
+                {BbSettings::FrameGenDlss, -1, "DLSS (NVIDIA RTX 40/50)"},
+                {BbSettings::FrameGenFsrAmd, -1, BbSettings::MenuText("FSR 4 (AMD's DLL)", "FSR 4 (DLL AMD)")}};
+            const int fsr3 = s.frame_gen_fsr3.load(std::memory_order_relaxed);
+            const auto chosen = [&](const auto& kind) {
+                return kind.provider == current && (kind.fsr3 < 0 || kind.fsr3 == fsr3);
+            };
             const bool amd_available = s.fg_amd_supported.load(std::memory_order_relaxed);
             if (ImGui::BeginCombo(BbSettings::MenuText("Frame generation", "Генерация кадров"),
-                                  names[current])) {
-                for (int i = 0; i < BbSettings::FrameGenCount; ++i) {
+                                  std::ranges::find_if(kinds, chosen)->name)) {
+                for (const auto& kind : kinds) {
+                    const int i = kind.provider;
                     if ((i == BbSettings::FrameGenFsr3 && !fsr3_shown) ||
                         (i == BbSettings::FrameGenDlss && !dlss_shown) ||
                         (i == BbSettings::FrameGenFsrAmd && !amd_available && i != current)) {
@@ -409,7 +418,10 @@ bool UpscalerSection(BbSettings::Values& s) {
                          : i == BbSettings::FrameGenFsrAmd ? amd_available
                                                            : dlss_available);
                     ImGui::BeginDisabled(!supported);
-                    if (ImGui::Selectable(names[i], i == current)) {
+                    if (ImGui::Selectable(kind.name, chosen(kind))) {
+                        if (kind.fsr3 >= 0) {
+                            Store(s.frame_gen_fsr3, kind.fsr3, true);
+                        }
                         Store(s.frame_generation, i, true);
                     }
                     ImGui::EndDisabled();
@@ -432,6 +444,22 @@ bool UpscalerSection(BbSettings::Values& s) {
                 "выше. DLSS Frame Generation нужны мост DLSS, libnvidia-ngx-dlssg.so от NVIDIA "
                 "рядом с игрой или в папке DLSS лаунчера и GeForce RTX 40 или новее. Работает со "
                 "всеми пресетами апскейлера, кроме «Выкл»; меню и ролики не генерируются."));
+            if (current == BbSettings::FrameGenFsr3) {
+                ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+                ImGui::TextWrapped("%s", fsr3 == BbSettings::Fsr3Amd
+                         ? BbSettings::MenuText("AMD's original version, unchanged.",
+                                                "Оригинальная версия AMD, без изменений.")
+                     : fsr3 == BbSettings::Fsr3Effects
+                         ? BbSettings::MenuText(
+                               "It also works out flames, sparks and spells again, so they do not look doubled. "
+                               "Better effects; it uses more of the GPU.",
+                               "Кроме того, заново рассчитывает пламя, искры и заклинания, чтобы они не двоились. "
+                               "Эффекты лучше, нагрузка на видеокарту выше.")
+                         : BbSettings::MenuText(
+                               "FSR 3.1 modified: sharper in motion and lighter than the original.",
+                               "Изменённый FSR 3.1: чётче в движении и легче оригинала."));
+                ImGui::PopStyleColor();
+            }
             if (current == BbSettings::FrameGenDlss && dlss_max > 2) {
                 int multiplier = std::clamp(s.frame_generation_multiplier.load(), 2, dlss_max);
                 const bool changed = ImGui::SliderInt(

@@ -5,5 +5,6 @@
 
 namespace FfxShaders {
 /// Before the frame generation context is made: its pipelines take the passes built here.
-void Install();
+/// `amd`: the interpolation as AMD made it.
+void Install(bool amd);
 } // namespace FfxShaders

@@ -361,7 +361,8 @@ void FrameGeneration::RecordAmd(vk::Image color, u64 id, bool reset, Target& tar
 
 bool FrameGeneration::EnsureContext(u32 render_width, u32 render_height, u32 width, u32 height,
                                     vk::Format format) {
-    if (context && context_render_w == render_width && context_render_h == render_height &&
+    const bool amd_way = BbSettings::Get().frame_gen_fsr3.load(std::memory_order_relaxed) == BbSettings::Fsr3Amd;
+    if (context && context_amd == amd_way && context_render_w == render_width && context_render_h == render_height &&
         context_w == width && context_h == height && context_format == format) {
         return true;
     }
@@ -391,7 +392,7 @@ bool FrameGeneration::EnsureContext(u32 render_width, u32 render_height, u32 wid
         Fail(BbSettings::FrameGenFsr3, "FSR 3 frame generation: invalid context");
         return false;
     }
-    FfxShaders::Install(); // passes built in the port, before the pipelines are made
+    FfxShaders::Install(amd_way); // passes built in the port, before the pipelines are made
     if (ffxVkPortableFrameGenerationContextCreate(&device_info, &create, &context) !=
         FFX_VK_PORTABLE_OK) {
         context = nullptr;
@@ -403,6 +404,7 @@ bool FrameGeneration::EnsureContext(u32 render_width, u32 render_height, u32 wid
     context_w = width;
     context_h = height;
     context_format = format;
+    context_amd = amd_way;
     reset_next = true;
     std::printf("Frame generation: FSR 3.1 %ux%u from %ux%u scenes (%s)\n", width, height,
                 render_width, render_height, vk::to_string(format).c_str());
