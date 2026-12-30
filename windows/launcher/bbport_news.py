@@ -732,6 +732,26 @@ NOTES['0.1.10-windows.2'] = (
         'kept.',
     ])])
 
+NOTES['0.1.13-windows.2'] = (
+    None,
+    [('Graphics', [
+        'Nuevo: la generación de fotogramas FSR 3.1 tiene tres opciones, igual que en Linux. «FSR 3.1 mejorado», la '
+        'opción por defecto, es más nítida en movimiento y más liviana que la original de AMD.',
+        'New: FSR 3.1 frame generation has three choices, as on Linux. "FSR 3.1 improved", the default, is sharper in '
+        "motion and lighter than AMD's original.",
+        'Nuevo: «FSR 3.1 mejorado + efectos» vuelve a dibujar llamas, chispas y hechizos en cada fotograma generado, '
+        'para que no se vean dobles. Consume más.',
+        'New: "FSR 3.1 improved + effects" draws flames, sparks and spells again for each generated frame, so they do '
+        'not look doubled. It uses more of the GPU.',
+        'Nuevo: «FSR 3.1 (AMD)» mantiene la versión original de AMD, sin cambios. Las tres se cambian al instante '
+        'desde los menús del juego.',
+        'New: "FSR 3.1 (AMD)" keeps AMD\'s original version, unchanged. All three switch at once from the game\'s menus.',
+        'Mejorado: las bestias más grandes, el follaje y objetos como el Tonitrus en la mano dejan menos estela con el '
+        'escalador y la generación de fotogramas.',
+        'Improved: the largest beasts, foliage and items such as the Tonitrus in the hand leave less of a trail with '
+        'the upscaler and frame generation.',
+    ])])
+
 NOTES['0.1.13-windows.1'] = (
     None,
     [('Seamless Co-op', [

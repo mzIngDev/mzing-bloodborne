@@ -27,7 +27,7 @@ Juega Bloodborne en tu PC, de forma nativa, en **Linux, Steam Deck y Windows**. 
 
 **Más fluido y más nítido**
 
-- **Una generación de fotogramas FSR 3.1 mejorada (Linux), con tres opciones:** en cualquier tarjeta gráfica compatible con
+- **Una generación de fotogramas FSR 3.1 mejorada, con tres opciones:** en cualquier tarjeta gráfica compatible con
   FSR 3.1.
   - **FSR 3.1 mejorado** (la opción por defecto): la versión propia de mzing, más nítida en movimiento que la de AMD, con menos
     halos, bordes de pantalla más limpios y más detalle en el follaje. También es más liviana: entre 34 y 47 % menos tiempo de
