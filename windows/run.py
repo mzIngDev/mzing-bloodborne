@@ -346,6 +346,7 @@ def run_script(name, *args, capture=False, optional=False, timeout=None):
         try:
             result = subprocess.run(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE if capture else None,
                                     stderr=subprocess.PIPE, creationflags=no_console(),
+                                    env={**os.environ, 'PYTHONIOENCODING': 'utf-8:surrogatepass'} if capture else None,
                                     timeout=timeout if capture and optional else None)
         except subprocess.TimeoutExpired as expired:
             echo_errors(expired.stderr or b'')
@@ -367,8 +368,8 @@ def run_script(name, *args, capture=False, optional=False, timeout=None):
         if optional:
             return None
         sys.exit(result.returncode)
-    # Decoded as text=True did: the locale's encoding, universal newlines.
-    return io.TextIOWrapper(io.BytesIO(result.stdout)).read() if capture else None
+    # UTF-8, as the script was told to write it (the packaged one: run_role), universal newlines.
+    return io.TextIOWrapper(io.BytesIO(result.stdout), 'utf-8', 'surrogatepass').read() if capture else None
 
 
 # An antivirus that scans a file the port has just written holds it for a moment, and opening it fails
@@ -895,6 +896,8 @@ def main():
         view = run_script('mods.py', *mod_args, capture=True)
     game = Path(view.strip())
     mod_view = game if game.resolve() != original_game else None
+    if mod_view and not mod_view.name.startswith('mod-game-'):  # an empty path is the current folder: the port's
+        sys.exit(f'Mods: no game view came back ({view.strip()!r}); the game was not started')
     if system.name != 'sce_sys':
         game = mod_view = system_view(original_game, mod_view, system, out)
     try:
