@@ -1115,4 +1115,7 @@ KO = {
     'Leave frame generation off: it needs about 60 base FPS and 12–16 GB of video memory to work well.': '프레임 생성은 끄세요: 제대로 작동하려면 기본 FPS 약 60과 비디오 메모리 12–16 GB가 필요합니다.',
     'Bloodborne': 'Bloodborne',
     'Awaken\'s port': 'Awaken의 포트',
+    'Game files are cut off': '게임 파일이 잘려 있습니다',
+    '{} game files end too early, for example {}. The game can load forever where it needs them: unpack or copy the game again.': '게임 파일 {0}개가 중간에 끝나 있습니다(예: {1}). 해당 파일이 필요한 곳에서 로딩이 끝나지 않을 수 있습니다. 게임을 다시 압축 해제하거나 복사하세요.',
+    'Play anyway': '그래도 플레이',
 }

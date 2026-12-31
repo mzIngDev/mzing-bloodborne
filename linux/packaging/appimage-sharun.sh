@@ -59,7 +59,7 @@ else
 fi
 # Rebirth at the Doll and the settings page of nine rows are the Windows port's
 # (scripts/doll_rebirth.py, scripts/option_pages.py).
-cp ../windows/scripts/{rebirth,esd,quit_menu,hud_layout,pc_menu}.py "$d/scripts/"
+cp ../windows/scripts/{rebirth,esd,quit_menu,hud_layout,pc_menu,game_files}.py ../windows/scripts/game_files_0109.txt.gz "$d/scripts/"
 # Offline Chalice Glyphs: the catalog, with its license.
 mkdir -p "$d/data/local_chalice"
 cp ../windows/data/local_chalice/{catalog.bin,LICENSE-BB.Chalices.Reborn.txt} "$d/data/local_chalice/"

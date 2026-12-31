@@ -1115,4 +1115,7 @@ RU = {
     'Leave frame generation off: it needs about 60 base FPS and 12–16 GB of video memory to work well.': 'Не включайте генерацию кадров: для нормальной работы ей нужны около 60 базовых FPS и 12–16 ГБ видеопамяти.',
     'Bloodborne': 'Bloodborne',
     'Awaken\'s port': 'Порт от Awaken',
+    'Game files are cut off': 'Файлы игры обрезаны',
+    '{} game files end too early, for example {}. The game can load forever where it needs them: unpack or copy the game again.': 'Файлов игры, которые обрываются раньше времени: {0}, например {1}. Там, где они нужны, игра может загружаться бесконечно: распакуйте или скопируйте игру заново.',
+    'Play anyway': 'Всё равно играть',
 }

@@ -1115,4 +1115,7 @@ JA = {
     'Leave frame generation off: it needs about 60 base FPS and 12–16 GB of video memory to work well.': 'フレーム生成はオフのままにしてください：効果的に動作させるには、約 60 のベース FPS と 12–16 GB のビデオメモリが必要です。',
     'Bloodborne': 'Bloodborne',
     'Awaken\'s port': 'Awaken の移植版',
+    'Game files are cut off': 'ゲームファイルが途中で切れています',
+    '{} game files end too early, for example {}. The game can load forever where it needs them: unpack or copy the game again.': '{0} 個のゲームファイルが途中で終わっています（例: {1}）。それらが必要な場所でロードが終わらなくなることがあります。ゲームをもう一度展開またはコピーしてください。',
+    'Play anyway': 'それでもプレイ',
 }

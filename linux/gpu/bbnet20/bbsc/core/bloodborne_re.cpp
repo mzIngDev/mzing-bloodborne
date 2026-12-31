@@ -18552,6 +18552,32 @@ void PS4_SYSV_ABI TraceEntry(u64 tag, const GuestRegisterSnapshot* registers) {
                 }
                 had = has; last = inv; prev = now;
             }
+            static s32 prueba_ef = 0;
+            static s64 prueba_ef_ms = 0, prueba_ef_t0 = 0;
+            if (const u64 chr = GetLocalPlayerCharacter(); prueba_ef != 0 && ReadablePointer(chr, 0x3B8)) {
+                static u32 pasos = 0;
+                static s32 antes = 0, baja = 0, sube = 0;
+                const u64 h = ReadValue<u64>(ReadValue<u64>(chr, 0x3B0), 0x20);
+                const s64 t = SteadyNowMs();
+                const s32 v = ReadValue<s32>(h, 0xF8), m = ReadValue<s32>(h, 0xFC);
+                if (prueba_ef_t0 == 0) prueba_ef_t0 = t, pasos = 0, baja = 0, sube = 0;
+                else (v < antes ? baja : sube) += std::abs(v - antes), ++pasos;
+                if (t - prueba_ef_t0 < prueba_ef_ms) {
+                    if (v < m / 3 || v > m * 9 / 10) WriteValue<s32>(h, 0xF8, m * 2 / 3); // ni muere ni se llena
+                    antes = ReadValue<s32>(h, 0xF8);
+                    const u64 nodo = BbscLocalEffectNode(prueba_ef);
+                    const u64 fila = nodo != 0 ? ReadValue<u64>(nodo, 0x48) : 0;
+                    if (fila == 0 || ReadValue<float>(fila, 8) >= 0) { // como el juego: otra vez mientras mira
+                        using AddSpEffect = void PS4_SYSV_ABI (*)(u64, s32, u64, s32, s32, s32, float, float, float, float, float, s32);
+                        reinterpret_cast<AddSpEffect>(ReadValue<u64>(ReadValue<u64>(chr, 0), 0x3F0))(chr, prueba_ef, chr, 0, 0, 0, 1.f, 1.f, 1.f, 1.f, 1.f, 0);
+                    }
+                } else {
+                    const double s = (t - prueba_ef_t0) / 1000.0;
+                    LOG_INFO(Debug, "PRUEBA efecto {}: {:.2f} s, {:.1f} pasos/s, vida máxima {}, baja {:.1f}/s sube {:.1f}/s", prueba_ef, s, pasos / s, m, baja / s, sube / s);
+                    BbscEraseLocalEffect(prueba_ef);
+                    prueba_ef = 0;
+                }
+            }
             static bool prueba_vida = false; // 1 = vida infinita
             if (const u64 chr = GetLocalPlayerCharacter(); prueba_vida && ReadablePointer(chr, 0x3B8)) {
                 const u64 h = ReadValue<u64>(ReadValue<u64>(chr, 0x3B0), 0x20);
@@ -18578,6 +18604,11 @@ void PS4_SYSV_ABI TraceEntry(u64 tag, const GuestRegisterSnapshot* registers) {
                         const u64 c = reinterpret_cast<FindChr>(image_base + 0x013C97A0)(want, 0);
                         if (ReadablePointer(c, 0x1F0)) WriteValue<u32>(c, 0x1EC, level);
                         LOG_INFO(Debug, "PRUEBA control de {} = {:#x} ({})", want, level, c != 0);
+                        continue;
+                    }
+                    if (v == 22) { // 22 efecto milisegundos: lo tiene puesto ese tiempo y mide la vida
+                        in >> prueba_ef >> prueba_ef_ms;
+                        prueba_ef_t0 = 0;
                         continue;
                     }
                     if (v == 8) { // 8: papeles de los jugadores
