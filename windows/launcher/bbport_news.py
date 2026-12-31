@@ -732,6 +732,19 @@ NOTES['0.1.10-windows.2'] = (
         'kept.',
     ])])
 
+NOTES['0.1.16-windows.2'] = (
+    None,
+    [('English', [
+        'Fixed: a start that failed could delete the files in the port\'s folder, your saves too, when the path of the '
+        'port or the game has letters your Windows does not use (for example Cyrillic or Polish letters on an English '
+        'Windows). The game now starts from such a folder, and the clean-up only removes what it made itself.',
+    ]),
+     ('Español', [
+        'Arreglado: un inicio fallido podía borrar los archivos de la carpeta del port, también tus partidas, si la ruta '
+        'del port o del juego tiene letras que tu Windows no usa (por ejemplo, cirílicas o polacas en un Windows en '
+        'inglés). Ahora el juego inicia desde esas carpetas y la limpieza solo borra lo que ella misma creó.',
+    ])],
+)
 NOTES['0.1.16-windows.1'] = (
     None,
     [('English', [
