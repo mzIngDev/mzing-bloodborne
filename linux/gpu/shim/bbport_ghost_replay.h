@@ -26,8 +26,9 @@ inline constexpr GhostSite GhostSites[] = {
     {0x152c817, 7, {0x48, 0x8d, 0xb3, 0xd0, 0, 0, 0}},           // lea rsi, [rbx + 0xd0]: the step
     {0x152c823, 8, {0xc5, 0xf8, 0x28, 0x83, 0xe0, 0, 0, 0}},     // vmovaps xmm0, [rbx + 0xe0]: the turn
 };
-/// The bytes the sites lie in, from the first one.
-constexpr std::size_t GhostSpan = GhostSites[3].at + GhostSites[3].length - GhostSites[0].at;
+/// The bytes the sites lie in.
+constexpr std::uint64_t GhostFirst = GhostSites[0].at;
+constexpr std::size_t GhostSpan = GhostSites[3].at + GhostSites[3].length - GhostFirst;
 constexpr std::size_t GhostStubSize = 192;
 
 /// Makes the four sites jumps to stubs at `stub` (GhostStubSize bytes, 16-byte aligned, within
