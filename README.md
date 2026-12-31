@@ -16,8 +16,7 @@ mzing starts from two other ports ([see which](#the-two-ports)). This is what it
 - **Co-op in Chalice Dungeons:** summon a friend in Seamless Co-op and explore the dungeon together.
 - **Summons that join at the first call:** no more waiting about a minute for your friend to appear.
 - **Your world stays yours:** a guest goes home to its own world, even after quitting to the title or a crash.
-- **An online server of its own, ready to use:** online play and Seamless Co-op (BBSC) use the Mz Server (bb.mzing.dev) from
-  the start; you can choose another one on the launcher's Multiplayer page.
+- **An online server of its own, ready to use:** the [Mz Server](#mz-server), with more than 4400 Chalice Dungeons.
 - **Seamless Co-op fixes brought from
   [Yharnam Together](https://github.com/Amanises-Yharnam-Together/BBSC-Yharnam-Together):** the Bath
   Messengers sell your own character's weapons and stock again, guests keep their own Hunter's Dream progress,
@@ -31,8 +30,8 @@ mzing starts from two other ports ([see which](#the-two-ports)). This is what it
 
 **Chalice glyphs**
 
-- **2351 community glyphs, with or without internet:** search them at the Ritual Altar, on both systems
-  ([credits](windows/docs/LOCAL_CHALICE.md)).
+- **More than 4400 online**, with the [Mz Server](#mz-server), and **2351 community glyphs offline**, included in the port
+  ([credits](windows/docs/LOCAL_CHALICE.md)). Search them at the Ritual Altar, on both systems.
 
 **Smoother and sharper**
 
@@ -61,6 +60,17 @@ mzing starts from two other ports ([see which](#the-two-ports)). This is what it
   Chinese, Japanese and Korean. On Linux, so is the port's menu inside the game.
 - **Jump on L3** and a **gestures menu without the motion-control (gyro) icons**, as launcher options
   (see [Included mods](#included-mods)).
+
+## Mz Server
+
+mzing's online server, **bb.mzing.dev**. Both ports use it from the start, on Linux and Windows.
+
+- **Online play:** messages, bloodstains, other hunters' ghosts, bells and summons.
+- **Seamless Co-op (BBSC):** co-op that goes on through deaths, lamps and changes of area.
+- **More than 4400 Chalice Dungeons** to search by glyph at the Ritual Altar.
+
+To join, turn on **Play online** on the launcher's Multiplayer page and make your account from there. You can choose another
+server on the same page.
 
 ## Included mods
 
