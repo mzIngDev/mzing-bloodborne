@@ -9,6 +9,8 @@ Juega Bloodborne en tu PC, de forma nativa, en **Linux, Steam Deck y Windows**. 
 
 ## Lo que agrega mzing
 
+mzing parte de otros dos ports ([mira cuáles](#los-dos-ports)). Esto es lo que suma sobre ellos.
+
 **Jugar juntos**
 
 - **Cooperativo en las mazmorras de cáliz:** invoca a un amigo en Seamless Co-op y exploren la mazmorra juntos.
@@ -20,6 +22,12 @@ Juega Bloodborne en tu PC, de forma nativa, en **Linux, Steam Deck y Windows**. 
   [Yharnam Together](https://github.com/Amanises-Yharnam-Together/BBSC-Yharnam-Together):** los mensajeros del baño
   vuelven a vender las armas y los objetos de tu propio personaje, los invitados conservan el avance de su propio Sueño
   del Cazador y los personajes vuelven a entregar sus gestos.
+
+**La historia, mejor contada**
+
+- **Textos del juego corregidos a partir del original japonés:** cientos de nombres y descripciones de objetos y menús que venían
+  sin traducir, repetidos o mal traducidos, algunos con detalles de la historia perdidos o cambiados. En inglés, español de España
+  y español de Latinoamérica. Siempre activo, sin modificar los archivos de tu juego.
 
 **Glifos de cáliz**
 
@@ -44,8 +52,11 @@ Juega Bloodborne en tu PC, de forma nativa, en **Linux, Steam Deck y Windows**. 
   poca memoria y oclusión ambiental GT-VBAO, igual que en Linux.
 - **Mz UI 2K:** menús y HUD más nítidos, hechos por mzing. Se descargan y activan con un solo interruptor.
 
-**Comodidad**
+**Comodidad y estabilidad**
 
+- **Lo mejor de cada port, en los dos:** Linux suma la página de partidas con respaldos, los ajustes recomendados para tu PC y el
+  Renacimiento con la Muñeca; Windows suma las cargas rápidas al morir y más opciones para el control.
+- **Menos cierres inesperados:** corregimos varios errores que cerraban el juego solo, con arreglos propios y de la comunidad.
 - **Un mismo launcher para Linux y Windows:** el mismo aspecto y las mismas páginas en ambos, y te instala las versiones nuevas.
 - **El launcher en 13 idiomas:** inglés, español, portugués, francés, italiano, alemán, ruso, polaco, turco, árabe, chino,
   japonés y coreano. En Linux, también el menú del port dentro del juego.

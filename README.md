@@ -9,6 +9,8 @@ Play Bloodborne on your PC, natively, on **Linux, Steam Deck and Windows**. **[D
 
 ## What mzing adds
 
+mzing starts from two other ports ([see which](#the-two-ports)). This is what it adds to them.
+
 **Play together**
 
 - **Co-op in Chalice Dungeons:** summon a friend in Seamless Co-op and explore the dungeon together.
@@ -20,6 +22,12 @@ Play Bloodborne on your PC, natively, on **Linux, Steam Deck and Windows**. **[D
   [Yharnam Together](https://github.com/Amanises-Yharnam-Together/BBSC-Yharnam-Together):** the Bath
   Messengers sell your own character's weapons and stock again, guests keep their own Hunter's Dream progress,
   and NPCs give their gestures again.
+
+**The story, better told**
+
+- **Game texts corrected after the original Japanese:** hundreds of item and menu names and descriptions that were left
+  untranslated, repeated or mistranslated, some with details of the story lost or changed. In English, European Spanish
+  and Latin American Spanish. Always on, and your game files are not modified.
 
 **Chalice glyphs**
 
@@ -42,8 +50,12 @@ Play Bloodborne on your PC, natively, on **Linux, Steam Deck and Windows**. **[D
   GT-VBAO ambient occlusion, as on Linux.
 - **Mz UI 2K:** mzing's own sharper menus and HUD. One switch downloads and turns it on.
 
-**Comfort**
+**Comfort and stability**
 
+- **The best of each port, on both:** Linux gains the Saves page with backups, recommended settings for your PC and Rebirth
+  at the Doll; Windows gains quick loading after a death and more controller options.
+- **Fewer unexpected closes:** we fixed several errors that closed the game by itself, with fixes of our own and from the
+  community.
 - **One launcher for Linux and Windows:** the same look and pages on both, and it installs new versions for you.
 - **The launcher in 13 languages:** English, Spanish, Portuguese, French, Italian, German, Russian, Polish, Turkish, Arabic,
   Chinese, Japanese and Korean. On Linux, so is the port's menu inside the game.
