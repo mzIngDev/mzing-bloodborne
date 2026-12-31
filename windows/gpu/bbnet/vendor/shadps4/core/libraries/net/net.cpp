@@ -2004,13 +2004,50 @@ static s32 sceNetRecvfromImpl(OrbisNetId s, void* buf, u64 len, s32 flags, Orbis
     return Return(r);
 }
 
+// Two Bloodborne games that connect each send "connected" (kind 0x0E, ends in ConnectedTail) and
+// then their first data (kind 0x0D). A game that reads the other's data in the same frame as its
+// "connected", before it has sent its own first data, ignores the summon that follows, and the
+// host summons again only 60-90 s later. So what follows a "connected" waits until our game has
+// sent its first data, at most FirstDataWait.
+static constexpr std::array<u8, 8> ConnectedTail{0x01, 'N', 'X', 'R', 'V', 0x05, 0x84, 0x02};
+static constexpr s64 FirstDataWaitMs = 400;
+static std::atomic<OrbisNetId> held_socket{-1};
+static std::atomic<s64> held_until_ms{0};
+
+static s64 SteadyMs() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+               std::chrono::steady_clock::now().time_since_epoch())
+        .count();
+}
+
+static void NoteFirstDataSent(OrbisNetId s, const void* buf, s32 size) {
+    if (held_socket.load() == s && size > 2 && static_cast<const u8*>(buf)[2] == 0x0D) {
+        held_socket = -1;
+    }
+}
+
+static void NoteConnectedRead(OrbisNetId s, const void* buf, s32 size) {
+    constexpr s32 Tail = static_cast<s32>(ConnectedTail.size());
+    if (size >= 17 && size < 200 &&
+        std::memcmp(static_cast<const u8*>(buf) + size - Tail, ConnectedTail.data(), Tail) == 0) {
+        held_until_ms = SteadyMs() + FirstDataWaitMs;
+        held_socket = s;
+    }
+}
+
 s32 PS4_SYSV_ABI sceNetRecvfrom(OrbisNetId s, void* buf, u64 len, s32 flags, OrbisNetSockaddr* addr,
                                 u32* paddrlen) {
+    if (held_socket.load() == s && SteadyMs() < held_until_ms.load()) {
+        return SetErrno(ORBIS_NET_EWOULDBLOCK);
+    }
     const s32 r = sceNetRecvfromImpl(s, buf, len, flags, addr, paddrlen);
     if (r > 0) {
         CountTraffic(s, false, r);
         if (addr != nullptr && paddrlen != nullptr) {
             NoteP2PPeer(s, false, addr, *paddrlen);
+        }
+        if ((flags & ORBIS_NET_MSG_PEEK) == 0) {
+            NoteConnectedRead(s, buf, r);
         }
     }
     LOG_TRACE(Lib_Net, "s = {}, len = {}, flags = {:#x} -> {}{}", s, len, flags,
@@ -2308,6 +2345,7 @@ s32 PS4_SYSV_ABI sceNetSendto(OrbisNetId s, const void* buf, u64 len, s32 flags,
     if (r > 0) {
         CountTraffic(s, true, r);
         NoteP2PPeer(s, true, addr, addrlen);
+        NoteFirstDataSent(s, buf, r);
     }
     LOG_TRACE(Lib_Net, "s = {}, len = {}, flags = {:#x}, to = {} -> {}", s, len, flags,
               addr != nullptr ? FormatSockaddr(addr, addrlen) : "connected peer",
