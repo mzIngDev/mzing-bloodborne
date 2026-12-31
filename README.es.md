@@ -16,8 +16,7 @@ mzing parte de otros dos ports ([mira cuáles](#los-dos-ports)). Esto es lo que 
 - **Cooperativo en las mazmorras de cáliz:** invoca a un amigo en Seamless Co-op y exploren la mazmorra juntos.
 - **Invocaciones que entran al primer llamado:** ya no hay que esperar cerca de un minuto a que aparezca tu amigo.
 - **Tu mundo sigue siendo tuyo:** el invitado vuelve a su propio mundo, aunque salga al título o se le cierre el juego.
-- **Un servidor en línea propio, listo para usar:** el juego en línea y Seamless Co-op (BBSC) usan Mz Server (bb.mzing.dev)
-  desde el principio; puedes elegir otro en la página Multijugador del launcher.
+- **Un servidor en línea propio, listo para usar:** [Mz Server](#mz-server), con más de 4400 mazmorras de cáliz.
 - **Arreglos de Seamless Co-op traídos de
   [Yharnam Together](https://github.com/Amanises-Yharnam-Together/BBSC-Yharnam-Together):** los mensajeros del baño
   vuelven a vender las armas y los objetos de tu propio personaje, los invitados conservan el avance de su propio Sueño
@@ -31,8 +30,8 @@ mzing parte de otros dos ports ([mira cuáles](#los-dos-ports)). Esto es lo que 
 
 **Glifos de cáliz**
 
-- **2351 glifos de la comunidad, con o sin internet:** búscalos en el altar ritual, en los dos sistemas
-  ([créditos](windows/docs/LOCAL_CHALICE.md), en inglés).
+- **Más de 4400 en línea**, con [Mz Server](#mz-server), y **2351 glifos de la comunidad sin conexión**, incluidos en el port
+  ([créditos](windows/docs/LOCAL_CHALICE.md), en inglés). Búscalos en el altar ritual, en los dos sistemas.
 
 **Más fluido y más nítido**
 
@@ -62,6 +61,17 @@ mzing parte de otros dos ports ([mira cuáles](#los-dos-ports)). Esto es lo que 
   japonés y coreano. En Linux, también el menú del port dentro del juego.
 - **Saltar con L3** y un **menú de gestos sin los iconos del control por movimiento (giroscopio)**, como opciones del
   launcher (mira [Mods incluidos](#mods-incluidos)).
+
+## Mz Server
+
+El servidor en línea de mzing, **bb.mzing.dev**. Los dos ports lo usan desde el principio, en Linux y en Windows.
+
+- **El juego en línea:** mensajes, manchas de sangre, fantasmas de otros cazadores, campanas e invocaciones.
+- **Seamless Co-op (BBSC):** cooperativo que continúa tras las muertes, las lámparas y los cambios de zona.
+- **Más de 4400 mazmorras de cáliz** para buscar por glifo en el altar ritual.
+
+Para entrar, activa **Jugar en línea** en la página Multijugador del launcher y crea tu cuenta desde ahí. Ahí mismo puedes
+elegir otro servidor.
 
 ## Mods incluidos
 
