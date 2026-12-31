@@ -28,6 +28,7 @@
 #include <mutex>
 #include <set>
 #include <optional>
+#include <deque>
 #include <random>
 #include <span>
 #include <sstream>
@@ -49,6 +50,7 @@
 #include "core/cpu_patches.h"
 #include "core/debugger.h"
 #include "core/file_format/psf.h"
+#include "core/libraries/network/http.h"
 #include "core/libraries/np/np_matching2/np_matching2_mm.h"
 #include "core/libraries/np/np_signaling/np_signaling_helpers.h"
 #include "core/libraries/np/np_signaling/np_signaling_bbsc.h"
@@ -3344,6 +3346,8 @@ void ApplyBbscGuestLootView(u32 packed_map, std::string_view why); // see "Guest
 void KeepBbscOwnWorldGroup(u32 key, const u8* live); // see "Own world journal"
 void KeepBbscOwnTimeBits();                           // see "Time of night in the host's world"
 void ApplyBbscHostTime(std::string_view why);
+void KeepBbscOwnStory();                              // see "The story in the host's world"
+void ApplyBbscHostStory(std::string_view why);
 void KeepBbscHomeSpot();                              // see "Back home where we were"
 void CaptureBbscOwnWorldBeforeJoin();
 void WriteBbscOwnWorldFile();
@@ -3741,6 +3745,35 @@ MemberSlotInfo GetMemberSlotInfo(u64 task) {
         info.role = ReadValue<u8>(slot, 0x5D8);
     }
     return info;
+}
+
+// The name over a co-op partner comes from the role in its player slot (+0x5D8, an index in the table of
+// 0x0187A1D0: 0 "Summoner", 7 "Cooperator"). A load during the session brought the slot back with role 0, so
+// after travelling together the host's guest was called "Summoner" (seen 2026-12-31). The role it joined with
+// goes back.
+void TickBbscPartnerRoles() {
+    static std::array<u8, 4> joined{};
+    const s32 state = GetSessionState();
+    const u64 slots = ReadValue<u64>(image_base + PlayerSlotManagerPointerOffset, 0);
+    const u64 table = ReadablePointer(slots, 0x18) ? ReadValue<u64>(slots, 0x10) : 0;
+    if ((state != 3 && state != 6) || !ReadablePointer(table, 4 * 0x6A0)) {
+        joined = {};
+        return;
+    }
+    for (u32 i = 0; i < joined.size(); ++i) {
+        const u64 slot = table + i * 0x6A0;
+        const s32 type = ReadValue<s32>(slot, 0xA4);
+        const u8 role = ReadValue<u8>(slot, 0x5D8);
+        if (type != 1) {
+            continue;
+        }
+        if (role != 0) {
+            joined[i] = role;
+        } else if (joined[i] != 0) {
+            WriteValue<u8>(slot, 0x5D8, joined[i]);
+            LOG_INFO(Debug, "BBSC partner role: slot {} came back from a load as 0, {} again", i, joined[i]);
+        }
+    }
 }
 
 // Logs local type, session state, phase and every insert task whenever any of them changes.
@@ -4416,6 +4449,9 @@ void TickBbscRelayHostLock() {
     if (state != 6 && state != 4) {
         if (not_guest_since_ms == 0) {
             not_guest_since_ms = now;
+            if (locked != 0) {
+                Libraries::Http::ForgetOwnSummonRecord(); // at once: before we can ring again
+            }
         }
         if (locked != 0 && now - not_guest_since_ms >= BbscRelayUnlockMs) {
             bbsc_relay_locked_host = 0;
@@ -4815,7 +4851,13 @@ struct BbscFollowMessage {
     float arrival_heading{};
     s64 arrival_ms{};
     bool arrival_by_load{}; // the host was silent (loading) before it: a lamp, a reload
+    s64 load_from_ms{};     // our time when the host's number of loads went up, 0 never
 };
+
+// Loads this game has asked for (StageTransition hook: also into the same map), and when the last was.
+// It starts at any number, the seed of the events' dice (BbscRandomFlagHook); 12 bits travel, see below.
+std::atomic<u32> bbsc_world_loads{std::random_device{}() % 2'000 + 1};
+std::atomic<s64> bbsc_world_load_ms{0};
 
 std::mutex bbsc_follow_mutex;
 BbscFollowMessage bbsc_follow_latest{};
@@ -4846,6 +4888,12 @@ void TickBbscFollowBroadcast() {
     static u32 announced_map = 0;
     if (!BbscWarpTogetherEnabled() || image_base == 0) {
         return;
+    }
+    // The top 12 bits of the sequence count our loads: a guest in the same map only learns from them
+    // that we loaded it again (Hunter's Mark). Older builds just see a growing number.
+    static u32 told_loads = 0;
+    if (const u32 loads = bbsc_world_loads.load(); loads != std::exchange(told_loads, loads)) {
+        sequence = loads << 20;
     }
     const s64 now = SteadyNowMs();
     if (now - last_ms < BbscFollowBroadcastMs) {
@@ -4973,6 +5021,7 @@ BbscFollowSpot BbscFollowSpotOf(const BbscFollowMessage& host) {
 
 // Guest side: go wherever the host says it is.
 constexpr s64 BbscFollowAfterLoadMs = 5'000;
+constexpr s64 BbscFollowBothLoadMs = 10'000;
 
 void TickBbscFollowHost() {
     static s64 last_check_ms = 0;
@@ -5018,7 +5067,7 @@ void TickBbscFollowHost() {
     }
 
     if (warping) {
-        if (GetCurrentPackedMap() != target_map) {
+        if (GetCurrentPackedMap() != target_map || bbsc_world_load_ms.load() < warp_requested_ms) {
             if (now - warp_requested_ms > BbscFollowArriveTimeoutMs) {
                 // Never waiting forever again (code review A3): the load went somewhere else.
                 warping = false;
@@ -5035,6 +5084,7 @@ void TickBbscFollowHost() {
             return; // arrived, let the map settle before placing the character
         }
         warping = false;
+        attempts = 0;
         const u64 player = GetLocalPlayerCharacter();
         const u64 vtable = ReadablePointer(player, 0x08) ? ReadValue<u64>(player, 0) : 0;
         const u64 warp = ReadablePointer(vtable, 0x600) ? ReadValue<u64>(vtable, 0x5F8) : 0;
@@ -5088,7 +5138,12 @@ void TickBbscFollowHost() {
     // The host's map when both were last in the same one: a different map later means the HOST
     // went somewhere. If only the guest walked off, the host's map is still this one.
     static u32 shared_host_map = 0;
-    if (!IsUsablePackedMap(here) || here == host.packed_map) {
+    // The host loaded the map we are both in again (Hunter's Mark): the characters of the quests move
+    // on a load, so without ours we kept seeing them where they were. A load of ours
+    // after the host's, or not long before it (everyone died: both load), already did it.
+    const bool host_reloaded = here == host.packed_map && host.load_from_ms != 0 &&
+                               host.load_from_ms > bbsc_world_load_ms.load() + BbscFollowBothLoadMs;
+    if (!IsUsablePackedMap(here) || (here == host.packed_map && !host_reloaded)) {
         mismatch_since_ms = 0;
         shared_host_map = host.packed_map;
         return; // same map as the host: nothing to follow
@@ -5096,8 +5151,9 @@ void TickBbscFollowHost() {
     // Report 2026-09-28: a loading screen every time the host walked into the next area. When the
     // host's map is loaded in our game too and the host did not get there by a load (lamp, death
     // reload), the host walked across - so do we, no reload.
-    const bool host_loaded_there = host.arrival_by_load && host.arrival_map == host.packed_map &&
-                                   now - host.arrival_ms < 90'000;
+    const bool host_loaded_there =
+        host_reloaded || (host.arrival_by_load && host.arrival_map == host.packed_map &&
+                          now - host.arrival_ms < 90'000);
     // The maps of one area (Cathedral Ward 0x18000000, Central Yharnam 0x18010000, ...) share one
     // coordinate frame and join without a load. Report 2026-09-27: border crossings near the
     // Central Yharnam lamp reloaded the guest. Report 2026-09-29: the guest walked from Cathedral
@@ -5196,6 +5252,7 @@ void TickBbscFollowHost() {
         ApplyBbscHostWorldFlags(host.packed_map, "before the follow load");
     }
     ApplyBbscHostTime("before the follow load");
+    ApplyBbscHostStory("before the follow load");
     ApplyBbscGuestLootView(host.packed_map, "before the follow load");
     if (host.packed_map == BbscDreamStateMap) {
         ApplyBbscHostDreamState("before the follow load");
@@ -5254,8 +5311,8 @@ void TickBbscFollowHost() {
 // written: the guest only compares it with its own to log which items it cannot see because its own
 // world has them taken (2026-09-26, "guest can't see items"). The guest writes them into its own table right before it
 // asks for the follow load and again when that load creates its character (0x0178D9C0 hook), which
-// is before the new map's events first run. Global groups (flags below 100000: story, NPC quests)
-// are left alone. Only the live table of the host's world changes: while a guest, the save is
+// is before the new map's events first run. The global groups with the story and the NPC quests: see "The
+// story in the host's world". Only the live table of the host's world changes: while a guest, the save is
 // written from the own-world snapshot (0x0156AA50, global+0x1592 == 0), as in vanilla co-op.
 constexpr u64 WorldFlagManPointerOffset = 0x0553B100;
 constexpr std::array<u32, 4> BbscWorldFlagKinds{1, 6, 7, 5};
@@ -5413,6 +5470,7 @@ constexpr s64 BbscWorldBlockFreshMs = 120'000; // other blocks: a turn takes a f
 BbscWorldSnapshot bbsc_dream_assembling; // guest: the host's Dream state being received
 BbscWorldSnapshot bbsc_dream_ready;      // guest: the newest complete one
 BbscWorldSnapshot bbsc_chalice_ready;    // guest: the host's altar record (version 3, one chunk)
+BbscWorldSnapshot bbsc_story_ready;      // guest: the host's story groups (version 4, one chunk)
 
 void ClearBbscHostWorldSnapshots() {
     std::scoped_lock lock{bbsc_world_mutex};
@@ -5422,6 +5480,7 @@ void ClearBbscHostWorldSnapshots() {
     bbsc_dream_assembling = {};
     bbsc_dream_ready = {};
     bbsc_chalice_ready = {};
+    bbsc_story_ready = {};
 }
 
 // Host side: one snapshot of `count` groups (group n = key_of(map, n)) in chunks of 8. Returns the
@@ -5467,6 +5526,36 @@ static_assert(BbscChaliceGroupCount <= BbscWorldChunkGroups);
 u32 BbscChaliceGroupKey(u32 /*map*/, size_t index) {
     return index < Chalice::RecordGroups ? Chalice::RecordViewKey + static_cast<u32>(index)
                                          : Chalice::PickGroupKey;
+}
+
+// ---- The story in the host's world (2026-12-30) -------------------------------------------------
+// The user: "quests neither of us had started gave no items or did not advance" and "to see what the
+// host sees I have to leave, load the area alone and join again". CONFIRMED in the event files: where an
+// NPC stands in its quest is one flag of its block in 1000-1809 (d.py: map events write 414 flags below
+// 100000), and the bosses' and story's global flags are 2100-3600. They belong to no map, so the host
+// never sent them and the own world journal never kept them: a guest saw the host's map with its own
+// NPCs, and its map events moved its own quests for good. Groups 1-3 hold those and nothing personal;
+// 2000-2099 and 3000-3199 are left alone (the engine's and the Chalice Dungeons' own state).
+// The host now sends them every second (version 4; older builds drop it). A guest gets all of them at a
+// load, before the map's events run; while playing only the NPCs' (group 1 and the map's kind 7) change,
+// never a boss's: a boss flag written live paid the guest for a boss it had not fought (see "Every area").
+constexpr std::array<u32, 3> BbscStoryKeys{1, 2, 3};
+constexpr u32 BbscQuestKey = 1;
+constexpr u32 BbscOwnStoryKey = 0xFFFF0000; // + the group's key: our own copy in the own world journal
+
+// `from`'s story flags of group `key` into `to`; the other flags of the group stay as they are.
+void CopyBbscStoryFlags(u32 key, const u8* from, u8* to) {
+    for (u32 bit = 0; bit < BbscWorldGroupBytes * 8; ++bit) {
+        if ((key == 2 && bit < 100) || (key == 3 && bit < 200)) {
+            continue;
+        }
+        const u8 mask = static_cast<u8>(0x80u >> (bit % 8));
+        to[bit / 8] = static_cast<u8>((to[bit / 8] & ~mask) | (from[bit / 8] & mask));
+    }
+}
+
+u32 BbscStoryGroupKey(u32 /*map*/, size_t index) {
+    return BbscStoryKeys[index];
 }
 
 // Host side: send the flags of the block we stand in to the guest(s), once a second.
@@ -5558,6 +5647,8 @@ void TickBbscWorldFlagsBroadcast() {
     u64 present = 0;
     const u32 sent = SendBbscFlagSnapshot(1, map, snapshot, BbscWorldGroupCount,
                                           BbscWorldGroupKey, present);
+    u64 story_present = 0;
+    SendBbscFlagSnapshot(4, map, snapshot, BbscStoryKeys.size(), BbscStoryGroupKey, story_present);
     u64 dream_present = 0;
     const bool dream = map == BbscDreamStateMap && BbscDreamEnabled();
     if (dream) {
@@ -5603,6 +5694,16 @@ bool BbscHostBlockSnapshot(u32 packed_map, BbscWorldSnapshot& out) {
 }
 
 s32 bbsc_chalice_altar = -1; // guest: the altar of ours that holds the host's dungeon, game thread only
+
+// Flags of a map's kind 7 that say something about one player: never taken from the host nor sent to the others.
+// The nine of the second line are the blood that Arianna, Adella and the doctor give: "give it now" (event 9100) and "I gave
+// you some, come back later", off again on a load (2026-12-31: the guest took Arianna's and she told the host
+// "not so soon").
+constexpr std::array<u32, 21> BbscOwnPlayerFlags{
+    72400513, 72410392, 72410393, 72800310, 73500338, 73500410, 73600318,
+    72400489, 72400398, 72410310, 72410359, 72400499, 72400498, 72400394, 72410301, 72410311,
+    72500329, 72500330, 72500331, 72500337, 72500339, // near the queen of Cainhurst, kneeling, swearing
+};
 
 // Guest side: puts the host's flags for that map into our live table. Game thread.
 bool ApplyBbscHostWorldFlags(u32 packed_map, std::string_view why) {
@@ -5665,6 +5766,11 @@ bool ApplyBbscHostWorldFlags(u32 packed_map, std::string_view why) {
             std::memcpy(live, snap.groups[i].data(), BbscWorldGroupBytes);
             if (snap.map == BbscDreamStateMap) {
                 keep_own_dream_messengers(key, before.data(), live);
+            }
+            for (const u32 flag : BbscOwnPlayerFlags) {
+                if (flag / 1000 == key) {
+                    live[flag % 1000 / 8] &= static_cast<u8>(~(0x80u >> (flag % 1000 % 8)));
+                }
             }
             ++written;
         }
@@ -5901,6 +6007,7 @@ void ApplyBbscHostDreamState(std::string_view why) {
         return;
     }
     KeepBbscOwnTimeBits(); // group 9 holds the night: ours goes home, whatever the Dream does
+    KeepBbscOwnStory();
     size_t written = 0;
     size_t changed_bytes = 0;
     size_t shop_bits = 0;
@@ -6022,6 +6129,7 @@ void ApplyBbscHostWorldFlagsAtLoad() {
     if (map == BbscDreamStateMap) {
         ApplyBbscHostDreamState("load created the character");
     }
+    ApplyBbscHostStory("load created the character"); // after the Dream's older copy of groups 1 and 2
 }
 
 // The character being played (also used by shared progress on disk, below).
@@ -6190,7 +6298,8 @@ std::filesystem::path BbscOwnWorldPath(const BbscSaveSlot& slot) {
 bool BbscIsMapFlagGroup(u32 key) {
     const u32 kind = key / 10'000;
     const u32 area = (key % 10'000) / 100;
-    return (kind == 1 || kind == 5 || kind == 6 || kind == 7) && area >= 21 && area <= 99;
+    return ((kind == 1 || kind == 5 || kind == 6 || kind == 7) && area >= 21 && area <= 99) ||
+           (kind == 5 && area == 0); // 5000xxxx: the items characters give once (see "Guest loot view")
 }
 
 // The current altar's view (1290x...) under the key of the altar behind it: once the host's dungeon is
@@ -6253,8 +6362,58 @@ const char* BbscTimeName(s32 bits) {
     return "none yet";
 }
 
+// ---- Umbilical Cords eaten in the host's world (2026-12-31) --------------------------------------
+// CONFIRMED (common.emevd, two games): eating cord 4320 + n puts effect 4685 + n on the player; event 9905 + n
+// then adds one to the counter 9901-9904 and stays on, and three of them set 9900, which decides the ending. The
+// game sends that to the whole session, so the host got a cord it had not eaten, and at home the guest's own was
+// gone. Each player's cords are their own: a guest's events never see the effect (BbscCordEffectHook), and what it
+// eats goes to the journal: byte 0 = the cords eaten (bit n), byte 1 = 1 when kept. Group 9: 9900-9903 are the low
+// half of byte 112, 9904-9908 the high bits of byte 113.
+constexpr u32 BbscOwnCordsKey = 0xFFFF9900;
+constexpr u32 BbscCordEffect = 4685;
+constexpr size_t BbscCordByte = 112;
+
+void KeepBbscOwnCords() {
+    const u64 storage = BbscFlagGroupStorage(BbscTimeGroupKey);
+    if (storage == 0 || bbsc_own_world.contains(BbscOwnCordsKey)) {
+        return;
+    }
+    auto& own = bbsc_own_world[BbscOwnCordsKey];
+    own = {};
+    for (u32 n = 0; n < 4; ++n) {
+        own[0] |= (ReadValue<u8>(storage, BbscCordByte + 1) & (0x40u >> n)) != 0 ? 1u << n : 0u;
+    }
+    own[1] = 1;
+    bbsc_own_world_dirty = true;
+}
+
+// At home: exactly the cords we ate, here or there.
+void RestoreBbscOwnCords() {
+    const auto own = bbsc_own_world.find(BbscOwnCordsKey);
+    const u64 storage = BbscFlagGroupStorage(BbscTimeGroupKey);
+    if (own == bbsc_own_world.end() || own->second[1] != 1 || storage == 0) {
+        return;
+    }
+    const u32 eaten = own->second[0] & 0xFu;
+    const u32 count = std::popcount(eaten);
+    u32 low = (count >= 3 ? 0x08u : 0u) | (count >> 1); // 9900; the counter's upper three bits
+    u32 high = (count & 1) << 7;                        // its last bit (9904)
+    for (u32 n = 0; n < 4; ++n) {
+        high |= (eaten & (1u << n)) != 0 ? 0x40u >> n : 0u;
+    }
+    WriteValue<u8>(storage, BbscCordByte,
+                   static_cast<u8>((ReadValue<u8>(storage, BbscCordByte) & 0xF0) | low));
+    WriteValue<u8>(storage, BbscCordByte + 1,
+                   static_cast<u8>((ReadValue<u8>(storage, BbscCordByte + 1) & 0x07) | high));
+    if (count != 0) {
+        LOG_INFO(Debug, "BBSC story: {} umbilical cord(s) eaten in our own world", count);
+        BBSC_TIMELINE("WORLD", "{} umbilical cord(s) eaten in our own world", count);
+    }
+}
+
 // Our own night into the journal, the first time it is about to change while away. Game thread.
 void KeepBbscOwnTimeBits() {
+    KeepBbscOwnCords();
     if (bbsc_own_world.contains(BbscOwnTimeKey)) {
         return;
     }
@@ -6339,6 +6498,7 @@ void CaptureBbscOwnWorldBeforeJoin() {
              "{} item(s) taken in our own world",
              kept, visited, items);
     KeepBbscOwnTimeBits();
+    KeepBbscOwnStory();
     WriteBbscOwnWorldFile();
 }
 
@@ -6415,8 +6575,15 @@ bool LoadBbscOwnWorldFile(const BbscSaveSlot& slot) {
     return !bbsc_own_world.empty();
 }
 
+// New Game+ together (Shared progress on, 2026-12-31), game thread: 0 no, 1 our ending film is over, 2 our own world
+// is back and the game resets it: awake in the clinic we go back to the host; 3 while it is put back. See TickBbscNewGamePlus.
+s32 bbsc_new_game_stage = 0;
+
 // Home: true when we are in our own world, not joining or a guest, with the flag table there.
 bool BbscHomeForOwnWorld() {
+    if (bbsc_new_game_stage == 3) {
+        return ReadValue<u64>(image_base + WorldFlagManPointerOffset, 0) != 0; // leaving for it: StepBbscNewGamePlus
+    }
     const s32 state = GetSessionState();
     const u64 global = GetGlobalState();
     return state != 4 && state != 6 && ReadablePointer(global, 0x1598) &&
@@ -6627,6 +6794,499 @@ bool ReloadBbscGuestIntoHostChalice(u64 global) {
     return RequestBbscSessionWarp(global, to, "chalice join");
 }
 
+// Our own story into the journal, before the host's is written the first time. Game thread.
+void KeepBbscOwnStory() {
+    for (const u32 key : BbscStoryKeys) {
+        const u64 storage = BbscFlagGroupStorage(key);
+        if (storage != 0 && !bbsc_own_world.contains(BbscOwnStoryKey + key)) {
+            std::memcpy(bbsc_own_world[BbscOwnStoryKey + key].data(),
+                        reinterpret_cast<const void*>(storage), BbscWorldGroupBytes);
+            bbsc_own_world_dirty = true;
+        }
+    }
+}
+
+// " +1021 -1020": the flags of group `key` that go on and off from `before` to `after` (the first 24).
+std::string BbscFlagDiffText(u32 key, const u8* before, const u8* after) {
+    std::string text;
+    size_t shown = 0;
+    for (u32 bit = 0; bit < BbscWorldGroupBytes * 8; ++bit) {
+        const u8 mask = static_cast<u8>(0x80u >> (bit % 8));
+        if (((before[bit / 8] ^ after[bit / 8]) & mask) == 0) {
+            continue;
+        }
+        if (++shown > 24) {
+            return text + " ...";
+        }
+        text += fmt::format(" {}{}", (after[bit / 8] & mask) != 0 ? '+' : '-', key * 1000 + bit);
+    }
+    return text;
+}
+
+// The host's newest story, or false: not a guest in its world, or nothing recent from it.
+bool BbscHostStory(BbscWorldSnapshot& out) {
+    const u64 global = GetGlobalState();
+    if (!BbscWorldSyncEnabled() || image_base == 0 || GetSessionState() != 6 ||
+        !ReadablePointer(global, 0x1598) || ReadValue<u8>(global, 0x1592) != 0) {
+        return false;
+    }
+    std::scoped_lock lock{bbsc_world_mutex};
+    out = bbsc_story_ready;
+    return out.complete_ms != 0 && SteadyNowMs() - out.complete_ms < BbscWorldFlagsFreshMs;
+}
+
+// A load into the host's world: all of its story, before the map's events run. Game thread.
+void ApplyBbscHostStory(std::string_view why) {
+    BbscWorldSnapshot host;
+    if (!BbscHostStory(host)) {
+        return;
+    }
+    KeepBbscOwnStory();
+    for (size_t i = 0; i < BbscStoryKeys.size(); ++i) {
+        const u64 storage = BbscFlagGroupStorage(BbscStoryKeys[i]);
+        if (storage == 0 || (host.present & (u64{1} << i)) == 0) {
+            continue;
+        }
+        auto* live = reinterpret_cast<u8*>(storage);
+        std::array<u8, BbscWorldGroupBytes> next{};
+        std::memcpy(next.data(), live, BbscWorldGroupBytes);
+        CopyBbscStoryFlags(BbscStoryKeys[i], host.groups[i].data(), next.data());
+        const std::string changed = BbscFlagDiffText(BbscStoryKeys[i], live, next.data());
+        std::memcpy(live, next.data(), BbscWorldGroupBytes);
+        if (!changed.empty()) {
+            LOG_INFO(Debug, "BBSC story ({}): the host's quests and story are in:{}", why, changed);
+        }
+    }
+    WriteBbscOwnWorldFile();
+}
+
+// The quest steps taken by coming near: the event waits for "the world's owner is in this area", so each game
+// waited for its own player and the second one there no longer had the state the event starts from (Eileen
+// outside the chapel stayed hidden for it). A step taken in one game makes the other's own event go on.
+struct BbscQuestStep {
+    s64 event;
+    u32 from; // 0: any other state of the block
+    u32 to;
+    u32 block_first;
+    u32 block_last;
+};
+// The later ones: not only coming near, also hitting an NPC (3[23] and 4[1] with "10000", our own player).
+constexpr std::array<BbscQuestStep, 12> BbscQuestSteps{{
+    {12400651, 1360, 1362, 1360, 1379},
+    {12400652, 1361, 1363, 1360, 1379},
+    {12300700, 0, 1320, 1320, 1325},
+    {12300701, 0, 1321, 1320, 1325},
+    {12300702, 0, 1322, 1320, 1325},
+    {12300703, 0, 1323, 1320, 1325},                                  // Djura hit
+    {12410653, 0, 1143, 1140, 1159}, {12410654, 0, 1144, 1140, 1159}, // the false doctor's clinic
+    {12410655, 0, 1145, 1140, 1159}, {12410677, 1146, 1149, 1140, 1159},
+    {13200108, 0, 1430, 1420, 1437}, // Patches the Spider hit
+    {13400943, 0, 1670, 1670, 1689}, // Ludwig's head hit
+}};
+
+// What our own player does and the event writes down in a helper flag of the map (kind 7), read in full
+// 2026-12-31: three hits on an NPC, a refugee attacked, an NPC killed from behind. Each game only watches its
+// own player, so these run on a guest too and the flag goes to the host (BbscSetFlagHook).
+constexpr std::array<s64, 18> BbscActionGuestEvents{
+    12400592, 12400630, 12400800, 12400904, 12410676, 12410710, 12410734, 12700904, 13400910, 13500910, 13500994,
+    12400625, 12400627, 12700722, 12700723, // the beggar hit, or come near in his last state: he turns
+    12700710,                               // the first to reach the Forbidden Woods
+    12500052,                               // Alfred hit three times in Cainhurst
+    13500948,                               // Lady Maria touched
+};
+// The same, but the flag is each player's own: standing in a place the NPC talks about, kneeling for the blood
+// of the three who give it. They run on a guest and its flags (BbscOwnPlayerFlags) stay its own.
+constexpr std::array<s64, 8> BbscOwnFlagGuestEvents{
+    12400840, 12410748, 12410750, 12410850, 12800906, 13500942, 13500998, 13600944,
+};
+std::array<std::atomic<s64>, BbscQuestSteps.size()> bbsc_quest_step_force_until{};
+// Cainhurst: the world's owner up on the roof with the Crown of Illusions on, and the scene shows the queen's
+// castle. It is allowed on a guest, and whoever wears the crown, it goes on by itself in the game of each player up
+// there. For one who is somewhere else its first instruction after the wait (flag 9180, "scene on") tells the others.
+constexpr u32 BbscCrownEvent = 12500810;
+std::atomic<s64> bbsc_crown_force_until{0};
+std::atomic<bool> bbsc_crown_forced{false};
+std::atomic<s64> bbsc_crown_seen_ms{0}; // our own copy went on (0 = never)
+
+bool BbscEventFlag(u32 flag); // SprjEventFlagMan read, see the Hunter's Dream section
+
+// ---- What each player does in the quests ----
+// A guest's talk wrote its flags in the guest's game only, and the host's flags took them back a second
+// later: the quest stood still; and a gift went only to the one who talked. Each player now sends the flags
+// its dialogues write (kind 7, the NPCs' own; the gifts' and the gestures'; the dialogues write no quest
+// state), and the guest each step it takes by coming near (BbscQuestSteps). Every game applies them once:
+// the host's events carry the quest on for everybody, and everybody gets the gift. Version 5 of
+// SignalingBbscWorldFlags: group_count entries in groups[0]. Sent once a second for BbscGuestStorySendMs.
+struct BbscGuestStoryEntry {
+    u32 id;    // tells the resends of one change apart from the next change
+    u32 flag;  // the flag, or the event of the step
+    u32 value; // 0 / 1, or 2: a step
+};
+constexpr s64 BbscGuestStorySendMs = 6'000;
+constexpr s64 BbscGuestStoryHoldMs = 8'000; // our own change is not taken back while the host's answer travels
+constexpr size_t BbscGuestStoryMax = BbscWorldGroupBytes / sizeof(BbscGuestStoryEntry);
+std::mutex bbsc_guest_story_mutex;
+std::vector<std::pair<BbscGuestStoryEntry, s64>> bbsc_guest_story_out; // with the time it was made
+std::vector<BbscGuestStoryEntry> bbsc_guest_story_in;
+std::map<u32, s64> bbsc_guest_story_hold; // flag -> not taken back until
+
+void LearnBbscGesture(u32 flag); // see "NPC gestures"
+bool BbscGuestInHostWorld();
+bool BbscGestureGivenBy(u32 flag);
+
+// The flags of a dialogue that are everybody's. Not the Dream's and the dungeons': each player's own.
+bool BbscSharedTalkFlag(u32 flag) {
+    const u32 area = (flag / 100'000) % 100;
+    return (flag / 10'000'000 == 7 && flag != 70000007 && area != 21 && area != 29 &&
+            std::ranges::find(BbscOwnPlayerFlags, flag) == BbscOwnPlayerFlags.end()) ||
+           (flag >= 9042 && flag <= 9104) || BbscGestureGivenBy(flag) ||
+           flag == 9432 || // a refugee of the chapel was killed by a player
+           flag == 9467 || flag == 12405155 || flag == 12705551 || flag == 13500947; // the end of BbscActionGuestEvents
+}
+
+// Game thread, or a hook on it.
+void QueueBbscGuestStory(u32 flag, u32 value) {
+    if (value != 2 && !BbscSharedTalkFlag(flag)) {
+        return;
+    }
+    static u32 next_id = static_cast<u32>(std::random_device{}());
+    const s64 now = SteadyNowMs();
+    std::scoped_lock lock{bbsc_guest_story_mutex};
+    std::erase_if(bbsc_guest_story_out, [flag](const auto& e) { return e.first.flag == flag; });
+    if (bbsc_guest_story_out.size() >= BbscGuestStoryMax) {
+        bbsc_guest_story_out.erase(bbsc_guest_story_out.begin());
+    }
+    bbsc_guest_story_out.push_back({{next_id++, flag, value}, now});
+    if (value != 2) {
+        bbsc_guest_story_hold[flag] = now + BbscGuestStoryHoldMs;
+    }
+    LOG_INFO(Debug, "BBSC story: sent to the others: {} {}{}", value == 2 ? "step" : "flag", flag,
+             value == 2 ? "" : value != 0 ? " on" : " off");
+}
+
+void SendBbscGuestStory() {
+    static s64 last_ms = 0;
+    const s64 now = SteadyNowMs();
+    if (now - last_ms < 1'000) {
+        return;
+    }
+    Libraries::Np::NpSignaling::SignalingBbscWorldFlags packet{};
+    {
+        std::scoped_lock lock{bbsc_guest_story_mutex};
+        std::erase_if(bbsc_guest_story_out,
+                      [now](const auto& e) { return now - e.second > BbscGuestStorySendMs; });
+        std::erase_if(bbsc_guest_story_hold, [now](const auto& h) { return h.second < now; });
+        for (const auto& [entry, made] : bbsc_guest_story_out) {
+            std::memcpy(packet.groups[0] + packet.group_count++ * sizeof(entry), &entry, sizeof(entry));
+        }
+    }
+    if (packet.group_count == 0) {
+        return;
+    }
+    last_ms = now;
+    packet.version = 5;
+    packet.chunk_count = 1;
+    packet.packed_map = GetCurrentPackedMap();
+    Libraries::Np::NpSignaling::Helpers::SendBbscWorldFlagsToPeers(&packet, sizeof(packet));
+}
+
+// Game thread.
+void ApplyBbscGuestStory() {
+    static std::deque<u32> done; // ids already applied
+    const u64 global = GetGlobalState();
+    const bool host = GetSessionState() == 3 && ReadablePointer(global, 0x1598) &&
+                      ReadValue<u8>(global, 0x1592) != 0;
+    if ((!host && !BbscGuestInHostWorld()) || ReadValue<u8>(global, 0x08) != 0 || ReadValue<u64>(image_base + 0x0553B0D8, 0) == 0) {
+        return; // kept for after the load
+    }
+    std::vector<BbscGuestStoryEntry> entries;
+    {
+        std::scoped_lock lock{bbsc_guest_story_mutex};
+        entries.swap(bbsc_guest_story_in);
+    }
+    for (const auto& entry : entries) {
+        if (std::ranges::find(done, entry.id) != done.end()) {
+            continue;
+        }
+        done.push_back(entry.id);
+        if (done.size() > 256) {
+            done.pop_front();
+        }
+        if (entry.value == 2 && entry.flag == BbscCrownEvent) {
+            if (bbsc_crown_seen_ms != 0 && SteadyNowMs() - bbsc_crown_seen_ms < 60'000) {
+                continue; // ours went on by itself
+            }
+            if (BbscMapArea(GetCurrentPackedMap()) == 25) {
+                bbsc_crown_force_until = SteadyNowMs() + 3'000;
+            } else if (host) { // our own copy of the event is not loaded: only its result
+                using SetEventFlag = u64 PS4_SYSV_ABI (*)(u64 unused, u32 flag, u8 value);
+                reinterpret_cast<SetEventFlag>(image_base + 0x0132E5A0)(0, BbscCrownEvent, 1);
+            }
+            continue;
+        }
+        if (entry.value == 2 && !host) {
+            continue; // the host's own answer brings it
+        }
+        if (entry.value == 2) {
+            for (size_t i = 0; i < BbscQuestSteps.size(); ++i) {
+                if (BbscQuestSteps[i].event == entry.flag && !BbscEventFlag(BbscQuestSteps[i].to)) {
+                    bbsc_quest_step_force_until[i] = SteadyNowMs() + 3'000;
+                }
+            }
+            continue;
+        }
+        if (!BbscSharedTalkFlag(entry.flag) || entry.value > 1) {
+            continue;
+        }
+        if (BbscGestureGivenBy(entry.flag)) {
+            LearnBbscGesture(entry.flag);
+            continue;
+        }
+        if (!host) {
+            std::scoped_lock lock{bbsc_guest_story_mutex};
+            bbsc_guest_story_hold[entry.flag] = SteadyNowMs() + BbscGuestStoryHoldMs;
+        }
+        using SetEventFlag = u64 PS4_SYSV_ABI (*)(u64 unused, u32 flag, u8 value);
+        reinterpret_cast<SetEventFlag>(image_base + 0x0132E5A0)(0, entry.flag, static_cast<u8>(entry.value));
+        LOG_INFO(Debug, "BBSC story: another player's talk set flag {} to {}", entry.flag, entry.value);
+        BBSC_TIMELINE("WORLD", "another player's talk set flag {} to {}", entry.flag, entry.value);
+    }
+}
+
+// Guest side: the steps taken here since the last call, and the ones the host took. Game thread.
+void TickBbscQuestSteps(const u8* host_quests) {
+    static std::array<bool, BbscQuestSteps.size()> was{};
+    static std::array<s64, BbscQuestSteps.size()> host_since{};
+    const s64 now = SteadyNowMs();
+    for (size_t i = 0; i < BbscQuestSteps.size(); ++i) {
+        const auto& step = BbscQuestSteps[i];
+        const u32 bit = step.to % 1000;
+        const bool here = BbscEventFlag(step.to);
+        const bool host = (host_quests[bit / 8] & (0x80u >> (bit % 8))) != 0;
+        const bool start = step.from == 0 || BbscEventFlag(step.from);
+        bool hold = false;
+        if (here && !std::exchange(was[i], here) && !host) {
+            QueueBbscGuestStory(static_cast<u32>(step.event), 2);
+            hold = true;
+        } else if (host && !here && start) {
+            if (host_since[i] == 0) {
+                host_since[i] = now;
+                bbsc_quest_step_force_until[i] = now + 3'000;
+                hold = true;
+            }
+        } else if (!host) {
+            host_since[i] = 0;
+        }
+        was[i] = here;
+        if (hold) {
+            std::scoped_lock lock{bbsc_guest_story_mutex};
+            for (u32 flag = step.block_first; flag <= step.block_last; ++flag) {
+                bbsc_guest_story_hold[flag] = now + (host ? 3'000 : BbscGuestStoryHoldMs);
+            }
+        }
+    }
+}
+
+// While playing in the host's world: the NPCs' flags as the host has them. Our own copy of an event may
+// be a moment ahead of the host's, so only a difference that two snapshots in a row show is written.
+void TickBbscHostStory() {
+    static std::map<u32, std::array<u8, BbscWorldGroupBytes>> seen; // differences of the last snapshot
+    static u32 last_snapshot = 0;
+    static u32 last_map = 0;
+    const u64 global = GetGlobalState();
+    BbscWorldSnapshot host;
+    if (!ReadablePointer(global, 0x10) || ReadValue<u8>(global, 0x08) != 0 || !BbscHostStory(host)) {
+        seen.clear();
+        return;
+    }
+    if ((host.present & 1) != 0) {
+        TickBbscQuestSteps(host.groups[0].data());
+    }
+    if (host.snapshot == last_snapshot) {
+        return;
+    }
+    last_snapshot = host.snapshot;
+    const u32 map = GetCurrentPackedMap();
+    if (std::exchange(last_map, map) != map) {
+        seen.clear();
+    }
+    KeepBbscOwnStory();
+    const auto follow = [&](u32 key, const std::array<u8, BbscWorldGroupBytes>& want) {
+        const u64 storage = BbscFlagGroupStorage(key);
+        if (storage == 0) {
+            return;
+        }
+        if (key != BbscQuestKey) {
+            KeepBbscOwnWorldGroup(key, reinterpret_cast<const u8*>(storage));
+        }
+        auto* live = reinterpret_cast<u8*>(storage);
+        std::array<u8, BbscWorldGroupBytes> next{};
+        std::memcpy(next.data(), live, BbscWorldGroupBytes);
+        auto& before = seen[key];
+        std::array<u8, BbscWorldGroupBytes> held{};
+        for (const u32 flag : BbscOwnPlayerFlags) {
+            if (flag / 1000 == key) {
+                held[flag % 1000 / 8] |= static_cast<u8>(0x80u >> (flag % 1000 % 8));
+            }
+        }
+        {
+            std::scoped_lock lock{bbsc_guest_story_mutex};
+            for (const auto& [flag, until] : bbsc_guest_story_hold) {
+                if (flag / 1000 == key && until > SteadyNowMs()) {
+                    held[flag % 1000 / 8] |= static_cast<u8>(0x80u >> (flag % 1000 % 8));
+                }
+            }
+        }
+        for (size_t b = 0; b < BbscWorldGroupBytes; ++b) {
+            const u8 differs = static_cast<u8>((live[b] ^ want[b]) & ~held[b]);
+            next[b] = static_cast<u8>(live[b] ^ (differs & before[b]));
+            before[b] = static_cast<u8>(differs & ~before[b]);
+        }
+        const std::string changed = BbscFlagDiffText(key, live, next.data());
+        if (!changed.empty()) {
+            std::memcpy(live, next.data(), BbscWorldGroupBytes);
+            LOG_INFO(Debug, "BBSC story: the host's NPCs changed, followed here:{}", changed);
+            BBSC_TIMELINE("WORLD", "the host's NPCs changed, followed here:{}", changed);
+        }
+    };
+    if ((host.present & 1) != 0) {
+        follow(BbscQuestKey, host.groups[0]);
+    }
+    // The map's kind 7. Not the Dream's (each player talks to the Doll and the messengers there) and not
+    // a Chalice Dungeon's. The host sends its own block every second, the others in turn.
+    BbscWorldSnapshot block;
+    if (map != BbscDreamStateMap && !IsBbscChaliceMap(map) && BbscHostBlockSnapshot(map, block) &&
+        SteadyNowMs() - block.complete_ms < 3'000) {
+        for (size_t i = 20; i < 30; ++i) {
+            if ((block.present & (u64{1} << i)) != 0) {
+                follow(BbscWorldGroupKey(map, i), block.groups[i]);
+            }
+        }
+    }
+    WriteBbscOwnWorldFile();
+}
+
+// Insight for a discovery, a boss seen for the first time or a boss beaten (2026-12-31: the host went 83 -> 86
+// on meeting an NPC, the guest stayed at 83). The game gives it with event 9350(points), which puts SpEffect
+// 4680 (+1) on the player that many times, and which ends at once on a guest (1003[6], client). What a player
+// walks up to works in each one's own copy, see BbscStartEventHook. The bosses' events reach 9350 on the
+// world's owner only and can't run on a guest too (the "first seen" ones start the fight), but each turns on its
+// own flag when it is done, and those flags come from the host: when one goes on there, the guest gets the same
+// points. Not those it has already found in its own world. Read off the event files: {event, points}.
+constexpr std::array<std::array<u32, 2>, 48> BbscInsightEvents{{
+    {12101800, 3}, {12101850, 5}, {12101852, 5}, {12201800, 2}, {12201802, 1}, {12301800, 2},
+    {12301802, 1}, {12301700, 3}, {12301702, 1}, {12401800, 3}, {12401802, 1},
+    {12411700, 3}, {12411702, 1}, {12411800, 2}, {12411802, 1}, {12421800, 3},
+    {12421802, 3}, {12421700, 2}, {12501800, 3}, {12501802, 1}, {12601800, 3}, {12601802, 3},
+    {12601850, 2}, {12601852, 2}, {12701800, 2}, {12801800, 3}, {12801802, 1}, {13201800, 2},
+    {13200950, 2}, {13301800, 3}, {13301802, 3}, {13401000, 2}, {13401800, 3},
+    {13401801, 1}, {13401850, 3}, {13501800, 3}, {13501850, 2},
+    {13501851, 2}, {13601800, 5}, {13601801, 5}, {13601803, 3},
+    // places found: these end at once on a guest (1003[6])
+    {12110990, 2}, {12410995, 1}, {12500001, 2}, {12500018, 3}, {12500090, 2}, {12600990, 3}, {13300990, 2},
+}};
+
+std::atomic<u32> bbsc_guest_insight_owed{0};
+// Those already paid in this world: some of these events do run to their end on a guest (Micolash's), and
+// both ways paid (83 -> 87, the host 83 -> 85).
+std::array<std::atomic<bool>, BbscInsightEvents.size()> bbsc_insight_paid{};
+
+// See "Umbilical Cords eaten in the host's world". Every frame: the effect is short.
+void TickBbscGuestCords() {
+    if (!BbscWorldSyncEnabled() || !BbscGuestInHostWorld()) {
+        return;
+    }
+    const auto own = bbsc_own_world.find(BbscOwnCordsKey);
+    const u64 player = GetLocalPlayerCharacter();
+    const u64 effects = ReadablePointer(player, 0x1D0) ? ReadValue<u64>(player, 0x1C8) : 0;
+    if (own == bbsc_own_world.end() || !ReadablePointer(effects, 0x10)) {
+        return;
+    }
+    u64 entry = ReadValue<u64>(effects, 0x08);
+    for (int guard = 0; ReadablePointer(entry, 0x60) && guard < 256; ++guard) {
+        const u32 cord = ReadValue<u32>(entry, 0x40) - BbscCordEffect;
+        if (cord < 4 && (own->second[0] & (1u << cord)) == 0) {
+            own->second[0] |= static_cast<u8>(1u << cord);
+            bbsc_own_world_dirty = true;
+            WriteBbscOwnWorldFile();
+            LOG_INFO(Debug, "BBSC story: umbilical cord {} eaten here counts in our own world ({} so far)",
+                     4320 + cord, std::popcount(own->second[0]));
+            BBSC_TIMELINE("WORLD", "umbilical cord {} eaten here counts in our own world ({} so far)",
+                          4320 + cord, std::popcount(own->second[0]));
+        }
+        entry = ReadValue<u64>(entry, 0x58);
+    }
+}
+
+// The condition "character has special effect" (0x017AE0D0; RDI = the condition: +0x2C character, +0x30 effect).
+u8 bbsc_cord_effect_skip = 0;
+void PS4_SYSV_ABI BbscCordEffectHook(u64 /*tag*/, const GuestRegisterSnapshot* registers) {
+    bbsc_cord_effect_skip = registers != nullptr && ReadablePointer(registers->rdi, 0x34) &&
+                                    ReadValue<u32>(registers->rdi, 0x30) - BbscCordEffect < 4 &&
+                                    ReadValue<s32>(registers->rdi, 0x2C) == 10000 && BbscWorldSyncEnabled() &&
+                                    BbscGuestInHostWorld()
+                                ? 1
+                                : 0;
+}
+
+void TickBbscGuestInsight() {
+    static std::array<s8, BbscInsightEvents.size()> seen{}; // the host's flag: 0 not known, 1 off, 2 on
+    static s64 last_ms = 0;
+    const u64 global = GetGlobalState();
+    const u64 character = GetLocalPlayerCharacter();
+    if (!BbscWorldSyncEnabled() || !BbscGuestInHostWorld()) {
+        seen.fill(0);
+        std::ranges::fill(bbsc_insight_paid, false);
+        bbsc_guest_insight_owed = 0;
+        return;
+    }
+    if (SteadyNowMs() - last_ms < 350 || ReadValue<u8>(global, 0x08) != 0 ||
+        !ReadablePointer(character, 8)) {
+        return;
+    }
+    last_ms = SteadyNowMs();
+    // Of two at the same moment the game pays one: both start event 9350 in slot 0 (the queen's room at Cainhurst,
+    // 2 and 3: the host got 3, the guest 5).
+    u32 owed = 0;
+    for (size_t i = 0; i < BbscInsightEvents.size(); ++i) {
+        const auto [event, points] = BbscInsightEvents[i];
+        const u32 key = event / 1000;
+        const u32 map = ((key / 100 % 100) << 24) | ((key / 10 % 10) << 16);
+        const size_t byte = event % 1000 / 8;
+        const u8 bit = static_cast<u8>(0x80u >> (event % 1000 % 8));
+        s8 now = 0;
+        {
+            std::scoped_lock lock{bbsc_world_mutex};
+            const auto block = bbsc_world_blocks.find(map);
+            const size_t group = key % 10; // kind 1 comes first
+            if (block != bbsc_world_blocks.end() && block->second.complete_ms != 0 &&
+                (block->second.present & (u64{1} << group)) != 0) {
+                now = (block->second.groups[group][byte] & bit) != 0 ? 2 : 1;
+            }
+        }
+        if (now == 0 || std::exchange(seen[i], now) != 1 || now != 2) {
+            continue;
+        }
+        const auto own = bbsc_own_world.find(key);
+        const bool had = (own != bbsc_own_world.end() && (own->second[byte] & bit) != 0) ||
+                         bbsc_insight_paid[i].exchange(true);
+        LOG_INFO(Debug, "BBSC story: the host's event {} gives {} Insight{}", event, points,
+                 had ? " - ours already had it" : ", the guest too");
+        owed = had ? owed : std::max(owed, points);
+    }
+    bbsc_guest_insight_owed += owed;
+    const u64 vtable = ReadValue<u64>(character, 0);
+    if (bbsc_guest_insight_owed != 0 && ReadablePointer(vtable, 0x3F8)) {
+        --bbsc_guest_insight_owed; // one at a time: a second one while the first lasts is lost
+        // As the event instruction 2004[8] does it (0x017BAB93): character->vtable[0x3F0].
+        using AddEffect = void PS4_SYSV_ABI (*)(u64 character, s32 effect, u64 source, s32, s32, s32, float,
+                                                float, float, float, float, s32);
+        const float f = ReadValue<float>(image_base + 0x04927260, 0);
+        reinterpret_cast<AddEffect>(ReadValue<u64>(vtable, 0x3F0))(character, 4680, character, 0, 0, 0, f, f, f,
+                                                                   f, f, 0);
+    }
+}
+
 // Our own groups back into the live table. Returns the groups written (0 = nothing kept).
 size_t RestoreBbscOwnWorld(std::string_view why) {
     if (bbsc_own_world.empty() || image_base == 0 || !BbscHomeForOwnWorld()) {
@@ -6640,8 +7300,9 @@ size_t RestoreBbscOwnWorld(std::string_view why) {
     size_t bits = 0;
     size_t missing = 0;
     for (const auto& [key, own] : bbsc_own_world) {
-        if (key == BbscOwnTimeKey || key == BbscOwnPickKey) {
-            continue; // our own night: put back below, after every real group
+        if (key == BbscOwnTimeKey || key == BbscOwnCordsKey || key == BbscOwnPickKey ||
+            (key & 0xFFFF0000) == BbscOwnStoryKey) {
+            continue; // our own night and story: put back below, after every real group
         }
         const u64 storage = BbscFlagGroupStorage(key);
         if (storage == 0) {
@@ -6674,6 +7335,35 @@ size_t RestoreBbscOwnWorld(std::string_view why) {
     BBSC_TIMELINE("WORLD", "own world ({}): {} flag group(s) of our own world put back ({} flags differed "
              "from the host's, {} groups not in the table)",
              why, restored, bits, missing);
+    // "The game was just finished" (6604) makes event 50 take every story item away at the next load, and 21-23 start
+    // New Game+. In our own world they are never left on; coming home with them, they are the host's.
+    for (const u32 flag : {6604u, 21u, 22u, 23u}) {
+        if (const u64 storage = BbscFlagGroupStorage(flag / 1000); storage != 0 && bbsc_new_game_stage == 0) {
+            auto* byte = reinterpret_cast<u8*>(storage) + flag % 1000 / 8;
+            const u8 bit = static_cast<u8>(0x80 >> (flag % 1000 % 8));
+            if ((*byte & bit) != 0) {
+                *byte = static_cast<u8>(*byte & ~bit);
+                LOG_INFO(Debug, "BBSC own world ({}): the host's finished game stays there (flag {})", why, flag);
+            }
+        }
+    }
+    for (const u32 key : BbscStoryKeys) {
+        const auto own = bbsc_own_world.find(BbscOwnStoryKey + key);
+        const u64 storage = BbscFlagGroupStorage(key);
+        if (own == bbsc_own_world.end() || storage == 0) {
+            continue;
+        }
+        auto* live = reinterpret_cast<u8*>(storage);
+        std::array<u8, BbscWorldGroupBytes> next{};
+        std::memcpy(next.data(), live, BbscWorldGroupBytes);
+        CopyBbscStoryFlags(key, own->second.data(), next.data());
+        const std::string changed = BbscFlagDiffText(key, live, next.data());
+        std::memcpy(live, next.data(), BbscWorldGroupBytes);
+        if (!changed.empty()) {
+            LOG_INFO(Debug, "BBSC story ({}): our own quests and story are back:{}", why, changed);
+            BBSC_TIMELINE("WORLD", "our own quests and story are back:{}", changed);
+        }
+    }
     if (const auto own_time = bbsc_own_world.find(BbscOwnTimeKey);
         own_time != bbsc_own_world.end() && own_time->second[1] == 1) {
         if (const u64 storage = BbscFlagGroupStorage(BbscTimeGroupKey); storage != 0) {
@@ -6689,6 +7379,7 @@ size_t RestoreBbscOwnWorld(std::string_view why) {
                           BbscTimeName(own), BbscTimeName(live & BbscTimeMask));
         }
     }
+    RestoreBbscOwnCords();
     RestoreBbscOwnAltarPick();
     bbsc_chalice_altar = -1;
     bbsc_own_world.clear();
@@ -6954,9 +7645,11 @@ void ApplyBbscGuestLootView(u32 packed_map, std::string_view why) {
     size_t groups = 0;
     size_t shown = 0; // item flags cleared: items the guest now sees
     size_t kept = 0;  // flags of items the guest took this session
-    for (u32 block = 0; block < 10; ++block) {
-        for (u32 sub = 0; sub < 10; ++sub) {
-            const u32 key = 50'000 + area * 100 + block * 10 + sub;
+    // Area 0 too (5000xxxx): what characters give once, badges and runes; the summon load resets those as well
+    // (2026-12-31: Eileen gave a guest the badge it already had).
+    for (const u32 first_key : {50'000 + area * 100, 50'000u}) {
+        for (u32 sub = 0; sub < 100; ++sub) {
+            const u32 key = first_key + sub;
             const u64 storage = BbscFlagGroupStorage(key);
             if (storage == 0) {
                 continue;
@@ -7022,7 +7715,7 @@ void CaptureBbscGuestLoot() {
     }
     size_t picked_total = 0;
     for (auto& [key, group] : bbsc_loot_groups) {
-        if ((key / 100) % 100 != bbsc_loot_area) {
+        if (const u32 area = (key / 100) % 100; area != 0 && area != bbsc_loot_area) {
             continue;
         }
         const u64 storage = BbscFlagGroupStorage(key);
@@ -7533,8 +8226,12 @@ void EndBbscLoadCover(std::string_view how) {
     }
     if (bbsc_load_cover.own_screen) {
         bbsc_load_cover.own_screen = false;
-        // own_screen = the screen showed: never 0 while shown (see KeepClosingBbscLoadingScreen).
-        KeepClosingBbscLoadingScreen("load cover");
+        if (BbscLoadingScreenState() == 1) { // asked for and never shown: nothing for the script to close
+            BbscLoadingScreen(false); // clears the game's "loading wanted" byte, or it would still come up
+            reinterpret_cast<void PS4_SYSV_ABI (*)(u32)>(image_base + NowLoadingSetStateOffset)(0);
+        } else { // never 0 while shown (see KeepClosingBbscLoadingScreen)
+            KeepClosingBbscLoadingScreen("load cover");
+        }
     }
     if (!BbscCurtainActive()) { // a death curtain brings the screen back itself
         BbscFadeTo(0.0f, BbscCurtainFadeInS);
@@ -7606,7 +8303,7 @@ void TickBbscLoadCover() {
         }
         if (!bbsc_load_cover.game_screen_seen) {
             WriteValue<s32>(menu, 0x808, 2);
-        } else if (!BbscCurtainActive()) {
+        } else if (!BbscCurtainActive() && bbsc_load_cover.why != "wipe") { // a wipe has its death curtain
             // 2026-10-05 (tester): "it shows me pop in for a second and then it shows me the load
             // screen and then it shows me" - between the summon load and the join's second reload
             // (and after a load, until the guest is placed) the black plate did not hide the map.
@@ -7614,14 +8311,15 @@ void TickBbscLoadCover() {
             // curtain's kind) and keeps it up until EndBbscLoadCover; a load in between runs its
             // own on top. HYPOTHESIS until a test shows no pop-in.
             bbsc_loading_close_ms = 0; // the cover owns the loading screen now
-            if (BbscLoadingScreen(true)) {
-                if (!bbsc_load_cover.own_screen) {
-                    LOG_INFO(Debug, "BBSC load cover: loading screen kept up until the guest is "
-                                    "placed ({})",
-                             bbsc_load_cover.why);
-                }
-                bbsc_load_cover.own_screen = true;
+            BbscLoadingScreen(true);
+            // Ours from the moment it is asked for, not once it shows: it shows some frames later, and by then the
+            // state above returned early and nothing closed it (measured 2026-12-31 with a guest that died twice
+            // in a row: on the loading screen for good).
+            if (!bbsc_load_cover.own_screen) {
+                LOG_INFO(Debug, "BBSC load cover: loading screen kept up until the guest is placed ({})",
+                         bbsc_load_cover.why);
             }
+            bbsc_load_cover.own_screen = true;
         }
     }
     if (now - bbsc_load_cover.started_ms < static_cast<s64>(BbscLoadCoverFadeOutS * 1000.0f)) {
@@ -7877,6 +8575,15 @@ bool BbscRespawnInPlace(std::string_view why) {
         }
     } else {
         target = ResolveLastLampTransform();
+    }
+    // The last fights: the next one (the Moon Presence) and the endings start only with the hunter in the garden,
+    // and the lamp is outside it - alone, whoever wins there is standing in it.
+    if (why == "boss killed" && GetCurrentPackedMap() == BbscDreamStateMap) {
+        const u64 partner = FindLivingPartnerCharacter();
+        if (const auto garden = ReadCharacterTransform(partner != 0 ? partner : player)) {
+            target = garden;
+            where = "the garden of the last fight";
+        }
     }
     if (!target.has_value()) {
         if (const auto body = ReadCharacterTransform(player)) {
@@ -8974,6 +9681,7 @@ void TickBbscSpectate() {
                     ApplyBbscHostWorldFlags(to.packed_region, "before the wipe load");
                 }
                 ApplyBbscHostTime("before the wipe load");
+                ApplyBbscHostStory("before the wipe load");
                 ApplyBbscGuestLootView(to.packed_region, "before the wipe load");
                 if (to.packed_region == BbscDreamStateMap) {
                     ApplyBbscHostDreamState("before the wipe load");
@@ -9866,6 +10574,186 @@ void TickBbscStuckLeaveLocks() {
 // 0x01385930): event state 2, forced warp global+0x1520 = 1, home respawn point 0x01332BC0(-1),
 // StageTransition 0x013CDE30.
 constexpr s64 BbscStrandedMs = 15'000;
+
+// The three endings (2026-12-31, tested with both games: the guest stood in the garden while the host saw the
+// ending, then followed the host into New Game+ and the host's game closed, panic 177). m21_00: 12100180 Gehrman's
+// offer accepted, 12100000 Gehrman beaten, 12100002 the Moon Presence beaten. Their copies end at once on a client,
+// so the guest's run too (BbscClientEndHook) without what is the host's: New Game+ and the "game finished" flags.
+// The film over (flag 9180 off, the last step before New Game+), the co-op ends and the guest goes home.
+// 12100450-452, which they start, mark what the hunter owns for the shops of New Game+.
+constexpr std::array<s64, 6> BbscEndingEvents{12100000, 12100002, 12100180, 12100450, 12100451, 12100452};
+constexpr s64 BbscEndingFilmMs = 300'000;
+std::atomic<s64> bbsc_ending_film_ms{0}; // our ending film started
+std::atomic<bool> bbsc_ending_over{false};
+bool bbsc_ending_together = false; // game thread: Shared progress is on, our own game goes to New Game+ too
+s32 bbsc_new_game_type = 0;        // our player type as the host's guest
+s32 bbsc_new_game_host_count = 0;  // the host's New Game+ count after the ending
+bool bbsc_ending_home = false;  // game thread: a guest that saw the ending is on its way home
+bool bbsc_ending_ready = false; // BbscNewGamePlusHook is in place
+
+bool BbscEndingEvent(s64 event) {
+    return bbsc_ending_ready && std::ranges::find(BbscEndingEvents, event) != BbscEndingEvents.end();
+}
+
+// A load is about to leave the stage (0x0194100A, CONFIRMED live: the credits' load never calls StageTransition):
+// after the credits the game wakes the guest in the clinic, where New Game+ begins. That load becomes the trip
+// home: map +0x0C, the "back home" block, forced (+0x1520).
+void SendBbscEndingGuestHome() {
+    const u64 global = GetGlobalState();
+    if (!bbsc_ending_home || !ReadablePointer(global, 0x1598) || ReadValue<u8>(global, 0x1592) != 0) {
+        bbsc_ending_home = false;
+        return;
+    }
+    LOG_INFO(Debug, "BBSC ending: the guest leaves (request {}, map {:#x}, point {}, new game {}, forced {})",
+             ReadValue<u8>(global, 0x08), ReadValue<u32>(global, 0x0C), ReadValue<s32>(global, 0x10),
+             ReadValue<u8>(global, 0x1544), ReadValue<u8>(global, 0x1520));
+    if (PutBbscHomeSpot(global)) {
+        bbsc_ending_home = false;
+        WriteValue<u8>(global, 0x1520, 1);
+        WriteValue<u32>(global, 0x0C, bbsc_home_spot.map);
+        WriteValue<s32>(global, 0x10, -1);
+    }
+}
+
+// Every frame: New Game+ loads a few frames after the film, and the session must be over by then.
+void TickBbscEnding() {
+    if (!bbsc_ending_over.exchange(false)) {
+        return;
+    }
+    const s32 state = GetSessionState();
+    const u64 session_manager = ReadValue<u64>(image_base + MatchingStatePointerOffset, 0);
+    const u64 global = GetGlobalState();
+    if (ReadablePointer(global, 0x1593) && ReadValue<u8>(global, 0x1592) == 0) {
+        bbsc_ending_home = true;
+    }
+    if ((state != 3 && state != 6) || !ReadablePointer(session_manager, 0x128) || !ReadablePointer(global, 0x1700)) {
+        return;
+    }
+    if (state == 6) {
+        SuspendBbscPersistenceOnce("the game's ending: the guest goes home");
+    }
+    using Stop = u8 PS4_SYSV_ABI (*)(u64 session_manager);
+    using Cleanup = void PS4_SYSV_ABI (*)(u64 remote);
+    const u8 stopped = reinterpret_cast<Stop>(image_base + MultiPlayStopRequestOffset)(session_manager);
+    if (const u64 remote = ReadValue<u64>(global, 0x16F8); state == 3 && ReadablePointer(remote, 0xA0)) {
+        reinterpret_cast<Cleanup>(image_base + WorldChrManRemoteCleanupOffset)(remote);
+    }
+    LOG_INFO(Debug, "BBSC ending: seen, the co-op ends here (Stop -> {})", stopped);
+    BBSC_TIMELINE("LEAVE", "the game's ending was seen: the co-op ends here (Stop -> {})", stopped);
+}
+void ForgetBbscSharedProgress(); // see TickBbscSharedProgress
+
+// Our own world is finished with: a new one begins. What was kept of the old one and of the host's goes.
+void ForgetBbscOldGame() {
+    std::error_code ec;
+    if (bbsc_own_world_slot.has_value()) {
+        std::filesystem::remove(BbscOwnWorldPath(*bbsc_own_world_slot), ec);
+    }
+    bbsc_own_world.clear();
+    bbsc_own_world_dirty = false;
+    bbsc_own_world_slot.reset();
+    bbsc_home_spot.valid = false;
+    if (const auto slot = BbscActiveSaveSlot(); slot.has_value()) {
+        std::filesystem::remove(BbscLootFilePath(*slot), ec); // items taken in hosts' worlds: all there again
+    }
+    bbsc_loot_groups.clear();
+    bbsc_loot_saved.clear();
+    bbsc_loot_loaded = false;
+    bbsc_loot_dirty = false;
+    bbsc_loot_area = 0;
+    bbsc_loot_slot.reset();
+    ForgetBbscSharedProgress();
+}
+
+// The credits' load is about to leave the stage (0x0194100A). It takes us to our own world, and on the way the game
+// resets the flags for New Game+: ours must be back before that, as alone.
+void StepBbscNewGamePlus() {
+    if (bbsc_new_game_stage != 1) {
+        return;
+    }
+    bbsc_new_game_stage = 3;
+    RestoreBbscOwnWorld("our own New Game+ begins");
+    ForgetBbscOldGame();
+    bbsc_new_game_stage = 2;
+    bbsc_ending_together = false;
+    LOG_INFO(Debug, "BBSC ending: our own New Game+ begins");
+}
+
+// Awake in the clinic of our own New Game+, with the session still there: back to the host's side as its guest, as
+// when a summon is accepted (our world is kept first, then the load into the host's).
+void TickBbscNewGamePlus() {
+    static s64 since_ms = 0;
+    if (bbsc_new_game_stage != 2) {
+        since_ms = 0;
+        return;
+    }
+    const u64 global = GetGlobalState();
+    const u64 me = GetLocalPlayerCharacter();
+    if (GetSessionState() != 6) {
+        bbsc_new_game_stage = 0; // the host is gone: our own New Game+ goes on
+        return;
+    }
+    const s64 now = SteadyNowMs();
+    BbscFollowMessage host{};
+    {
+        std::scoped_lock lock{bbsc_follow_mutex};
+        host = bbsc_follow_latest;
+    }
+    constexpr s32 ClinicPoint = 2412959; // the respawn point New Game+ sets when the hunter wakes
+    const bool ready = ReadablePointer(global, 0x1700) && ReadValue<u8>(global, 0x08) == 0 &&
+                       ReadValue<u8>(global, 0x1592) != 0 && ReadValue<s32>(global, 0x1528) == ClinicPoint &&
+                       me != 0 && GetCharacterHp(me) > 0 && IsSprjLuaEventManReady() &&
+                       host.received_ms != 0 && now - host.received_ms < BbscFollowStaleMs &&
+                       IsUsablePackedMap(host.packed_map) && host.packed_map != BbscDreamStateMap &&
+                       host.lamp_point != -1 && BbscLampPointMap(host.lamp_point) != BbscDreamStateMap; // it woke too
+    if (!ready) {
+        since_ms = 0;
+        return;
+    }
+    if (since_ms == 0) {
+        since_ms = now;
+        ClearBbscHostWorldSnapshots(); // what it sent before is its old world
+    }
+    if (now - since_ms < 3'000) {
+        return;
+    }
+    bbsc_new_game_stage = 0;
+    CaptureBbscOwnWorldBeforeJoin();
+    reinterpret_cast<void PS4_SYSV_ABI (*)()>(image_base + 0x0131E5C0)(); // the save keeps our own world meanwhile
+    // A guest's flags live in buffers (flag manager +0x88) that a join fills from the host's "INFE" message
+    // (0x013BECA0, sent by 0x013BE3C0) and the load home frees. Without them the table reads freed memory. Ours fill
+    // them; the load writes the host's over them (ApplyBbscHostWorldFlagsAtLoad), as in any join.
+    const u64 flags = ReadValue<u64>(image_base + WorldFlagManPointerOffset, 0);
+    using WriteFlags = u32 PS4_SYSV_ABI (*)(u64 man, void* out); // out null: the size
+    using ReadFlags = u64 PS4_SYSV_ABI (*)(u64 man, const void* in);
+    const auto write_flags = reinterpret_cast<WriteFlags>(image_base + 0x013BE3C0);
+    alignas(16) static std::array<u8, 0x4000> message{};
+    const u32 size = write_flags(flags, nullptr);
+    if (size == 0 || size > message.size()) {
+        LOG_ERROR(Debug, "BBSC ending: no flag message ({} bytes) - our own New Game+ goes on alone", size);
+        return;
+    }
+    message.fill(0);
+    write_flags(flags, message.data());
+    reinterpret_cast<ReadFlags>(image_base + 0x013BECA0)(flags, message.data());
+    if (const u64 local = GetPlayerSlotData(); ReadablePointer(local, 0xA8)) {
+        WriteValue<s32>(local, 0xA4, bbsc_new_game_type);
+    }
+    // The load into a host's world takes its New Game+ count from here and keeps ours at +0x159C (0x01944C54).
+    WriteValue<s32>(global, 0x1594, bbsc_new_game_host_count);
+    WriteValue<u8>(global, 0x1593, 1);
+    const BbscFollowSpot spot = BbscFollowSpotOf(host);
+    SummonPlacementDescriptor to{};
+    to.packed_region = host.packed_map;
+    to.x = spot.x + 1.0f;
+    to.y = spot.y;
+    to.z = spot.z;
+    to.heading = spot.heading;
+    const bool asked = RequestBbscSessionWarp(global, to, "New Game+ together");
+    BBSC_TIMELINE("STORY", "New Game+ together: back to the host in map {:#x} as player type {} ({})", to.packed_region,
+                  bbsc_new_game_type, asked ? "loading" : "the load could not be asked for");
+}
+
 void TickBbscStrandedGuest() {
     static s64 since_ms = 0;
     static s64 last_ms = 0;
@@ -9883,12 +10771,18 @@ void TickBbscStrandedGuest() {
         since_ms = 0;
         return;
     }
-    if (since_ms == 0) {
-        since_ms = now;
-        return;
-    }
-    if (now - since_ms < BbscStrandedMs) {
-        return;
+    if (!bbsc_ending_home) {
+        if (const s64 film = bbsc_ending_film_ms.load(); film != 0 && now - film < BbscEndingFilmMs) {
+            since_ms = 0; // the host's ending ended first: ours plays to its end
+            return;
+        }
+        if (since_ms == 0) {
+            since_ms = now;
+            return;
+        }
+        if (now - since_ms < BbscStrandedMs) {
+            return;
+        }
     }
     since_ms = 0;
     const u64 lua_man = ReadValue<u64>(image_base + 0x0553B0C8, 0);
@@ -10579,6 +11473,65 @@ constexpr std::array<s64, 21> BbscDreamGuestEvents{
     12105060, 12105062, 12105064, 12105070, 12105210,
 };
 
+// The NPCs' own events (2026-12-30, "to see what the host sees I have to leave and join again"). CONFIRMED in
+// the event files (k.py): 41 events that show an NPC, hide it or turn it on the player end at once unless
+// "character 10000 has type 0", so an NPC never appeared in a guest's game however right its flags were
+// (12410835 waits for 1228). These run for a guest too, now that it has the host's quest flags. Left out: the
+// ones that move the player (door talks) or give items; the ones that wait for the player to come near are
+// BbscQuestSteps.
+// The second block holds the NPCs' poses (2026-12-31, read in full): how they sit, stand, weep or lie follows
+// the quest flags, and a guest's copy ended at once, so the same NPC stood in one game and crouched in the other.
+constexpr std::array<s64, 87> BbscQuestGuestEvents{
+    12400593, 12400594, 12400654, 12400801, 12410729, 12410733, 12410737, 12410835, // Cathedral, Yharnam
+    12700905, 13400920, 13400942, 13500920, 13500944, 13500952, 13500965,
+    12400507, 12400512, 12400513, 12400514, 12400569, 12400571, 12400572, 12400915, 12400925,
+    12410730, 12410732, 12410833, 12700706, 12800909, 12800910, 13400951, 13500943, 13500951, 13600951,
+    // How they answer a talk or a hit, weep, pray and die: only the animation (read in full 2026-12-31).
+    12400508, 12400570, 12400614, 12400616, 12400618, 12400620, 12400738, 12400805, 12400810, 12400830,
+    12400910, 12400920, 12400930, 12400935, 12400940, 12400953, 12410860, 12410870, 12410880,
+    12700707, 12700708, 12700709, 12800908, 13500968, 13500990, 13600956,
+    12405150, 12705550, // the beggar turns: on a guest he only went away, and the host far off sends no place
+    13200100, // Patches the Spider answers to whoever is in front of him
+    12700910, // the hostile executioner (2700930) that Valtr's quest brings
+    // Cainhurst (these end on "a client", BbscClientEndHook): the queen (she turns to flesh, the player kneels to
+    // her, swears and takes the flesh) and Alfred (his poses, he turns on whoever hits him, he dies)
+    12500010, 12500011, 12500012, 12500013, 12500014, 12500015, 12500016, 12500019, 12500020, 12500021,
+    12500050, 12500051, 12500053, 12500054,
+    12500810, // the Crown of Illusions shows her castle (BbscCrownEvent)
+    12420500, // her flesh on the altar: the scene (the guest keeps its own flesh, BbscTakeItemHook)
+    // Insight for what a player walks up to: each finds it for themselves (see TickBbscGuestInsight)
+    12400410, 12410834, 13200106, 13400100, 13501810, 13500999, 13600000,
+};
+
+// An event waiting in `instance` goes on now: every condition of its groups is answered "true" through the
+// engine's own answer override (+0x18: bit 0 = overridden, bit 1 = the answer).
+void ForceBbscEventConditions(u64 instance) {
+    u64 group = ReadValue<u64>(instance, 0x30);
+    for (size_t g = 0; g < 16 && ReadablePointer(group, 0x20); ++g) {
+        u64 condition = ReadValue<u64>(group, 0x10);
+        for (size_t c = 0; c < 32 && ReadablePointer(condition, 0x20); ++c) {
+            WriteValue<u8>(condition, 0x18, static_cast<u8>(ReadValue<u8>(condition, 0x18) | 3));
+            condition = ReadValue<u64>(condition, 8);
+        }
+        group = ReadValue<u64>(group, 0x18);
+    }
+}
+
+// The NPCs' gifts (2026-12-31, "quests give me no items"). CONFIRMED in the event files: a dialogue only sets
+// a flag (9042-9077 for the gifts of `common`, kind 7 for the maps') and an event hands the item over - and
+// every one of them ends at once unless the player owns the world. The guest got nothing, and kept the flag
+// that says "given". They run for a guest too: each player's own copy gives to its own player, once (the
+// event's flag and the lot's). The second block are the ones taken from a chest, a body or an object with the action
+// button (the crown of Cainhurst, Valtr's helmet...), or earned by a gesture or a blow in the Nightmare of Mensis:
+// the player gets it who does it, as with the items on the ground.
+// An event with slots runs under the number of its template (9040: flags 9042-9077; 9100: 9101-9104).
+constexpr std::array<s64, 32> BbscGiftGuestEvents{
+    9040,     9100,     12400403, 12420700, 12700906, 12700908, 12700909, 13400953,
+    13400980, 13500953, 13501920, 13501940, 13505904, 13600943, 13600954,
+    12110300, 12110301, 12110302, 12300130, 12410510, 12500600, 12501803, 12600125, 12600180, 12700902,
+    13200400, 13400320, 13501141, 13501803, 12600028, 12600029, 13400995,
+};
+
 bool BbscDreamEnabled() {
     static const bool enabled = EnvFlagEnabled("SHADPS4_BBSC_DREAM");
     return enabled;
@@ -11139,19 +12092,13 @@ void NoteBbscGuestEnemyDeath(u64 dead) {
     }
 }
 
-// 2026-10-20 (user, test of 2026-10-19: "the items were piling up so they couldn't press OK"): the
-// award 0x017DDC50 shows the game's item popup, and a guest's popup is never closed (seen with the
-// boss lots 2026-10-11, the reason those go straight into the items) - every enemy drop added one.
-// STRONGLY INDICATED. BBSC now rolls the lot itself, as the award does without Discovery: the game's
-// own ItemLotParam row (BbscGameParamTable), one entry picked by lotItemBasePoint01-08 (an entry with
-// no item is "nothing"), a one-time drop (get flag on) is not given twice. Goods (category 4) go
-// straight into the carried items - no popup. Blood gems (8), weapons (0), attire (1) and category 15
-// would need the award and its popup, so a guest does not get them for now (logged, timeline ITEMS).
-u64 BbscGameParamTable(std::string_view type);       // see "The BBSC hunter's kit"
-u64 BbscParamRow(u64 table, u32 id, size_t size);   // see "The BBSC hunter's kit"
-constexpr size_t ItemLotRowSize = 0x94;
-
-// Puts goods into the carried items as the kit and the boss goods do; the slot, or -1.
+// 2026-10-20 (user, test of 2026-10-19: "the items were piling up so they couldn't press OK"): the award
+// 0x017DDC50 shows the game's item popup, and every enemy drop added one. BBSC rolled the lot itself from then on and
+// gave goods only: no blood gem, weapon, attire or ritual material ever dropped for a guest, nor the second lot some
+// enemies have (Blood Rock), and Discovery did not count. Since 2026-12-31 the game's own award rolls all of it, as
+// alone; only goods skip its popup (0x017D89F0, one call per lot entry given) and get BBSC's notice instead. The popup
+// of the rest closes with one press, any number at a time (measured on both players).
+// PRUEBA-NO-PUBLICAR: solo la orden de prueba que da objetos
 s32 AddBbscCarriedGoods(u32 goods, s32 count) {
     const u64 carried = BbscCarriedInventory();
     if (carried == 0 || count <= 0) {
@@ -11172,80 +12119,66 @@ s32 AddBbscCarriedGoods(u32 goods, s32 count) {
     return slot >= 0 && BbscInventoryHas(carried, code) ? slot : -1;
 }
 
-void GiveBbscGuestDrop(s32 lot, u32 name) {
-    static std::mt19937 rng{static_cast<u32>(SteadyNowMs())};
-    const u64 table = BbscGameParamTable("ITEMLOT_PARAM_ST");
-    const u64 row = table != 0 ? BbscParamRow(table, static_cast<u32>(lot), ItemLotRowSize) : 0;
-    if (row == 0) {
-        LOG_WARNING(Debug, "BBSC guest drop: enemy (name id {}) died - item lot {} not found in the "
-                           "game's table, nothing given",
-                    name, lot);
+u64 BbscStorageInventory(); // see "Kit"
+constexpr u64 GiveItemsOffset = 0x017D89F0; // (item man, {count, {handle key, code, count, -1}[count]})
+bool bbsc_guest_drop_awarding = false; // game thread: the award below runs
+u8 bbsc_guest_drop_skip = 0;
+
+void PS4_SYSV_ABI BbscGuestDropGiveHook(u64 /*tag*/, const GuestRegisterSnapshot* registers) {
+    bbsc_guest_drop_skip = 0;
+    if (!bbsc_guest_drop_awarding || registers == nullptr || !ReadablePointer(registers->rsi, 0x64)) {
         return;
     }
-    u32 total = 0;
-    for (u32 i = 0; i < 8; ++i) {
-        total += ReadValue<u16>(row, 0x40 + i * 2);
-    }
-    if (total == 0) {
+    const u32 entries = ReadValue<u32>(registers->rsi, 0);
+    if (entries != 1) {
         return;
     }
-    u32 roll = std::uniform_int_distribution<u32>{0, total - 1}(rng);
-    u32 pick = 0;
-    for (; pick < 8; ++pick) {
-        const u32 weight = ReadValue<u16>(row, 0x40 + pick * 2);
-        if (roll < weight) {
-            break;
-        }
-        roll -= weight;
-    }
-    if (pick >= 8) {
+    const u32 code = ReadValue<u32>(registers->rsi, 0x08);
+    const s32 count = ReadValue<s32>(registers->rsi, 0x0C);
+    const u64 carried = BbscCarriedInventory();
+    const u64 storage = BbscStorageInventory(); // what the bag has no room for, as the game does (0x017D93BD)
+    if ((code & 0xF0000000u) != 0x40000000u || count <= 0 || carried == 0 || storage == 0) {
+        LOG_INFO(Debug, "BBSC guest drop: item {:#x} x{} given by the game, with its popup", code, count);
+        BBSC_TIMELINE("ITEMS", "guest drop: item {:#x} x{} (popup)", code, count);
         return;
     }
-    const s32 item = ReadValue<s32>(row, pick * 4);
-    const u32 category = ReadValue<u32>(row, 0x20 + pick * 4);
-    const s32 count = std::max<s32>(ReadValue<u8>(row, 0x8A + pick), 1);
-    if (item <= 0 || category == 0xFFFFFFFFu) {
-        return; // the roll was "nothing", like most kills
+    using Fits = s32 PS4_SYSV_ABI (*)(u64 inventory, const u32* code, s32 count);
+    using Add = s32 PS4_SYSV_ABI (*)(u64 inventory, const u32* key, s32 count);
+    const auto fits = reinterpret_cast<Fits>(image_base + 0x014D9A80);
+    const auto add = reinterpret_cast<Add>(image_base + 0x014DA0A0);
+    alignas(16) const u32 goods_code = code;
+    alignas(16) const u32 key = 0x80000000u | (3u << 28) | (code & 0x0FFFFFFFu);
+    const s32 to_bag = std::clamp(fits(carried, &goods_code, count), 0, count);
+    const s32 rest = count - to_bag;
+    if (rest > 0 && fits(storage, &goods_code, rest) < rest) {
+        return; // no room anywhere: the game says so
     }
-    const s32 entry_flag = ReadValue<s32>(row, 0x60 + pick * 4);
-    const s32 lot_flag = ReadValue<s32>(row, 0x80);
-    const s32 flag = entry_flag > 0 ? entry_flag : lot_flag;
-    if (flag > 0 && BbscEventFlag(static_cast<u32>(flag))) {
-        LOG_INFO(Debug, "BBSC guest drop: lot {} entry {} is a one-time drop already taken (flag {})",
-                 lot, pick + 1, flag);
-        return;
+    if (to_bag > 0) {
+        add(carried, &key, to_bag);
     }
-    if (category != 4) {
-        static const std::array<std::string_view, 5> kinds{"weapon", "attire", "", "", "goods"};
-        const std::string_view kind = category == 8    ? "blood gem"
-                                      : category == 15 ? "category 15 item"
-                                      : category < kinds.size() && !kinds[category].empty()
-                                          ? kinds[category]
-                                          : "item";
-        LOG_INFO(Debug, "BBSC guest drop: enemy (name id {}) dropped a {} (id {}, lot {}) - not given "
-                        "to a guest (the game's item popup would stay on screen)",
-                 name, kind, item, lot);
-        BBSC_TIMELINE("ITEMS", "guest drop: a {} (id {}, lot {}) not given - the game's item popup "
-                               "would stay on screen",
-                      kind, item, lot);
-        return;
+    if (rest > 0) {
+        add(storage, &key, rest);
     }
-    const s32 slot = AddBbscCarriedGoods(static_cast<u32>(item), count);
-    if (slot >= 0 && flag > 0) {
-        using SetEventFlag = u64 PS4_SYSV_ABI (*)(u64 unused, u32 flag, u8 value);
-        reinterpret_cast<SetEventFlag>(image_base + 0x0132E5A0)(0, static_cast<u32>(flag), 1);
-    }
-    LOG_INFO(Debug, "BBSC guest drop: enemy (name id {}) died - goods {} x{} from lot {} {}", name,
-             item, count, lot,
-             slot >= 0 ? fmt::format("put into the carried items (slot {})", slot)
-                       : std::string{"did not fit (carried items full)"});
-    BBSC_TIMELINE("ITEMS", "guest drop: goods {} x{} from lot {} {}", item, count, lot,
-                  slot >= 0 ? "added" : "did not fit");
+    LOG_INFO(Debug, "BBSC guest drop: item {:#x} x{} - {} carried, {} stored", code, count, to_bag, rest);
+    BBSC_TIMELINE("ITEMS", "guest drop: item {:#x} x{} - {} carried, {} stored", code, count, to_bag, rest);
+    bbsc_guest_drop_skip = 1;
     static s64 notice_ms = 0;
-    if (slot >= 0 && SteadyNowMs() - notice_ms > 15'000) {
+    if (SteadyNowMs() - notice_ms > 15'000) {
         notice_ms = SteadyNowMs();
         BbscAnnounce(u"An item was added to your items.", "enemy drop");
     }
+}
+
+void GiveBbscGuestDrop(s32 lot, u32 name) {
+    const u64 item_man = ReadValue<u64>(image_base + ItemManPointerOffset, 0);
+    if (!ReadablePointer(item_man, 0x10)) {
+        return;
+    }
+    LOG_INFO(Debug, "BBSC guest drop: enemy (name id {}) died - lot {} rolled", name, lot);
+    using AwardItemLot = void PS4_SYSV_ABI (*)(u64 item_man, s32 lot, u32 owner_only);
+    bbsc_guest_drop_awarding = true;
+    reinterpret_cast<AwardItemLot>(image_base + AwardItemLotOffset)(item_man, lot, 0);
+    bbsc_guest_drop_awarding = false;
 }
 
 void TickBbscGuestDrops() {
@@ -11527,6 +12460,13 @@ void FinishBbscPendingProgress() {
     }
 }
 
+void ForgetBbscSharedProgress() {
+    FinishBbscPendingProgress();
+    std::scoped_lock lock{bbsc_progress_mutex};
+    bbsc_progress_host_flags.clear();
+    bbsc_progress_groups.clear();
+}
+
 // Guest: collect while in the session; merge once home.
 void TickBbscSharedProgress() {
     static s64 last_ms = 0;
@@ -11759,17 +12699,36 @@ u8 bbsc_dream_type_skip = 0;
 // the instance's condition groups; later re-checks come through the group (0x012EBCA0), which
 // passes its own caller's third argument on. If that is not the instance, the object is recognised
 // from its compile-time check instead. Game thread only.
-std::array<u64, 64> bbsc_dream_type_conditions{};
+std::array<u64, 256> bbsc_dream_type_conditions{};
 size_t bbsc_dream_type_next = 0;
-std::array<s64, 32> bbsc_dream_type_logged{};
+std::array<s64, 160> bbsc_dream_type_logged{};
 
 void PS4_SYSV_ABI BbscDreamTypeCheckHook(u64 /*tag*/, const GuestRegisterSnapshot* registers) {
     if (registers == nullptr) {
         return;
     }
     const u64 condition = registers->rdi;
-    if (!ReadablePointer(condition, 0x30) || ReadValue<s32>(condition, 0x28) != 10000 ||
-        !BbscGuestInHostWorld()) {
+    if (!ReadablePointer(condition, 0x30) || ReadValue<s32>(condition, 0x28) != 10000) {
+        return;
+    }
+    if (bbsc_crown_force_until.load() > SteadyNowMs() && ReadablePointer(registers->rdx, 0xC0) &&
+        BbscEventIdOf(registers->rdx) == BbscCrownEvent) {
+        bbsc_crown_force_until = 0;
+        bbsc_crown_forced = true;
+        ForceBbscEventConditions(registers->rdx);
+        LOG_INFO(Debug, "BBSC story: the other player wears the Crown of Illusions, the castle shows here too");
+    }
+    if (const s64 now = SteadyNowMs(); std::ranges::any_of(
+            bbsc_quest_step_force_until, [now](const auto& until) { return until.load() > now; })) {
+        const s64 event = ReadablePointer(registers->rdx, 0xC0) ? BbscEventIdOf(registers->rdx) : -1;
+        for (size_t i = 0; i < BbscQuestSteps.size(); ++i) {
+            if (BbscQuestSteps[i].event == event && bbsc_quest_step_force_until[i].exchange(0) > now) {
+                ForceBbscEventConditions(registers->rdx);
+                LOG_INFO(Debug, "BBSC story: event {} goes on, the other player took this step", event);
+            }
+        }
+    }
+    if (!BbscGuestInHostWorld()) {
         return;
     }
     // Test 2026-10-07: still no badge. Every boss reward event jumps on the multiplayer state
@@ -11790,7 +12749,15 @@ void PS4_SYSV_ABI BbscDreamTypeCheckHook(u64 /*tag*/, const GuestRegisterSnapsho
     auto known = std::ranges::find(bbsc_dream_type_conditions, condition);
     bool allowed = known != bbsc_dream_type_conditions.end();
     if (event > 0) {
-        allowed = std::ranges::find(BbscDreamGuestEvents, event) != BbscDreamGuestEvents.end();
+        const bool quest =
+            BbscWorldSyncEnabled() &&
+            (std::ranges::find(BbscQuestGuestEvents, event) != BbscQuestGuestEvents.end() ||
+             std::ranges::find(BbscGiftGuestEvents, event) != BbscGiftGuestEvents.end() || BbscEndingEvent(event) ||
+             std::ranges::find(BbscActionGuestEvents, event) != BbscActionGuestEvents.end() ||
+             std::ranges::find(BbscOwnFlagGuestEvents, event) != BbscOwnFlagGuestEvents.end() ||
+             std::ranges::any_of(BbscQuestSteps, [event](const auto& s) { return s.event == event; }));
+        allowed = quest ||
+                  std::ranges::find(BbscDreamGuestEvents, event) != BbscDreamGuestEvents.end();
         if (allowed && known == bbsc_dream_type_conditions.end()) {
             bbsc_dream_type_conditions[bbsc_dream_type_next] = condition;
             bbsc_dream_type_next = (bbsc_dream_type_next + 1) % bbsc_dream_type_conditions.size();
@@ -11809,7 +12776,7 @@ void PS4_SYSV_ABI BbscDreamTypeCheckHook(u64 /*tag*/, const GuestRegisterSnapsho
             free != bbsc_dream_type_logged.end()) {
             *free = event;
         }
-        LOG_INFO(Debug, "BBSC Dream: event {} runs for the guest as for the host", event);
+        LOG_INFO(Debug, "BBSC: event {} runs for the guest as for the host", event);
     }
 }
 
@@ -12589,8 +13556,267 @@ void InstallBbscCinematicHook() {
                     "fast/slow, wheel speed, Z/X zoom, , . roll, [ ] glide", Look);
 }
 
+// A dialogue writes its flags with command 11 (0x020405A0), here with the flag in R15 and the value in R12.
+void PS4_SYSV_ABI BbscTalkFlagHook(u64 /*tag*/, const GuestRegisterSnapshot* registers) {
+    if (registers == nullptr || !BbscWorldSyncEnabled() ||
+        (GetSessionState() != 3 && !BbscGuestInHostWorld())) {
+        return;
+    }
+    QueueBbscGuestStory(static_cast<u32>(registers->r15), static_cast<u32>(registers->r12) != 0 ? 1 : 0);
+}
+
+// The arguments of the instruction an event's instance is at.
+u64 BbscEventArguments(u64 instance) {
+    if (const u64 own = ReadValue<u64>(instance, 0xB8); own != 0) {
+        return own; // an event with slots has its own copy
+    }
+    const u64 file = ReadValue<u64>(ReadValue<u64>(instance, 0xA8), 0x08);
+    return file + ReadValue<u64>(file, 0x78) + ReadValue<u64>(ReadValue<u64>(instance, 0xB0), 0x10);
+}
+
+// A client's key items: every map load as a guest called 0x01AC5600(bag, 1), which empties a second list of key
+// items and puts it in the bag's place; going home puts the own one back (0x0178A900). So a key item picked up or
+// given in the host's world - the invitation to Cainhurst, the hair ornament, the keys of the DLC - was gone at the
+// next load, and marked as taken for good (measured 2026-12-31). With 0 the guest keeps its own list.
+constexpr u64 KeyItemListSwapOffset = 0x01AC5600;
+constexpr u64 KeyItemListSwapGuestReturn = 0x01937A9C;
+void PS4_SYSV_ABI BbscKeyItemListHook(u64 /*tag*/, const GuestRegisterSnapshot* registers) {
+    if (registers == nullptr || static_cast<u32>(registers->rsi) != 1 ||
+        ReadValue<u64>(registers->rsp, 0) != image_base + KeyItemListSwapGuestReturn) {
+        return;
+    }
+    const_cast<GuestRegisterSnapshot*>(registers)->rsi = 0;
+    LOG_INFO(Debug, "BBSC items: the guest keeps its own key items in the host's world");
+}
+
+// Event instruction 1003[6] {end, state} ends the event in that state of the session, and 1 is "a client" (0x017BF609;
+// AL = the state, R14 = the event's instance). A guest's own copy of the events above goes on: 0, "the host", is
+// what it is not.
+void PS4_SYSV_ABI BbscClientEndHook(u64 /*tag*/, const GuestRegisterSnapshot* registers) {
+    if (registers == nullptr || (registers->rax & 0xFF) != 1 || !BbscWorldSyncEnabled() || !BbscGuestInHostWorld() ||
+        !ReadablePointer(registers->r14, 0xC0)) {
+        return;
+    }
+    const s64 event = BbscEventIdOf(registers->r14);
+    if (std::ranges::find(BbscQuestGuestEvents, event) != BbscQuestGuestEvents.end() || BbscEndingEvent(event) ||
+        std::ranges::find(BbscGiftGuestEvents, event) != BbscGiftGuestEvents.end() ||
+        std::ranges::find(BbscActionGuestEvents, event) != BbscActionGuestEvents.end()) {
+        const_cast<GuestRegisterSnapshot*>(registers)->rax &= ~u64{0xFF};
+        LOG_INFO(Debug, "BBSC: event {} goes on for the guest", event);
+    }
+}
+
+// Event instruction 2003[24] {kind, id, count} takes an item away (RBX = the event's instance, R14 = its arguments).
+// The queen's flesh laid on the altar of the host's world: the guest still needs its own for the queen of its world.
+void PS4_SYSV_ABI BbscTakeItemHook(u64 /*tag*/, const GuestRegisterSnapshot* registers) {
+    LOG_INFO(Debug, "PRUEBA quita {} {} suceso {} invitado {}", ReadValue<s32>(registers->r14, 0), ReadValue<s32>(registers->r14, 4), BbscEventIdOf(registers->rbx), BbscGuestInHostWorld()); // PRUEBA-NO-PUBLICAR
+    if (registers == nullptr || !BbscGuestInHostWorld() || !ReadablePointer(registers->rbx, 0xC0) ||
+        BbscEventIdOf(registers->rbx) != 12420500) {
+        return;
+    }
+    static constexpr std::array<s32, 3> Nothing{3, 0x0FFFFFFF, 1};
+    const_cast<GuestRegisterSnapshot*>(registers)->r14 = reinterpret_cast<u64>(Nothing.data());
+}
+
+// Event instruction 2003[4] gives an item lot to the world's owner only (0x017DDC50 with 1; 2003[36], "clients
+// too", passes 0). In the gift events a guest's own copy gives it to the guest: RBX = the event's instance.
+void PS4_SYSV_ABI BbscGiftAwardHook(u64 /*tag*/, const GuestRegisterSnapshot* registers) {
+    if (registers == nullptr || !BbscGuestInHostWorld() || !ReadablePointer(registers->rbx, 0xC0)) {
+        return;
+    }
+    const u64 instance = registers->rbx;
+    const s64 event = BbscEventIdOf(instance);
+    if (std::ranges::find(BbscGiftGuestEvents, event) == BbscGiftGuestEvents.end() &&
+        std::ranges::find(BbscDreamGuestEvents, event) == BbscDreamGuestEvents.end()) {
+        return;
+    }
+    const u64 arguments = BbscEventArguments(instance);
+    const u64 item_man = ReadValue<u64>(image_base + ItemManPointerOffset, 0);
+    if (!ReadablePointer(arguments, 4) || !ReadablePointer(item_man, 0x10)) {
+        return;
+    }
+    const s32 lot = ReadValue<s32>(arguments, 0);
+    using AwardItemLot = void PS4_SYSV_ABI (*)(u64 item_man, s32 lot, u32 owner_only);
+    reinterpret_cast<AwardItemLot>(image_base + AwardItemLotOffset)(item_man, lot, 0);
+    LOG_INFO(Debug, "BBSC story: event {} gave the guest item lot {}", event, lot);
+    BBSC_TIMELINE("ITEMS", "event {} gave the guest item lot {}", event, lot);
+}
+
+// Event instruction 2003[2] sets a flag (0x017C04FF; RBX = the event's instance, args {flag, on}): what a guest's
+// own player did, see BbscActionGuestEvents.
+void PS4_SYSV_ABI BbscSetFlagHook(u64 /*tag*/, const GuestRegisterSnapshot* registers) {
+    if (registers == nullptr || !ReadablePointer(registers->rbx, 0xC0) || !BbscWorldSyncEnabled()) {
+        return;
+    }
+    if (BbscEndingEvent(BbscEventIdOf(registers->rbx))) { // whatever the session state: it is ending right here
+        const u64 step = BbscEventArguments(registers->rbx);
+        if (!ReadablePointer(step, 5)) {
+            return;
+        }
+        if (ReadValue<u32>(step, 0) == 9180) {
+            const bool film = ReadValue<u8>(step, 4) != 0;
+            bbsc_ending_film_ms = film ? SteadyNowMs() : 0;
+            if (const u64 g = GetGlobalState();
+                !film && GetSessionState() == 6 && ReadablePointer(g, 0x1598) && ReadValue<u8>(g, 0x1592) == 0) {
+                bbsc_ending_together = BbscSharedProgressEnabled();
+                bbsc_ending_over = !bbsc_ending_together;
+                bbsc_new_game_stage = bbsc_ending_together ? 1 : 0;
+                bbsc_new_game_type = GetLocalPlayerType();
+                if (bbsc_ending_together) { // here, not with the host's: Gehrman's offer counts it before the film
+                    WriteValue<s32>(g, 0x159C, std::min(ReadValue<s32>(g, 0x159C) + 1, 7));
+                }
+            }
+            BBSC_TIMELINE("STORY", "the game's ending: the film {}", film ? "starts" : "is over");
+            if (film && BbscCurtainActive()) { // dead in the last blow: nothing of ours runs during a film
+                BbscLoadingScreen(false);
+                KeepClosingBbscLoadingScreen("the ending");
+                bbsc_curtain.notice = nullptr;
+                EndBbscDeathCurtain(SteadyNowMs(), "the ending starts");
+            }
+            LOG_INFO(Debug, "BBSC ending: event {}, the film {}", BbscEventIdOf(registers->rbx), film ? "starts" : "is over");
+        } else if (const u64 global = GetGlobalState();
+                   !bbsc_ending_together && ReadablePointer(global, 0x1593) && ReadValue<u8>(global, 0x1592) == 0) {
+            // "the game is finished" is true in the host's world only: ours sets 9180 off once more
+            static constexpr std::array<u32, 2> Off{9180, 0};
+            static std::array<u64, 24> instance{};
+            instance[0xB8 / 8] = reinterpret_cast<u64>(Off.data());
+            const_cast<GuestRegisterSnapshot*>(registers)->rbx = reinterpret_cast<u64>(instance.data());
+        }
+        return;
+    }
+    if (const s32 state = GetSessionState();
+        (state == 3 || state == 6) && BbscEventIdOf(registers->rbx) == BbscCrownEvent) {
+        const u64 crown = BbscEventArguments(registers->rbx);
+        if (ReadablePointer(crown, 5) && ReadValue<u8>(crown, 4) == 1) {
+            bbsc_crown_seen_ms = SteadyNowMs();
+            bbsc_crown_force_until = 0;
+            if (!bbsc_crown_forced.exchange(false)) {
+                QueueBbscGuestStory(BbscCrownEvent, 2);
+            }
+        }
+        return;
+    }
+    if (!BbscGuestInHostWorld() ||
+        std::ranges::find(BbscActionGuestEvents, BbscEventIdOf(registers->rbx)) == BbscActionGuestEvents.end()) {
+        return;
+    }
+    const u64 arguments = BbscEventArguments(registers->rbx);
+    if (!ReadablePointer(arguments, 5) || ReadValue<u8>(arguments, 4) != 1) {
+        return; // the "off" ones only clean up before the wait
+    }
+    if (const u32 flag = ReadValue<u32>(arguments, 0); BbscSharedTalkFlag(flag)) {
+        QueueBbscGuestStory(flag, 1);
+    }
+}
+
+u8 bbsc_session_message_skip = 0;
+void PS4_SYSV_ABI BbscSessionMessageHook(u64 /*tag*/, const GuestRegisterSnapshot* /*registers*/) {
+    if (ReadValue<u64>(image_base + 0x0553E878, 0) == 0) {
+        bbsc_session_message_skip = 1; // they wait in the queue
+        static s64 logged_ms = 0;
+        if (const s64 now = SteadyNowMs(); now - logged_ms > 5'000) {
+            logged_ms = now;
+            LOG_INFO(Debug, "BBSC session: messages wait, no world yet");
+        }
+    }
+}
+
+// Event instruction 2003[21] counts one more New Game+ (0x017C0FD2, RAX+0x68 the count): the host's, never a guest's.
+void PS4_SYSV_ABI BbscNewGamePlusHook(u64 /*tag*/, const GuestRegisterSnapshot* registers) {
+    const u64 global = GetGlobalState();
+    if (registers == nullptr || !ReadablePointer(global, 0x1593) || ReadValue<u8>(global, 0x1592) != 0) {
+        return;
+    }
+    // The live count is the host's world's here (the join put it there); our own waits in +0x159C.
+    bbsc_new_game_host_count = std::min(ReadValue<s32>(registers->rax, 0x68) + 1, 7);
+    LOG_INFO(Debug, "BBSC ending: the host's world goes to New Game+ {}, our own is at {}",
+             ReadValue<s32>(registers->rax, 0x68) + 1, ReadValue<s32>(global, 0x159C));
+}
+
+// Event instruction 2000[0] starts another event (0x017C8076; RSI = the event's instance, args {slot, event, ...}).
+// Event 9350(points), Insight, ends at once on a guest, so TickBbscGuestInsight gives the points instead.
+void PS4_SYSV_ABI BbscStartEventHook(u64 /*tag*/, const GuestRegisterSnapshot* registers) {
+    if (registers == nullptr || !ReadablePointer(registers->rsi, 0xC0) || !BbscWorldSyncEnabled() ||
+        !BbscGuestInHostWorld()) {
+        return;
+    }
+    const u64 arguments = BbscEventArguments(registers->rsi);
+    if (!ReadablePointer(arguments, 12) || ReadValue<s32>(arguments, 4) != 9350) {
+        return;
+    }
+    const u32 points = ReadValue<u32>(arguments, 8);
+    const auto boss = std::ranges::find(BbscInsightEvents, BbscEventIdOf(registers->rsi),
+                                        [](const auto& entry) { return entry[0]; });
+    const bool paid = boss != BbscInsightEvents.end() &&
+                      bbsc_insight_paid[boss - BbscInsightEvents.begin()].exchange(true);
+    if (points <= 9 && !paid) {
+        LOG_INFO(Debug, "BBSC story: our event {} gives {} Insight", BbscEventIdOf(registers->rsi), points);
+        bbsc_guest_insight_owed += points;
+    }
+}
+
+// Event instruction 2003[17] turns on one flag of a range by chance (0x017C0D81: RAX the random number, RBX the
+// size of the range, R13 its first flag). Each game threw its own dice: Gehrman asleep in the Dream for one
+// player only (2026-12-31), Micolash fleeing by another way. The dice of the host's load are the same for all:
+// its number, which travels with BbscFollowMessage.sequence, and how many times that range was thrown since.
+void PS4_SYSV_ABI BbscRandomFlagHook(u64 /*tag*/, const GuestRegisterSnapshot* registers) {
+    static u32 last_load = 0;
+    static std::map<u32, u32> thrown;
+    if (registers == nullptr || !BbscWorldSyncEnabled() || !BbscWarpTogetherEnabled()) {
+        return;
+    }
+    const u32 own_load = bbsc_world_loads.load();
+    if (std::exchange(last_load, own_load) != own_load) {
+        thrown.clear();
+    }
+    u32 load = own_load;
+    if (BbscGuestInHostWorld()) {
+        std::scoped_lock lock{bbsc_follow_mutex};
+        load = bbsc_follow_latest.sequence >> 20;
+    }
+    const u32 first = static_cast<u32>(registers->r13);
+    u32 x = first * 2'654'435'761u ^ (load & 0xFFF) * 40'503u ^ thrown[first]++ * 2'246'822'519u;
+    x = (x ^ (x >> 15)) * 3'266'489'917u;
+    x ^= x >> 16;
+    const_cast<GuestRegisterSnapshot*>(registers)->rax = x;
+    LOG_INFO(Debug, "BBSC story: the dice of flag {} in load {} say {} of {}", first, load,
+             x % std::max<u32>(static_cast<u32>(registers->rbx), 1), static_cast<u32>(registers->rbx));
+}
+
+// PRUEBA-NO-PUBLICAR
+void PS4_SYSV_ABI PruebaTrasladoHook(u64 tag, const GuestRegisterSnapshot* r) {
+    if (tag == 0) {
+        LOG_INFO(Debug, "PRUEBA traslado pide origen {} punto {} destino {}", static_cast<u32>(r->rdi), static_cast<u32>(r->rsi), static_cast<u32>(r->rdx));
+    } else if (tag == 3 || tag == 4) {
+        LOG_INFO(Debug, "PRUEBA inventario {} casilla {} n {} desde {:#x}", tag == 3 ? "resta" : "libera", static_cast<s32>(r->rsi), static_cast<s32>(r->rdx), ReadValue<u64>(r->rsp, 0) - image_base);
+    } else if (tag == 1) {
+        const auto* p = reinterpret_cast<const float*>(r->rdx);
+        LOG_INFO(Debug, "PRUEBA traslado en cola {} a {} {} {}", static_cast<u32>(r->rsi), p[0], p[1], p[2]);
+    } else {
+        const auto* p = reinterpret_cast<const float*>(r->rsi);
+        LOG_INFO(Debug, "PRUEBA traslado aplica {} a {} {} {}", ReadValue<u32>(r->rdi, 0x1F0), p[0], p[1], p[2]);
+    }
+}
+// PRUEBA-NO-PUBLICAR
 void InstallBbscDreamHooks() {
-    if (image_base == 0 || !BbscDreamEnabled()) {
+    if (image_base == 0) {
+        return;
+    }
+    static constexpr std::array<u8, 6> GiveItemsSite{0x55, 0x48, 0x89, 0xE5, 0x41, 0x57};
+    if (!InstallGuestCodeHook(reinterpret_cast<void*>(image_base + GiveItemsOffset),
+                              std::span<const u8>{GiveItemsSite}, 0, BbscGuestDropGiveHook, &bbsc_guest_drop_skip)) {
+        LOG_ERROR(Debug, "BBSC guest drop: every enemy drop will show the game's item popup");
+    }
+    static constexpr std::array<u8, 6> KeyListSite{0x55, 0x48, 0x89, 0xE5, 0x41, 0x57};
+    if (!InstallGuestCodeHook(reinterpret_cast<void*>(image_base + KeyItemListSwapOffset),
+                              std::span<const u8>{KeyListSite}, 0, BbscKeyItemListHook)) {
+        LOG_ERROR(Debug, "BBSC items: a guest will lose the key items it gets in the host's world");
+    }
+    if (!InstallGuestCodeHook(reinterpret_cast<void*>(image_base + 0x017AE0D0), // the same prologue
+                              std::span<const u8>{KeyListSite}, 0, BbscCordEffectHook, &bbsc_cord_effect_skip)) {
+        LOG_ERROR(Debug, "BBSC story: the cords a guest eats count in the host's world");
+    }
+    if (!BbscDreamEnabled()) {
         return;
     }
     static constexpr std::array<u8, 5> TalkSite{0x4A, 0x8B, 0x7C, 0xE9, 0x18};
@@ -12601,6 +13827,61 @@ void InstallBbscDreamHooks() {
     const bool type = InstallGuestCodeHook(
         reinterpret_cast<void*>(image_base + CharacterTypeCheckOffset),
         std::span<const u8>{TypeCheckPrologue}, 1, BbscDreamTypeCheckHook, &bbsc_dream_type_skip);
+    static constexpr std::array<u8, 6> TalkFlagSite{0x45, 0x85, 0xE4, 0x0F, 0x95, 0xC0}; // test r12d; setne al
+    if (!InstallGuestCodeHook(reinterpret_cast<void*>(image_base + 0x02043F4B),
+                              std::span<const u8>{TalkFlagSite}, 0, BbscTalkFlagHook)) {
+        LOG_ERROR(Debug, "BBSC story: talks and gifts will not reach the other players");
+    }
+    // PRUEBA-NO-PUBLICAR
+    static constexpr std::array<u8, 6> PT{0x55, 0x48, 0x89, 0xE5, 0x41, 0x57}, PU{0x55, 0x48, 0x89, 0xE5, 0x41, 0x56};
+    LOG_INFO(Debug, "PRUEBA traslado {} {} {} {}",
+        InstallGuestCodeHook(reinterpret_cast<void*>(image_base + 0x014D94A0), std::span<const u8>{PT}, 3, PruebaTrasladoHook),
+        InstallGuestCodeHook(reinterpret_cast<void*>(image_base + 0x014DAB20), std::span<const u8>{PT}, 4, PruebaTrasladoHook),
+        InstallGuestCodeHook(reinterpret_cast<void*>(image_base + 0x013DC5D0), std::span<const u8>{PT}, 1, PruebaTrasladoHook),
+        InstallGuestCodeHook(reinterpret_cast<void*>(image_base + 0x018C16A0), std::span<const u8>{PU}, 2, PruebaTrasladoHook));
+    // PRUEBA-NO-PUBLICAR
+    static constexpr std::array<u8, 7> DiceSite{0x31, 0xD2, 0xF7, 0xF3, 0x41, 0x01, 0xD5}; // edx=0; div; add
+    if (!InstallGuestCodeHook(reinterpret_cast<void*>(image_base + 0x017C0D81),
+                              std::span<const u8>{DiceSite}, 0, BbscRandomFlagHook)) {
+        LOG_ERROR(Debug, "BBSC story: the events' dice stay different for each player");
+    }
+    static constexpr std::array<u8, 8> ClientSite{0x48, 0xC7, 0x45, 0xA0, 0, 0, 0, 0}; // mov qword [rbp-0x60],0
+    if (!InstallGuestCodeHook(reinterpret_cast<void*>(image_base + 0x017BF609),
+                              std::span<const u8>{ClientSite}, 0, BbscClientEndHook)) {
+        LOG_ERROR(Debug, "BBSC story: a guest will not see Cainhurst's quests nor open the key items' chests");
+    }
+    static constexpr std::array<u8, 10> TakeSite{0x41, 0x8B, 0x46, 0x04, 0x89, 0x85, 0x84, 0xFE, 0xFF, 0xFF};
+    if (!InstallGuestCodeHook(reinterpret_cast<void*>(image_base + 0x017C118A), // mov eax,[r14+4]
+                              std::span<const u8>{TakeSite}, 0, BbscTakeItemHook)) {
+        LOG_ERROR(Debug, "BBSC story: a guest loses its own flesh of the queen on the host's altar");
+    }
+    static constexpr std::array<u8, 7> AwardSite{0x48, 0x8B, 0x8B, 0xB8, 0x00, 0x00, 0x00}; // mov rcx,[rbx+0xB8]
+    if (!InstallGuestCodeHook(reinterpret_cast<void*>(image_base + 0x017C063A),
+                              std::span<const u8>{AwardSite}, 0, BbscGiftAwardHook)) {
+        LOG_ERROR(Debug, "BBSC story: the NPCs' gifts will not reach a guest");
+    }
+    if (!InstallGuestCodeHook(reinterpret_cast<void*>(image_base + 0x017C04FF),
+                              std::span<const u8>{AwardSite}, 0, BbscSetFlagHook)) { // the same instruction
+        LOG_ERROR(Debug, "BBSC story: what a guest does to an NPC will not reach the host");
+    }
+    static constexpr std::array<u8, 7> PlusSite{0x8B, 0x50, 0x68, 0x31, 0xC9, 0x89, 0xD6}; // mov edx,[rax+0x68]
+    bbsc_ending_ready = InstallGuestCodeHook(reinterpret_cast<void*>(image_base + 0x017C0FD2),
+                                             std::span<const u8>{PlusSite}, 0, BbscNewGamePlusHook);
+    if (!bbsc_ending_ready) {
+        LOG_ERROR(Debug, "BBSC story: a guest will not see the game's ending");
+    }
+    // The session's messages (0x01783160) want the world's characters [0x0553E878]; New Game+ builds its world
+    // twice, and a guest's message in between closed the host's game (panic 177 at 0x017836A7, 2026-12-31).
+    static constexpr std::array<u8, 6> MessagePrologue{0x55, 0x48, 0x89, 0xE5, 0x41, 0x57};
+    if (!InstallGuestCodeHook(reinterpret_cast<void*>(image_base + 0x01783160), std::span<const u8>{MessagePrologue},
+                              0, BbscSessionMessageHook, &bbsc_session_message_skip)) {
+        LOG_ERROR(Debug, "BBSC ending: a guest arriving during a load can close the host's game");
+    }
+    static constexpr std::array<u8, 7> StartSite{0x48, 0x8B, 0xBE, 0xB8, 0x00, 0x00, 0x00}; // mov rdi,[rsi+0xB8]
+    if (!InstallGuestCodeHook(reinterpret_cast<void*>(image_base + 0x017C8076),
+                              std::span<const u8>{StartSite}, 0, BbscStartEventHook)) {
+        LOG_ERROR(Debug, "BBSC story: a guest gets no Insight for what it finds");
+    }
     if (!talk || !type) {
         LOG_ERROR(Debug, "BBSC Dream: hooks failed (talk {}, event type check {})", talk, type);
         return;
@@ -13687,7 +14968,7 @@ void TickBbscRejoinLines() {
 // The carrier text stays ours until the banner has drawn it. 0x0138A750 only queues the banner and
 // the text is looked up when it is drawn, a few frames later: putting the original entry back at
 // once made the guest's respawn notice read "?ActionEventInfo?" (screenshots 2026-09-28).
-constexpr s64 BbscNoticeHoldMs = 10'000;
+constexpr s64 BbscNoticeHoldMs = 60'000; // 10 s was not enough when a load came in between (2026-12-31)
 u64 bbsc_notice_slot = 0;
 bool bbsc_banner_own_pending = false; // a BBSC notice is queued (the join banner filter lets it be)
 u64 bbsc_notice_original = 0;
@@ -13888,12 +15169,34 @@ constexpr u64 KillRewardForKillerOffset = 0x018FC1E0;
 constexpr u64 PlayerAddEchoesOffset = 0x018FC600;
 constexpr int BbscEchoPathLogLimit = 300;
 std::atomic<int> bbsc_echo_path_logged{0};
+u8 bbsc_old_world_reward_skip = 0;
+
+// The host's world loaded again and this guest still stands in the one before (its own load comes a second or
+// two later): whoever is dead in the new one drops dead here and was paid as a kill (2026-12-31: 19 555 echoes
+// for the beggar of the Forbidden Woods, nothing for the host). The host's reports stop while it loads.
+// shortcut: a real kill in that moment is not paid either; tell them apart by the killer if anybody notices.
+bool BbscHostWorldIsAhead() {
+    if (!BbscWarpTogetherEnabled() || !BbscGuestInHostWorld()) {
+        return false;
+    }
+    std::scoped_lock lock{bbsc_follow_mutex};
+    const auto& host = bbsc_follow_latest;
+    return host.received_ms != 0 &&
+           (SteadyNowMs() - host.received_ms > 1'500 ||
+            (host.load_from_ms != 0 &&
+             host.load_from_ms > bbsc_world_load_ms.load() + BbscFollowBothLoadMs));
+}
 
 void PS4_SYSV_ABI BbscEchoPathHook(u64 tag, const GuestRegisterSnapshot* registers) {
     if (registers == nullptr) {
         return;
     }
     if (tag == 0) {
+        if (BbscHostWorldIsAhead()) {
+            bbsc_old_world_reward_skip = 1;
+            LOG_INFO(Debug, "BBSC echo path: a death of the world the host has left, no reward");
+            return;
+        }
         NoteBbscGuestEnemyDeath(registers->rdi); // before the log limit below
     }
     const s32 session_state = GetSessionState();
@@ -14020,7 +15323,8 @@ void InstallBbscEchoPathHooks() {
     int installed = 0;
     for (const auto& hook : hooks) {
         if (InstallGuestCodeHook(reinterpret_cast<void*>(image_base + hook.offset), hook.prologue,
-                                 hook.tag, BbscEchoPathHook)) {
+                                 hook.tag, BbscEchoPathHook,
+                                 hook.tag == 0 ? &bbsc_old_world_reward_skip : nullptr)) {
             ++installed;
         } else {
             LOG_ERROR(Debug, "BBSC echo path: could not hook {:#x}", hook.offset);
@@ -14410,6 +15714,10 @@ void PrepareBbscScaling() {
         }
         std::array<u8, SpEffectRowSize> clean{};
         std::memcpy(clean.data(), reinterpret_cast<const void*>(source), clean.size());
+        // Alone until TickBbscScaling says otherwise. It does not run during a load: with the template's x1.50 every enemy
+        // of the first load after the game's start had half as much HP again, also alone (2026-12-31).
+        const float alone = 1.0F;
+        std::memcpy(clean.data() + 16, &alone, sizeof(alone));
         std::memcpy(reinterpret_cast<void*>(enemy), clean.data(), clean.size());
         std::memcpy(reinterpret_cast<void*>(boss), clean.data(), clean.size());
         bbsc_scale_rows_enemy.push_back(enemy);
@@ -14468,6 +15776,47 @@ void PrepareBbscScaling() {
     bbsc_scale_state = ok ? BbscScaleState::Ready : BbscScaleState::Failed;
 }
 
+// Every loaded character but the local player: call(chr, its HP data (+0xF8 HP, +0xFC max HP), block, index).
+template <typename Call>
+void ForEachBbscCharacter(Call&& call) {
+    const u64 world_chr = ReadValue<u64>(image_base + CandidateLocalStatePointerOffset, 0);
+    if (!ReadablePointer(world_chr, 0x850 + 64 * 8)) {
+        return;
+    }
+    const u64 local = ReadValue<u64>(world_chr, 0x60);
+    // Character handles: block (h >> 14) & 0x3F of [WorldChrMan+0x850 + block*8] (+0 count, +8
+    // entries of 0x38 with the ChrIns at +0), as the boss bar decodes them. Players are block 0's
+    // first entries; they are skipped by the "HP above max" test anyway (and the local one by name).
+    const u64 blocks_info = ReadValue<u64>(world_chr, 0x08);
+    const s32 block_count = ReadablePointer(blocks_info, 0x1C)
+                                ? std::clamp(ReadValue<s32>(blocks_info, 0x18) + 2, 0, 64)
+                                : 0;
+    for (s32 b = 0; b < block_count; ++b) {
+        const u64 block = ReadValue<u64>(world_chr, 0x850 + static_cast<size_t>(b) * 8);
+        if (!ReadablePointer(block, 0x10)) {
+            continue;
+        }
+        const s32 count = ReadValue<s32>(block, 0);
+        const u64 entries = ReadValue<u64>(block, 8);
+        if (count <= 0 || count > 0x3FFF ||
+            !ReadablePointer(entries, static_cast<size_t>(count) * 0x38)) {
+            continue;
+        }
+        for (s32 i = 0; i < count; ++i) {
+            const u64 chr = ReadValue<u64>(entries, static_cast<size_t>(i) * 0x38);
+            if (chr == 0 || chr == local || !ReadablePointer(chr, 0x3B8)) {
+                continue;
+            }
+            const u64 modules = ReadValue<u64>(chr, 0x3B0);
+            const u64 data = ReadablePointer(modules, 0x28) ? ReadValue<u64>(modules, 0x20) : 0;
+            if (!ReadablePointer(data, 0x100)) {
+                continue;
+            }
+            call(chr, data, b, i);
+        }
+    }
+}
+
 void TickBbscScaling() {
     if (!BbscScalingEnabled() || image_base == 0) {
         return;
@@ -14515,13 +15864,43 @@ void TickBbscScaling() {
         const float armor = static_cast<float>(npc.armor) * rate(npc.boss ? boss_stagger : enemy_stagger);
         WriteValue(npc.row, 280, static_cast<s16>(std::min(armor, 32767.0F)));
     }
+    // The effect only acts when a character is made: what the host already had around it when a guest joined stayed at
+    // x1.00 while the guest's copies came with x1.40 (2026-12-31, 94 of 248 characters). So those change with it.
+    static std::array<float, 2> written_hp{1.0F, 1.0F}; // enemies, bosses
+    const std::array<float, 2> factor{rate(enemy_hp) / written_hp[0], rate(boss_hp) / written_hp[1]};
+    written_hp = {rate(enemy_hp), rate(boss_hp)};
+    size_t adjusted = 0;
+    if (factor[0] != 1.0F || factor[1] != 1.0F) {
+        std::map<u64, bool> scaled; // NpcParam row -> boss
+        for (const BbscScaledNpc& npc : bbsc_scaled_npcs) {
+            scaled.emplace(npc.row, npc.boss);
+        }
+        ForEachBbscCharacter([&](u64 chr, u64 data, s32 /*block*/, s32 /*index*/) {
+            auto npc = scaled.end();
+            for (const size_t at : {0x3C8, 0x440}) { // enemies, NPC hunters
+                const u64 param = ReadablePointer(chr, at + 8) ? ReadValue<u64>(chr, at) : 0;
+                if (npc == scaled.end() && ReadablePointer(param, 0x10)) {
+                    npc = scaled.find(ReadValue<u64>(param, 0x08));
+                }
+            }
+            const s32 hp = ReadValue<s32>(data, 0xF8);
+            if (npc == scaled.end() || hp <= 0 || !HasMemoryAccess(data + 0xF8, 8, MemoryProt::CpuWrite)) {
+                return;
+            }
+            const float by = factor[npc->second ? 1 : 0];
+            const s32 max_hp = ReadValue<s32>(data, 0xFC);
+            WriteValue<s32>(data, 0xFC, std::max(1, static_cast<s32>(static_cast<float>(max_hp) * by)));
+            WriteValue<s32>(data, 0xF8, std::max(1, static_cast<s32>(static_cast<float>(hp) * by)));
+            ++adjusted;
+        });
+    }
     bbsc_scale_written = key;
     LOG_INFO(Debug,
              "BBSC scaling: {} guest(s) (game count {}, members {}) -> enemies HP x{:.2f}, bosses HP "
-             "x{:.2f}, damage x{:.2f}, stagger +{}% / +{}% (bosses) - {} settings",
+             "x{:.2f}, damage x{:.2f}, stagger +{}% / +{}% (bosses) - {} settings, {} characters here adjusted",
              extra, guests, GetBbscSessionMemberCount(GetGlobalState()), rate(enemy_hp),
              rate(boss_hp), rate(damage), enemy_stagger * extra, boss_stagger * extra,
-             from_host ? "the host's" : "own");
+             from_host ? "the host's" : "own", adjusted);
     BBSC_TIMELINE("SCALING", "scaling: {} guest(s) (game count {}, members {}) -> enemies HP x{:.2f}, bosses HP "
              "x{:.2f}, damage x{:.2f}, stagger +{}% / +{}% (bosses) - {} settings",
              extra, guests, GetBbscSessionMemberCount(GetGlobalState()), rate(enemy_hp),
@@ -14546,56 +15925,20 @@ void TickBbscScaledMaxHp() {
         return;
     }
     last_ms = now;
-    const u64 world_chr = ReadValue<u64>(image_base + CandidateLocalStatePointerOffset, 0);
-    if (!ReadablePointer(world_chr, 0x850 + 64 * 8)) {
-        return;
-    }
-    const u64 local = ReadValue<u64>(world_chr, 0x60);
-    // Character handles: block (h >> 14) & 0x3F of [WorldChrMan+0x850 + block*8] (+0 count, +8
-    // entries of 0x38 with the ChrIns at +0), as the boss bar decodes them. Players are block 0's
-    // first entries; they are skipped by the "HP above max" test anyway (and the local one by name).
-    const u64 blocks_info = ReadValue<u64>(world_chr, 0x08);
-    const s32 block_count = ReadablePointer(blocks_info, 0x1C)
-                                ? std::clamp(ReadValue<s32>(blocks_info, 0x18) + 2, 0, 64)
-                                : 0;
-    size_t fixed = 0;
-    for (s32 b = 0; b < block_count; ++b) {
-        const u64 block = ReadValue<u64>(world_chr, 0x850 + static_cast<size_t>(b) * 8);
-        if (!ReadablePointer(block, 0x10)) {
-            continue;
+    ForEachBbscCharacter([&](u64 chr, u64 data, s32 b, s32 i) {
+        const s32 hp = ReadValue<s32>(data, 0xF8);
+        const s32 max_hp = ReadValue<s32>(data, 0xFC);
+        if (max_hp <= 0 || hp <= max_hp || hp > max_hp * 20) {
+            return;
         }
-        const s32 count = ReadValue<s32>(block, 0);
-        const u64 entries = ReadValue<u64>(block, 8);
-        if (count <= 0 || count > 0x3FFF ||
-            !ReadablePointer(entries, static_cast<size_t>(count) * 0x38)) {
-            continue;
+        WriteValue<s32>(data, 0xFC, hp);
+        if (logged < 40) {
+            ++logged;
+            LOG_INFO(Debug, "BBSC scaling: character {:#x} (block {} #{}) HP {} over its max {} - "
+                            "max raised so its bar starts full{}",
+                     chr, b, i, hp, max_hp, BossFightActive() ? " (boss fight on)" : "");
         }
-        for (s32 i = 0; i < count; ++i) {
-            const u64 chr = ReadValue<u64>(entries, static_cast<size_t>(i) * 0x38);
-            if (chr == 0 || chr == local || !ReadablePointer(chr, 0x3B8)) {
-                continue;
-            }
-            const u64 modules = ReadValue<u64>(chr, 0x3B0);
-            const u64 data = ReadablePointer(modules, 0x28) ? ReadValue<u64>(modules, 0x20) : 0;
-            if (!ReadablePointer(data, 0x100)) {
-                continue;
-            }
-            const s32 hp = ReadValue<s32>(data, 0xF8);
-            const s32 max_hp = ReadValue<s32>(data, 0xFC);
-            if (max_hp <= 0 || hp <= max_hp || hp > max_hp * 20) {
-                continue;
-            }
-            WriteValue<s32>(data, 0xFC, hp);
-            ++fixed;
-            if (logged < 40) {
-                ++logged;
-                LOG_INFO(Debug, "BBSC scaling: character {:#x} (block {} #{}) HP {} over its max {} - "
-                                "max raised so its bar starts full{}",
-                         chr, b, i, hp, max_hp, BossFightActive() ? " (boss fight on)" : "");
-            }
-        }
-    }
-    (void)fixed;
+    });
 }
 
 // Solid NPCs for a guest (2026-10-12, Weronika/Eryk test: "all NPCs are phantoms except the Dream
@@ -14783,6 +16126,13 @@ void PrepareBbscKitRows(u64 table) {
         WriteValue<s32>(row, 100, -1);           // replaceItemId_bySpEffect
         WriteValue<s32>(row, 104, -1);           // replaceTriggerSpEffectId
         WriteValue<u8>(row, 58, 0);              // goodsType: normal item (some slots were keys)
+    }
+    // Things a hunter alone may use and the game forbids in co-op: the Hunter's Marks (everyone) and
+    // the Umbilical Cords (a guest). +0x44: bit 2 a guest, bit 4 in co-op.
+    for (const u32 id : {100u, 1400u, 4320u, 4321u, 4322u, 4323u}) {
+        if (const u64 row = BbscParamRow(table, id); row != 0) {
+            WriteValue<u8>(row, 68, ReadValue<u8>(row, 68) | 0x14);
+        }
     }
     for (const u32 id : BbscHiddenVanilla) {
         if (const u64 row = BbscParamRow(table, id); row != 0) {
@@ -15218,6 +16568,37 @@ constexpr std::array<BbscGestureFlag, 17> BbscGestureFlags{{
     {10, 6750}, {11, 6751}, {13, 6753}, {14, 6754}, {15, 6755},    {16, 6756},
     {17, 6757}, {18, 6758}, {19, 6759}, {20, 6760}, {22, 6770},
 }};
+
+bool BbscGestureGivenBy(u32 flag) {
+    return std::ranges::any_of(BbscGestureFlags, [flag](const auto& g) { return g.flag == flag; });
+}
+
+// Another player was taught this flag's gesture in our world: we learn it too, as talk command 66 does it.
+void LearnBbscGesture(u32 flag) {
+    const auto given = std::ranges::find(BbscGestureFlags, flag, &BbscGestureFlag::flag);
+    const u64 holder = ReadValue<u64>(image_base + 0x0553B130, 0);
+    const u64 data = ReadablePointer(holder, 0x10) ? ReadValue<u64>(holder, 0x08) : 0;
+    const u64 list = ReadablePointer(data, 0x5C0) ? ReadValue<u64>(data, 0x5B8) : 0;
+    if (given == BbscGestureFlags.end() || !ReadablePointer(list, 0x10 + 30 * 4)) {
+        return;
+    }
+    for (u32 slot = 0; slot < 30; ++slot) {
+        const u32 entry = ReadValue<u32>(list, 0x10 + slot * 4);
+        if (entry > 0xFFFEFFFF || (entry & 0xFFFE) == 0xFFFE ||
+            (static_cast<s16>(entry & 0xFFFF) >> 1) != given->gesture + 1) {
+            continue;
+        }
+        if ((entry & 1) == 0) {
+            WriteValue<u32>(list, 0x10 + slot * 4, entry | 1);
+            using SetEventFlag = u64 PS4_SYSV_ABI (*)(u64 unused, u32 flag, u8 value);
+            reinterpret_cast<SetEventFlag>(image_base + 0x0132E5A0)(0, flag, 1);
+            LOG_INFO(Debug, "BBSC story: gesture {} learned with the other player (flag {})", given->gesture,
+                     flag);
+            BbscAnnounce(u"New gesture learned.", "gesture");
+        }
+        return;
+    }
+}
 
 void TickBbscOwnGestureFlags() {
     static s64 checked_ms = 0;
@@ -17038,12 +18419,58 @@ void ApplyBbscBellsAnywhere(const GuestRegisterSnapshot* registers) {
     }
 }
 
+// The events that turn a character into another (the beggar into the beast) bring the second one to a point of the
+// first one's model: 0x013CCBD0(first, point, second). With that model not loaded - in co-op the partner may be
+// the one who is there, far from the host - the game moved nothing, and the beast of the Forbidden Woods, kept
+// under the map until then, fell to its death (2026-12-31). The first one's place is used then.
+void WarpToBbscUnloadedCharacter(u32 first, u32 point, u32 second) {
+    const s32 session = GetSessionState();
+    if (!BbscWorldSyncEnabled() || image_base == 0 || (session != 3 && session != 6)) {
+        return;
+    }
+    using FindCharacter = u64 PS4_SYSV_ABI (*)(u32 entity, u64, u64);
+    const u64 character = reinterpret_cast<FindCharacter>(image_base + 0x013C97A0)(first, 0, 0);
+    const u64 vtable = ReadablePointer(character, 0x60) ? ReadValue<u64>(character, 0) : 0;
+    const u64 find_point = ReadablePointer(vtable, 0x6B8) ? ReadValue<u64>(vtable, 0x6B0) : 0;
+    if (!IsEbootCodeAddress(find_point) ||
+        (ReadValue<u64>(character, 0x48) != 0 &&
+         reinterpret_cast<u64 PS4_SYSV_ABI (*)(u64, const u32*)>(find_point)(character, &point) != 0)) {
+        return; // the game does it
+    }
+    // As 0x013CB3D0 reads them: turn at +0x1D0, place at +0x1E0.
+    u64 body = ReadValue<u64>(character, 0x58);
+    for (const u64 step : {u64{8}, u64{0x3B0}, u64{0x68}}) {
+        body = ReadablePointer(body, step + 8) ? ReadValue<u64>(body, step) : 0;
+    }
+    const u64 warps = ReadValue<u64>(image_base + 0x0553B108, 0);
+    if (!ReadablePointer(body, 0x1F0) || !ReadablePointer(warps, 0x10)) {
+        return;
+    }
+    using QueueWarp = void PS4_SYSV_ABI (*)(u64 queue, u32 entity, u64 place, u64 turn);
+    reinterpret_cast<QueueWarp>(image_base + 0x013DC5D0)(ReadValue<u64>(warps, 8), second, body + 0x1E0,
+                                                         body + 0x1D0);
+    LOG_INFO(Debug, "BBSC story: {} takes the place of {}, whose model is not loaded here", second, first);
+}
+
 void PS4_SYSV_ABI TraceEntry(u64 tag, const GuestRegisterSnapshot* registers) {
     if (tag >= Sites.size() || registers == nullptr) {
         return;
     }
 
     const auto& site = Sites[tag];
+    if (site.offset == 0x013CCBD0) {
+        WarpToBbscUnloadedCharacter(static_cast<u32>(registers->rdi), static_cast<u32>(registers->rsi),
+                                    static_cast<u32>(registers->rdx));
+    }
+    if (site.offset == 0x0194100A) { // Warp.StageTransition.AcknowledgeCheck
+        StepBbscNewGamePlus();
+        SendBbscEndingGuestHome();
+    }
+    if (site.offset == StageTransitionOffset) {
+        bbsc_world_load_ms.store(SteadyNowMs());
+        LOG_INFO(Debug, "BBSC warp together: world load {} begins (session state {})",
+                 bbsc_world_loads.fetch_add(1) + 1, GetSessionState());
+    }
     if (site.offset == ItemUsableResultOffset) {
         ApplyBbscBellsAnywhere(registers);
     }
@@ -17065,6 +18492,10 @@ void PS4_SYSV_ABI TraceEntry(u64 tag, const GuestRegisterSnapshot* registers) {
     if (site.offset == 0x0178D9C0 && BbscRejoinEnabled()) {
         RestoreBbscSignTypeBeforeReloadFinish();
     }
+    if (bbsc_new_game_stage != 0 && (site.offset == 0x0178D9C0 || site.offset == 0x01938F65)) { // PRUEBA-NO-PUBLICAR
+        LOG_INFO(Debug, "PRUEBA carga {:#x}: Gehrman {} 9802 {} mundo propio {} ciclo {} guardado {}", site.offset, BbscEventFlag(12101800), BbscEventFlag(9802),
+                 ReadValue<u8>(GetGlobalState(), 0x1592), ReadValue<s32>(ReadValue<u64>(image_base + 0x0553B130, 0), 0x68), ReadValue<s32>(GetGlobalState(), 0x159C)); // PRUEBA-NO-PUBLICAR
+    } // PRUEBA-NO-PUBLICAR
     if (site.offset == 0x0178D9C0) {
         RestoreBbscOwnWorldAtLoad(); // only when the load is home (see "Own world journal")
         ApplyBbscHostWorldFlagsAtLoad();
@@ -17097,6 +18528,413 @@ void PS4_SYSV_ABI TraceEntry(u64 tag, const GuestRegisterSnapshot* registers) {
         TickBbscBossGoodsCheck();
         TickBbscRespawnPointWatch();
         TickBbscHostTime();
+        TickBbscPartnerRoles();
+        TickBbscHostStory();
+        TickBbscGuestInsight();
+        TickBbscGuestCords();
+        TickBbscEnding();
+        TickBbscNewGamePlus();
+        SendBbscGuestStory();
+        ApplyBbscGuestStory();
+        if (static const char* tf = std::getenv("BB_TEST_FLAGS"); tf != nullptr) { // PRUEBA-NO-PUBLICAR
+            {
+                static bool had = false;
+                static u64 last = 0;
+                static std::array<u32, 0x24> prev{};
+                const u64 inv = BbscCarriedInventory();
+                const bool has = inv != 0 && BbscInventoryHas(inv, 0x40000000u | 4300);
+                std::array<u32, 0x24> now{};
+                if (inv != 0) std::memcpy(now.data(), reinterpret_cast<const void*>(inv), sizeof(now));
+                if (has != had || inv != last) {
+                    std::string t;
+                    for (size_t k = 0; k < now.size(); ++k) if (now[k] != prev[k]) t += fmt::format(" +{:x}:{:x}->{:x}", k * 4, prev[k], now[k]);
+                    LOG_INFO(Debug, "PRUEBA mochila {:#x} tiene4300 {} sesion {} mapa {:#x}{}", inv, has, GetSessionState(), GetCurrentPackedMap(), t);
+                }
+                had = has; last = inv; prev = now;
+            }
+            static bool prueba_vida = false; // 1 = vida infinita
+            if (const u64 chr = GetLocalPlayerCharacter(); prueba_vida && ReadablePointer(chr, 0x3B8)) {
+                const u64 h = ReadValue<u64>(ReadValue<u64>(chr, 0x3B0), 0x20);
+                if (ReadablePointer(h, 0x100) && ReadValue<s32>(h, 0xF8) > 0) {
+                    WriteValue<s32>(h, 0xFC, 99'999);
+                    WriteValue<s32>(h, 0xF8, 99'999);
+                }
+            }
+            if (const u64 st = BbscFlagGroupStorage(1); st != 0) { // cuenta cada cambio de las misiones
+                static std::array<u8, BbscWorldGroupBytes> prueba_antes{};
+                const std::string d = BbscFlagDiffText(1, prueba_antes.data(), reinterpret_cast<const u8*>(st));
+                std::memcpy(prueba_antes.data(), reinterpret_cast<const u8*>(st), BbscWorldGroupBytes);
+                if (!d.empty()) LOG_INFO(Debug, "PRUEBA misiones:{}", d);
+            }
+            if (std::ifstream in(tf); in) {
+                int v = 0;
+                while (in >> v) {
+                    using SetEventFlag = u64 PS4_SYSV_ABI (*)(u64, u32, u8);
+                    if (v == 3) { // 3 entidad prioridad: control en red de ese personaje
+                        s32 want = 0;
+                        u32 level = 0;
+                        in >> want >> level;
+                        using FindChr = u64 PS4_SYSV_ABI (*)(s32, s32);
+                        const u64 c = reinterpret_cast<FindChr>(image_base + 0x013C97A0)(want, 0);
+                        if (ReadablePointer(c, 0x1F0)) WriteValue<u32>(c, 0x1EC, level);
+                        LOG_INFO(Debug, "PRUEBA control de {} = {:#x} ({})", want, level, c != 0);
+                        continue;
+                    }
+                    if (v == 8) { // 8: papeles de los jugadores
+                        const u64 t = ReadValue<u64>(ReadValue<u64>(image_base + PlayerSlotManagerPointerOffset, 0), 0x10);
+                        for (u32 i = 0; i < 4; ++i)
+                            LOG_INFO(Debug, "PRUEBA papel {}: tipo {} papel {}", i, ReadValue<s32>(t + i * 0x6A0, 0xA4), ReadValue<u8>(t + i * 0x6A0, 0x5D8));
+                        continue;
+                    }
+                    if (v == 17) { // 17: todas las marcas encendidas, a un archivo
+                        std::ofstream out(std::string(std::getenv("BB_TEST_FLAGS")) + ".marcas", std::ios::trunc);
+                        for (u32 key = 0; key < 80'000; ++key) {
+                            if (key >= 10 && (key < 10'000 || (key / 100 % 100 != 0 && (key / 100 % 100 < 21 || key / 100 % 100 > 36)))) continue;
+                            const u64 at = BbscFlagGroupStorage(key);
+                            for (u32 f = 0; at != 0 && f < 1000; ++f) {
+                                if ((reinterpret_cast<const u8*>(at)[f / 8] & (0x80 >> (f % 8))) != 0) out << key * 1000 + f << "\n";
+                            }
+                        }
+                        LOG_INFO(Debug, "PRUEBA marcas escritas");
+                        continue;
+                    }
+                    if (v == 18) { // 18 n: pone el ciclo NG+ (0 = primera partida)
+                        s32 n = 0;
+                        in >> n;
+                        WriteValue<s32>(ReadValue<u64>(image_base + 0x0553B130, 0), 0x68, n);
+                        LOG_INFO(Debug, "PRUEBA ciclo puesto {}", n);
+                        continue;
+                    }
+                    if (v == 21) { // 21: vida de todos los personajes cargados: fila (orden en la tabla), entidad, vida, maximo
+                        std::map<u64, size_t> filas;
+                        for (size_t k = 0; k < bbsc_scaled_npcs.size(); ++k) filas.emplace(bbsc_scaled_npcs[k].row, k);
+                        std::string t;
+                        int total = 0;
+                        ForEachBbscCharacter([&](u64 c, u64 data, s32, s32) {
+                            s64 fila = -1;
+                            for (const size_t at : {0x3C8, 0x440}) {
+                                const u64 p = ReadablePointer(c, at + 8) ? ReadValue<u64>(c, at) : 0;
+                                const auto f = ReadablePointer(p, 0x10) ? filas.find(ReadValue<u64>(p, 8)) : filas.end();
+                                if (fila < 0 && f != filas.end()) fila = static_cast<s64>(f->second);
+                            }
+                            t += fmt::format(" {}:{}:{}:{}:{}", fila, fila >= 0 && bbsc_scaled_npcs[fila].boss ? 1 : 0, ReadValue<s32>(c, 0x1F0), ReadValue<s32>(data, 0xF8), ReadValue<s32>(data, 0xFC));
+                            if (++total % 40 == 0) { LOG_INFO(Debug, "PRUEBA vidas{}", t); t.clear(); }
+                        });
+                        LOG_INFO(Debug, "PRUEBA vidas{}", t);
+                        LOG_INFO(Debug, "PRUEBA vidas fin {} mapa {:#x}", total, GetCurrentPackedMap());
+                        continue;
+                    }
+                    if (v == 20) { // 20 entidad: su fila NpcParam
+                        s32 want = 0;
+                        in >> want;
+                        ForEachBbscCharacter([&](u64 c, u64 data, s32 b, s32 i) {
+                            if (ReadValue<s32>(c, 0x1F0) != want) return;
+                            std::string t;
+                            const auto es = [](u64 p) { return std::ranges::find(bbsc_scaled_npcs, p, &BbscScaledNpc::row) != bbsc_scaled_npcs.end(); };
+                            for (u32 o = 0; o < 0x1000 && ReadablePointer(c, 0x1000); o += 8) {
+                                const u64 p = *reinterpret_cast<const u64*>(c + o);
+                                if (es(p)) t += fmt::format(" {:#x}", o);
+                                if (p > 0x100000000 && ReadablePointer(p, 0x400))
+                                    for (u32 q = 0; q < 0x400; q += 8) if (es(*reinterpret_cast<const u64*>(p + q))) t += fmt::format(" [{:#x}]+{:#x}", o, q);
+                            }
+                            LOG_INFO(Debug, "PRUEBA fila de {} ({} #{}): vida {}/{} en{}", want, b, i, ReadValue<s32>(data, 0xF8), ReadValue<s32>(data, 0xFC), t);
+                        });
+                        continue;
+                    }
+                    if (v == 19) { // 19: donde guarda cada personaje su fila NpcParam
+                        std::set<u64> filas;
+                        for (const auto& n : bbsc_scaled_npcs) filas.insert(n.row);
+                        std::map<u32, int> donde;
+                        int total = 0;
+                        const u64 w = ReadValue<u64>(image_base + CandidateLocalStatePointerOffset, 0);
+                        for (s32 b = 0; b < 64; ++b) {
+                            const u64 block = ReadValue<u64>(w, 0x850 + b * 8);
+                            if (!ReadablePointer(block, 0x10)) continue;
+                            const s32 count = ReadValue<s32>(block, 0);
+                            const u64 entries = ReadValue<u64>(block, 8);
+                            if (count <= 0 || count > 0x3FFF || !ReadablePointer(entries, count * 0x38)) continue;
+                            for (s32 i = 0; i < count; ++i) {
+                                const u64 c = ReadValue<u64>(entries, i * 0x38);
+                                if (c == 0 || !ReadablePointer(c, 0x1000)) continue;
+                                ++total;
+                                for (u32 o = 0; o < 0x1000; o += 8) {
+                                    const u64 p = *reinterpret_cast<const u64*>(c + o);
+                                    if (filas.contains(p)) ++donde[o];
+                                    else if (o < 0x600 && p > 0x100000000 && ReadablePointer(p, 0x100))
+                                        for (u32 q = 0; q < 0x100; q += 8) if (filas.contains(*reinterpret_cast<const u64*>(p + q))) ++donde[0x10000000 + o * 0x1000 + q];
+                                }
+                            }
+                        }
+                        std::string t;
+                        for (const auto& [o, n] : donde) if (n > 20) t += fmt::format(" {:#x}:{}", o, n);
+                        LOG_INFO(Debug, "PRUEBA filas de {} personajes:{}", total, t);
+                        continue;
+                    }
+                    if (v == 16) { // 16: ciclo NG+
+                        const u64 g = GetGlobalState();
+                        LOG_INFO(Debug, "PRUEBA ciclo {} guardado {} ({}) mundo propio {} tipo {} reglas {}", ReadValue<s32>(ReadValue<u64>(image_base + 0x0553B130, 0), 0x68),
+                                 ReadValue<s32>(g, 0x159C), ReadValue<u8>(g, 0x1598), ReadValue<u8>(g, 0x1592), GetLocalPlayerType(), ReadValue<s32>(ReadValue<u64>(image_base + SummonSessionRulesPointerOffset, 0), 0x84));
+                        continue;
+                    }
+                    if (v == 13) { // 13 bloque punto: viaje como el suceso 2003[14]
+                        u32 bloque = 0;
+                        s32 punto = 0;
+                        in >> bloque >> punto;
+                        WriteValue<s32>(GetGlobalState(), 0x1528, punto);
+                        const u64 lua_man = ReadValue<u64>(image_base + 0x0553B0C8, 0);
+                        reinterpret_cast<void PS4_SYSV_ABI (*)(u64, s32)>(image_base + 0x01332BC0)(ReadValue<u64>(lua_man, 8), -1);
+                        reinterpret_cast<u64 PS4_SYSV_ABI (*)()>(image_base + 0x013CDE30)();
+                        LOG_INFO(Debug, "PRUEBA viaja a {} punto {}", bloque, punto);
+                        continue;
+                    }
+                    if (v == 12) { // 12 entidad valor: donde guarda ese numero (para hallar la animacion)
+                        s32 want = 0, val = 0;
+                        in >> want >> val;
+                        using FindChr = u64 PS4_SYSV_ABI (*)(s32, s32);
+                        const u64 c = reinterpret_cast<FindChr>(image_base + 0x013C97A0)(want, 0);
+                        const u64 mod = ReadablePointer(c, 0x3B8) ? ReadValue<u64>(c, 0x3B0) : 0;
+                        std::string at;
+                        for (u32 i = 0; mod != 0 && i < 0x100; i += 8) {
+                            const u64 q = ReadablePointer(mod, i + 8) ? ReadValue<u64>(mod, i) : 0;
+                            for (u32 o = 0; q != 0 && o < 0x600 && ReadablePointer(q, o + 8); o += 4) {
+                                if (ReadValue<s32>(q, o) == val) at += fmt::format("{:#x}>{:#x} ", i, o);
+                                if (o % 8 != 0) continue;
+                                const u64 r = ReadValue<u64>(q, o);
+                                for (u32 e = 0; r > 0x10000 && e < 0x200 && ReadablePointer(r, e + 4); e += 4)
+                                    if (ReadValue<s32>(r, e) == val && at.size() < 900) at += fmt::format("{:#x}>{:#x}>{:#x} ", i, o, e);
+                            }
+                        }
+                        LOG_INFO(Debug, "PRUEBA valor {} en {}: {}", val, want, at);
+                        continue;
+                    }
+                    if (v == 11) { // 11: todos los personajes con numero: apagado, sitio, vida
+                        const u64 w = ReadValue<u64>(image_base + WorldChrManPointerOffset, 0);
+                        int total = 0;
+                        for (u32 bl = 0; bl < 64 && ReadablePointer(w, 0x850 + 64 * 8); ++bl) {
+                            const u64 block = ReadValue<u64>(w, 0x850 + bl * 8);
+                            if (!ReadablePointer(block, 0x10)) continue;
+                            const s32 n = ReadValue<s32>(block, 0);
+                            const u64 list = ReadValue<u64>(block, 8);
+                            for (s32 k = 0; k < n && k < 1024 && ReadablePointer(list, (k + 1) * 0x38); ++k) {
+                                const u64 c = ReadValue<u64>(list, k * 0x38);
+                                if (!ReadablePointer(c, 0x800) || ReadValue<s32>(c, 0x1F0) < 2'000'000 || ReadValue<s32>(c, 0x1F0) > 3'699'999) continue;
+                                const auto t = ReadCharacterTransform(c);
+                                if (!t) continue;
+                                const u64 h = ReadablePointer(c, 0x3B8) ? ReadValue<u64>(ReadValue<u64>(c, 0x3B0), 0x20) : 0;
+                                const u64 slot = ReadValue<u64>(c, 0x18);
+                                LOG_INFO(Debug, "PRUEBA lista {} apagado {} oculto {} pose {} bando {} vida {} en {:.1f} {:.1f} {:.1f}", ReadValue<s32>(c, 0x1F0),
+                                         ReadablePointer(slot, 0x21) ? ReadValue<u8>(slot, 0x20) & 1 : 9, ReadValue<u8>(c, 0x28),
+                                         [&] {
+                                             std::string r;
+                                             for (auto [m, o] : {std::pair{0x58u, 0x20u}}) {
+                                                 const u64 q = ReadablePointer(c, 0x3B8) && ReadablePointer(ReadValue<u64>(c, 0x3B0), 0x100) ? ReadValue<u64>(ReadValue<u64>(c, 0x3B0), m) : 0;
+                                                 r += fmt::format("{}{}", r.empty() ? "" : "/", ReadablePointer(q, o + 4) ? ReadValue<s32>(q, o) : -2);
+                                             }
+                                             return r;
+                                         }(), ReadValue<s32>(c, 0x88),
+                                         ReadablePointer(h, 0x100) ? ReadValue<s32>(h, 0xF8) : -1, t ? t->position[0] : -9999.f, t ? t->position[1] : 0.f, t ? t->position[2] : 0.f);
+                                ++total;
+                            }
+                        }
+                        std::string on;
+                        for (u32 f = 1000; f < 1810; ++f) if (BbscEventFlag(f)) on += fmt::format(" {}", f);
+                        LOG_INFO(Debug, "PRUEBA lista fin {} mapa {:#x} noche {}{}{} misiones{}", total, GetCurrentPackedMap(), BbscEventFlag(9800) ? 1 : 0, BbscEventFlag(9801) ? 1 : 0, BbscEventFlag(9802) ? 1 : 0, on);
+                        continue;
+                    }
+                    if (v == 10) { // 10 objeto: lo quita (cantidad 0 y codigo vacio)
+                        u32 cosa = 0;
+                        in >> cosa;
+                        const u64 inv = BbscCarriedInventory();
+                        const s32 slot = BbscInventorySlot(inv, 0x40000000u | cosa);
+                        const u64 entry = slot >= 0 ? BbscInventorySlotEntry(inv, static_cast<u32>(slot)) : 0;
+                        if (entry != 0) {
+                            WriteValue<s32>(entry, 8, 0);
+                            WriteValue<u32>(entry, 0, 0xFFFFFFFFu);
+                            WriteValue<u32>(entry, 4, 0xFFFFFFFFu);
+                        }
+                        LOG_INFO(Debug, "PRUEBA quita {}: {}", cosa, entry != 0);
+                        continue;
+                    }
+                    if (v == 9) { // 9 entidad vida
+                        s32 want = 0, hp = 0;
+                        in >> want >> hp;
+                        using FindChr = u64 PS4_SYSV_ABI (*)(s32, s32);
+                        const u64 c = reinterpret_cast<FindChr>(image_base + 0x013C97A0)(want, 0);
+                        const u64 h = ReadablePointer(c, 0x3B8) ? ReadValue<u64>(ReadValue<u64>(c, 0x3B0), 0x20) : 0;
+                        if (ReadablePointer(h, 0x100)) WriteValue<s32>(h, 0xF8, hp);
+                        LOG_INFO(Debug, "PRUEBA vida de {} = {} ({})", want, hp, h != 0);
+                        continue;
+                    }
+                    if (v == 7) { // 7 objeto: cuantos llevo
+                        u32 cosa = 0;
+                        in >> cosa;
+                        LOG_INFO(Debug, "PRUEBA objeto {}: llevo {}", cosa, BbscInventoryCount(BbscCarriedInventory(), 0x40000000u | cosa));
+                        continue;
+                    }
+                    if (v == 6) { // 6 bloque x y z rumbo: viaje con carga (bloque 240 = m24_00)
+                        s32 bloque = 0;
+                        SummonPlacementDescriptor to{};
+                        in >> bloque >> to.x >> to.y >> to.z >> to.heading;
+                        to.packed_region = (static_cast<u32>(bloque / 10) << 24) | (static_cast<u32>(bloque % 10) << 16);
+                        LOG_INFO(Debug, "PRUEBA viaje a {:#x}: {}", to.packed_region,
+                                 RequestBbscSessionWarp(GetGlobalState(), to, "PRUEBA"));
+                        continue;
+                    }
+                    if (v == 5) { // 5 punto: donde reaparece con la Marca del cazador
+                        s32 want = 0;
+                        in >> want;
+                        WriteValue<s32>(GetGlobalState(), 0x1528, want);
+                        LOG_INFO(Debug, "PRUEBA reaparece en {}", want);
+                        continue;
+                    }
+                    if (v == 4) { // 4 entidad orden: 2004[17] y 2004[20], como el suceso
+                        s32 want = 0;
+                        s32 cmd = 0;
+                        in >> want >> cmd;
+                        using Order = u64 PS4_SYSV_ABI (*)(u64, s32, u32, float);
+                        using Replan = u64 PS4_SYSV_ABI (*)(u64, s32);
+                        reinterpret_cast<Order>(image_base + 0x01318670)(0, want, 0, static_cast<float>(cmd));
+                        reinterpret_cast<Replan>(image_base + 0x01318870)(0, want);
+                        LOG_INFO(Debug, "PRUEBA orden {} a {}", cmd, want);
+                        continue;
+                    }
+                    if (v == 2) { // 2 entidad: donde esta ese personaje
+                        s32 want = 0;
+                        in >> want;
+                        const u64 w = ReadValue<u64>(image_base + WorldChrManPointerOffset, 0);
+                        int total = 0, found = 0;
+                        for (u32 bl = 0; bl < 64 && ReadablePointer(w, 0x850 + 64 * 8); ++bl) {
+                            const u64 block = ReadValue<u64>(w, 0x850 + bl * 8);
+                            if (!ReadablePointer(block, 0x10)) continue;
+                            const s32 n = ReadValue<s32>(block, 0);
+                            const u64 list = ReadValue<u64>(block, 8);
+                            for (s32 k = 0; k < n && k < 1024 && ReadablePointer(list, (k + 1) * 0x38); ++k) {
+                                const u64 c = ReadValue<u64>(list, k * 0x38);
+                                if (!ReadablePointer(c, 0x800)) continue;
+                                ++total;
+                                for (u32 o = 0x1F0; o < 0x1F4; o += 4) {
+                                    if (ReadValue<s32>(c, o) != want) continue;
+                                    ++found;
+                                    const auto t = ReadCharacterTransform(c);
+                                    if (!t) continue;
+                                const u64 h = ReadablePointer(c, 0x3B8) ? ReadValue<u64>(ReadValue<u64>(c, 0x3B0), 0x20) : 0;
+                                    using Get = u64 PS4_SYSV_ABI (*)(u64);
+                                    const u64 vt = ReadValue<u64>(c, 0);
+                                    const auto ask = [&](u32 off) { return reinterpret_cast<Get>(ReadValue<u64>(vt, off))(c); };
+                                    const u64 m0 = ReadValue<u64>(c, 0x58);
+                                    u64 man = ReadablePointer(m0, 0x288) ? ReadValue<u64>(m0, 0x280) : 0;
+                                    const bool swapped = man != 0;
+                                    if (man == 0 && ReadablePointer(m0, 0x88)) man = ReadValue<u64>(m0, 0x80);
+                                    const s32 kind = ReadablePointer(man, 8) ? static_cast<s32>(reinterpret_cast<Get>(ReadValue<u64>(ReadValue<u64>(man, 0), 0x90))(man)) : -1;
+                                    const u64 holder = ask(0x160);
+                                    const u64 ai = ReadablePointer(holder, 0xB8) ? ReadValue<u64>(holder, 0xB0) : 0;
+                                    const auto ptr = [&](u64 q, u32 off) { return ReadablePointer(q, off + 8) ? ReadValue<u64>(q, off) : 0; };
+                                    const auto byte = [&](u64 q, u32 off) { return ReadablePointer(q, off + 1) ? static_cast<int>(ReadValue<u8>(q, off)) : -1; };
+                                    const u64 mod = ptr(c, 0x3B0);
+                                    LOG_INFO(Debug, "PRUEBA filtro {} f384 {} f18 {} f118 {} f20 {} global {} fase {}/{} piensa {:#x} obj {}", want, byte(ptr(mod, 0x30), 0x384),
+                                             byte(ptr(ptr(c, 0x18), 0x30), 0x18), byte(m0, 0x118), byte(ptr(ptr(mod, 0x88), 0x28), 0x20),
+                                             byte(image_base + 0x0553E895, 0), byte(ptr(c, 0x18), 0x10), byte(ptr(c, 0x18), 0x14),
+                                             ReadablePointer(ai, 0xA58) ? ReadValue<u64>(ai, 0x68) : 0, ReadablePointer(ai, 0x228) ? ReadValue<u32>(ai, 0x220) : 0);
+                                    const u64 mind = ptr(ai, 0x560);
+                                    const auto word = [&](u64 q, u32 off) { return ReadablePointer(q, off + 4) ? ReadValue<s32>(q, off) : -99; };
+                                    LOG_INFO(Debug, "PRUEBA animo {} bando {} estado {}/{}/{}/{} mano {:#x} c {}", want, word(c, 0x88), word(mind, 0xC4), word(mind, 0xC8),
+                                             word(mind, 0xCC), word(mind, 0xD0), static_cast<u32>(word(c, 0x08)), kind);
+                                    const u64 slot = ptr(c, 0x18), extra = ptr(slot, 0x30);
+                                    const auto real = [&](u64 q, u32 off) { return ReadablePointer(q, off + 4) ? ReadValue<float>(q, off) : -99.f; };
+                                    const u64 registry = ptr(image_base + 0x0553B098, 0);
+                                    const u64 first = ptr(registry, 8), last = ptr(registry, 0x10);
+                                    std::string targets;
+                                    int hops = 0;
+                                    for (u64 n = ptr(mind, 0x18); n != 0 && hops < 12; n = ptr(n, 8), ++hops) {
+                                        targets += fmt::format("{}", byte(n, 2) & 0x7F);
+                                        if ((byte(n, 2) & 0x7F) <= 2) {
+                                            const u32 who = static_cast<u32>(word(n, 0x50));
+                                            u64 found = ptr(n, 0x58);
+                                            for (u64 q = first; q != 0 && q < last && q < first + 0x2000; q += 8)
+                                                if (word(ptr(q, 0), 8) == static_cast<s32>(who)) found = ptr(q, 0);
+                                            const u64 at = ptr(ptr(found, 0x3B0), 0x68);
+                                            targets += fmt::format("={:#x}/e{}/n{}/b{}/({:.0f},{:.0f},{:.0f})p{:.2f}", who, word(found, 0x1F0), word(found, 0x90), word(found, 0x88), real(at, 0x1E0), real(at, 0x1E4), real(at, 0x1E8), real(n, 0x30));
+                                        }
+                                        targets += ' ';
+                                    }
+                                    int listed = 0;
+                                    for (u64 q = first; q != 0 && q < last && q < first + 0x2000; q += 8) listed += ptr(q, 0) == c;
+                                    LOG_INFO(Debug, "PRUEBA sentidos {} objetivos [{}] enlista {}/{} s20 {:#x} s30 {} sD {:#x} s18 {:#x} suelo {} reloj {} b30 {}/{}/{} agarre {} giro {:#x}", want, targets, listed,
+                                             (last - first) / 8, byte(slot, 0x20), extra != 0, byte(extra, 0xD), byte(extra, 0x18), byte(ptr(mod, 0x68), 0x212),
+                                             ReadablePointer(mind, 0x40) ? ReadValue<float>(mind, 0x28) : -99.f, byte(mind, 0x30), byte(mind, 0x31), byte(mind, 0x32),
+                                             byte(ptr(ptr(c, 0x58), 0x38), 0x60), byte(c, 0x281));
+                                    std::string effects;
+                                    int seen = 0;
+                                    for (u64 n = ptr(ptr(c, 0x1C8), 8); n != 0 && seen < 24; n = ptr(n, 0x58), ++seen) {
+                                        const u64 row = ptr(n, 0x48);
+                                        effects += fmt::format("{}:{:#x}:e{}:v{}:o{} ", word(n, 0x40), static_cast<u32>(word(n, 0x1C)), byte(n, 0x50), real(row, 0x174), word(row, 0xFC));
+                                    }
+                                    const u64 think = ptr(ai, 0x28 + 8);
+                                    const u64 body = ptr(mod, 0x68);
+                                    const auto half = [&](u64 q, u32 off) { return ReadablePointer(q, off + 2) ? static_cast<int>(ReadValue<u16>(q, off)) : -1; };
+                                    LOG_INFO(Debug, "PRUEBA vista {} pensar id {} lejos {} cerca {} min {}/{} ang {}/{} cuerpo {}/{} factor {} efectos {}", want, word(ptr(ai, 0x28), 0), half(think, 0x30),
+                                             half(think, 0x36), half(think, 0x74), half(think, 0x76), byte(think, 0x51), byte(think, 0x52), real(body, 0x354), real(body, 0x358),
+                                             real(ptr(c, 0x1C8), 0x14), effects);
+                                    LOG_INFO(Debug, "PRUEBA cerebro {} conductor {}{} local {}/{}/{} ia {} orden {:.0f} usadas {:#x} recalcula {}", want, kind,
+                                             swapped ? " (cambiado)" : "", ask(0x1A8) & 0xFF, ask(0x1B0) & 0xFF, ask(0x1B8) & 0xFF, ai != 0,
+                                             ReadablePointer(ai, 0x220) ? ReadValue<float>(ai, 0x20C) : -99.f,
+                                             ReadablePointer(ai, 0x220) ? ReadValue<u32>(ai, 0x21C) : 0,
+                                             ReadablePointer(ai, 0x220) ? ReadValue<u8>(ai, 0x208) : 0);
+                                    LOG_INFO(Debug, "PRUEBA personaje {} (+{:#x}) en ({:.1f}, {:.1f}, {:.1f}) vida {}/{} red {:#x} puntaje {} e4 {} tipo {} marcas {:#x} {:#x}", want, o,
+                                             t ? t->position[0] : -9999.f, t ? t->position[1] : 0.f, t ? t->position[2] : 0.f,
+                                             ReadablePointer(h, 0x100) ? ReadValue<s32>(h, 0xF8) : -1,
+                                             ReadablePointer(h, 0x100) ? ReadValue<s32>(h, 0xFC) : -1, ReadValue<u32>(c, 0x1EC), ReadValue<s32>(c, 0x3A8), ReadValue<s32>(c, 0xE4), ReadValue<s32>(c, 0x78),
+                                             ReadValue<u32>(c, 0x1E0), ReadValue<u32>(c, 0x1E4));
+                                    break;
+                                }
+                            }
+                        }
+                        LOG_INFO(Debug, "PRUEBA buscados {} entre {} personajes", found, total);
+                        continue;
+                    }
+                    if (v == 15) { s32 lote = 0; in >> lote; GiveBbscGuestDrop(lote, 0); continue; }
+                    if (v == 14) { // 14 lote: se lo entrega con la ventana del juego
+                        s32 lote = 0; in >> lote;
+                        using Dar = void PS4_SYSV_ABI (*)(u64, s32, u32);
+                        reinterpret_cast<Dar>(image_base + AwardItemLotOffset)(ReadValue<u64>(image_base + ItemManPointerOffset, 0), lote, 0);
+                        LOG_INFO(Debug, "PRUEBA lote {}", lote);
+                        continue;
+                    }
+                    if (v == 1) {
+                        prueba_vida = !prueba_vida;
+                        LOG_INFO(Debug, "PRUEBA vida infinita");
+                        continue;
+                    }
+                    if (v == 0) { // 0 x y z rumbo: me lleva ahi
+                        alignas(16) std::array<float, 4> pos{0, 0, 0, 1}, rot{};
+                        in >> pos[0] >> pos[1] >> pos[2] >> rot[1];
+                        const u64 chr = GetLocalPlayerCharacter();
+                        const u64 warp = ReadValue<u64>(ReadValue<u64>(chr, 0), 0x5F8);
+                        using Warp = void PS4_SYSV_ABI (*)(u64, float*, float*, u32);
+                        if (IsEbootCodeAddress(warp)) reinterpret_cast<Warp>(warp)(chr, pos.data(), rot.data(), 1);
+                        LOG_INFO(Debug, "PRUEBA movido");
+                        continue;
+                    }
+                    if (v <= -1'000'000'000) {
+                        const u32 flag = static_cast<u32>(-(v + 1'000'000'000));
+                        LOG_INFO(Debug, "PRUEBA lee {} = {}", flag, BbscEventFlag(flag));
+                        continue;
+                    }
+                    if (v >= 1'000'000'000) {
+                        LOG_INFO(Debug, "PRUEBA objeto {}", AddBbscCarriedGoods(v - 1'000'000'000, 1));
+                        continue;
+                    }
+                    if (v != 0 && std::abs(v) < 2'000'000'000) {
+                        const u32 flag = static_cast<u32>(std::abs(v));
+                        reinterpret_cast<SetEventFlag>(image_base + 0x0132E5A0)(0, flag, v > 0 ? 1 : 0);
+                        LOG_INFO(Debug, "PRUEBA marca {} = {} (state {})", v, BbscEventFlag(flag), GetSessionState());
+                    }
+                }
+                in.close();
+                std::error_code ec;
+                std::filesystem::remove(tf, ec);
+            }
+        } // PRUEBA-NO-PUBLICAR
         TickBbscHomeSpot();
         TickBbscRelayHostLock();
         TickBbscBossRewards();
@@ -17949,6 +19787,31 @@ void OnBbscWorldFlagsPacket(const void* data, std::uint32_t size) {
         }
         return;
     }
+    if (packet.version == 4) { // the host's quests and story, see "The story in the host's world"
+        if (packet.chunk == 0 && packet.chunk_count == 1 && packet.group_count == BbscStoryKeys.size()) {
+            std::scoped_lock lock{bbsc_world_mutex};
+            bbsc_story_ready.present = packet.present;
+            bbsc_story_ready.snapshot = packet.snapshot;
+            for (size_t i = 0; i < BbscStoryKeys.size(); ++i) {
+                std::memcpy(bbsc_story_ready.groups[i].data(), packet.groups[i], BbscWorldGroupBytes);
+            }
+            bbsc_story_ready.complete_ms = SteadyNowMs();
+        }
+        return;
+    }
+    if (packet.version == 5) { // see "What each player does in the quests"
+        const size_t count = packet.group_count;
+        if ((GetSessionState() != 3 && GetSessionState() != 6) || count > BbscGuestStoryMax) {
+            return;
+        }
+        std::scoped_lock lock{bbsc_guest_story_mutex};
+        for (size_t i = 0; i < count && bbsc_guest_story_in.size() < 256; ++i) {
+            BbscGuestStoryEntry entry;
+            std::memcpy(&entry, packet.groups[0] + i * sizeof(entry), sizeof(entry));
+            bbsc_guest_story_in.push_back(entry);
+        }
+        return;
+    }
     const bool dream = packet.version == 2;
     const size_t group_total = dream ? BbscDreamGroupCount : BbscWorldGroupCount;
     const size_t chunk_total = dream ? BbscDreamChunkCount : BbscWorldChunkCount;
@@ -18024,13 +19887,19 @@ void OnBbscHostFollowPacket(std::uint32_t packed_map, float x, float y, float z,
     // A jump only counts inside one map: the coordinates are per map, so walking across a border
     // changes them without any teleport.
     const bool silence = previous.received_ms != 0 && now - previous.received_ms > 1'500;
-    const bool arrived = previous.received_ms == 0 || silence ||
+    const bool loaded = previous.received_ms != 0 && (sequence >> 20) > (previous.sequence >> 20);
+    const bool arrived = previous.received_ms == 0 || silence || loaded ||
                          (packed_map == previous.packed_map &&
                           dx * dx + dy * dy + dz * dz > 30.0f * 30.0f);
     bbsc_follow_latest = {packed_map, x, y, z, heading, sequence, lamp_point, now};
+    bbsc_follow_latest.load_from_ms = loaded ? previous.received_ms : previous.load_from_ms;
+    if (loaded) {
+        LOG_INFO(Debug, "BBSC warp together: the host loaded map {:#x} (its load {}; {} ms after ours)",
+                 packed_map, sequence >> 20, previous.received_ms - bbsc_world_load_ms.load());
+    }
     if (arrived) {
         bbsc_follow_latest.arrival_ms = now;
-        bbsc_follow_latest.arrival_by_load = silence;
+        bbsc_follow_latest.arrival_by_load = silence || loaded;
         bbsc_follow_latest.arrival_map = packed_map;
         bbsc_follow_latest.arrival_x = x;
         bbsc_follow_latest.arrival_y = y;
@@ -18349,6 +20218,45 @@ void InstallBbscSignPostAreaPatch(u64 base, u64 image_size) {
         std::memcpy(site, SignPostAllowedArea.data(), SignPostAllowedArea.size());
         LOG_INFO(Debug, "BBSC sign post: {} in any area ({:#x})", check.what, check.offset);
     }
+}
+
+// An event's order to an NPC's AI (its behaviour, team order, replan, guarded place, target dropped)
+// goes to the brain it has now, and to its map record ([chr+0x20]) only when this game drives it
+// (controller type 6). In a session an NPC that just appeared is a network copy (5) in both games,
+// and the brain made when one of them takes over comes from the record (0x0151B800): the order was
+// lost. Eileen never fought Henryk that way (12410811 gives her behaviour 6162, which notices enemies
+// at 100 m; both games kept the 0 m one). The record now takes the order for 5 and 6 (test al, 4).
+void InstallBbscNpcOrderPatch(u64 base, u64 image_size) {
+    static bool done = false;
+    if (done || base == 0) {
+        return;
+    }
+    done = true;
+    struct Site {
+        u64 offset;
+        std::array<u8, 5> expected;
+        std::array<u8, 5> patched;
+    };
+    constexpr std::array<Site, 6> sites{{
+        {0x01317AF3, {0x83, 0xF8, 0x06, 0x75, 0x09}, {0xA8, 0x04, 0x90, 0x74, 0x09}}, // 2004[19]
+        {0x01317C59, {0x83, 0xF8, 0x06, 0x75, 0x08}, {0xA8, 0x04, 0x90, 0x74, 0x08}}, // target dropped
+        {0x01317E20, {0x83, 0xF8, 0x06, 0x0F, 0x84}, {0xA8, 0x04, 0x90, 0x0F, 0x85}}, // 2004[13], region
+        {0x01317EE1, {0x83, 0xF8, 0x06, 0x75, 0x2C}, {0xA8, 0x04, 0x90, 0x74, 0x2C}}, // 2004[13], entity
+        {0x01318715, {0x83, 0xF8, 0x06, 0x75, 0x12}, {0xA8, 0x04, 0x90, 0x74, 0x12}}, // 2004[17]
+        {0x013188FC, {0x83, 0xF8, 0x06, 0x75, 0x08}, {0xA8, 0x04, 0x90, 0x74, 0x08}}, // 2004[20]
+    }};
+    for (const Site& site : sites) {
+        auto* code = reinterpret_cast<u8*>(base + site.offset);
+        if (site.offset + site.expected.size() > image_size ||
+            !std::ranges::equal(std::span<const u8>{code, site.expected.size()}, site.expected)) {
+            LOG_ERROR(Debug, "BBSC NPC orders: signature mismatch at {:#x}, no order is kept", site.offset);
+            return;
+        }
+    }
+    for (const Site& site : sites) {
+        std::memcpy(reinterpret_cast<u8*>(base + site.offset), site.patched.data(), site.patched.size());
+    }
+    LOG_INFO(Debug, "BBSC NPC orders: kept when the other game drives the NPC");
 }
 
 void InstallSeamlessCoopPatches() {
@@ -18809,6 +20717,7 @@ void InstallSeamlessCoopPatches() {
              CrossMapGuestHandoffOffset, SosStatusUpdateOffset, SetSummonReloadStateOffset,
              HealingFountainAvailabilityOffset);
     InstallBbscSignPostAreaPatch(base, image_size);
+    InstallBbscNpcOrderPatch(base, image_size);
 }
 
 void InstallReverseEngineeringTrace() {

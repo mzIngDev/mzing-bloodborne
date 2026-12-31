@@ -13,6 +13,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -2036,7 +2037,12 @@ bool ApplyBloodborneSeamlessRoute(SendRequestPlan& plan) {
 // bbport: the first such request is the sign-in's (the notices at the title), not the first
 // advertisement: a host that searched just before the guest rang took the old record ("claim target
 // not found", "repeated claim") and lost that call.
+// mzing: and once more each time a guest is back home (ForgetOwnSummonRecord): the record of the call
+// it had answered was still there when it rang again, the host took that one and the new call only
+// got through some 50 seconds later (2026-12-31, after a quit to title as a guest).
 std::atomic<bool> g_bbsc_stale_summon_cleared{false};
+std::mutex g_bbsc_summon_removal_mutex;
+std::optional<SendRequestPlan> g_bbsc_summon_removal;
 
 void ClearStaleSeamlessSummonRecord(const SendRequestPlan& plan) {
     if (!Core::Bbsc::BuiltIn) {
@@ -2083,6 +2089,10 @@ void ClearStaleSeamlessSummonRecord(const SendRequestPlan& plan) {
                HeaderNameMatches(header.first, BloodborneHostPlacementHeader);
     });
 
+    {
+        std::scoped_lock lock{g_bbsc_summon_removal_mutex};
+        g_bbsc_summon_removal = removal;
+    }
     HttpResponse response;
     u32 event_bits = 0;
     const s32 error = RunRealHttpRequest(removal, response, event_bits);
@@ -2092,6 +2102,24 @@ void ClearStaleSeamlessSummonRecord(const SendRequestPlan& plan) {
 }
 
 } // namespace
+
+void ForgetOwnSummonRecord() {
+    std::thread([] {
+        std::optional<SendRequestPlan> removal;
+        {
+            std::scoped_lock lock{g_bbsc_summon_removal_mutex};
+            removal = g_bbsc_summon_removal;
+        }
+        if (!removal.has_value()) {
+            return;
+        }
+        HttpResponse response;
+        u32 event_bits = 0;
+        const s32 error = RunRealHttpRequest(*removal, response, event_bits);
+        LOG_INFO(Lib_Http, "BBSC own summon record forgotten (back home): error={} status={}", error,
+                 response.status_code);
+    }).detach();
+}
 
 int PS4_SYSV_ABI sceHttpSendRequest(int reqId, const void* postData, u64 size) {
     LOG_INFO(Lib_Http, "called reqId={}, postData={}, size={}", reqId, fmt::ptr(postData), size);
