@@ -163,6 +163,10 @@ def run_role(argv):
     attach_stdio()
     sys.stdout, sys.stderr = LossyStream(sys.stdout), LossyStream(sys.stderr)
     if argv[0] == '--script':
+        try:  # run.run_script reads it so: in the PC's code page a path with other letters was lost
+            sys.stdout.reconfigure(encoding='utf-8', errors='surrogatepass')
+        except (AttributeError, ValueError):
+            pass
         path, sys.argv = argv[1], argv[1:]
         sys.path.insert(0, str(Path(path).resolve().parent))  # as python <script> does: its own modules
     else:

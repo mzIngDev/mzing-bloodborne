@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Merge loose-file mods through links, preserving the original game and mod files."""
+import errno
 import argparse
 import hashlib
 import json
@@ -258,7 +259,11 @@ def unlink_file(path, linked=None):
 
 def remove_overlay(overlay, game=None):
     """shutil.rmtree for an overlay, whose read-only links are deleted as remove_link does
-    (`game`: the game folder it mirrors, for links made by another run)."""
+    (`game`: the game folder it mirrors, for links made by another run). Never any other folder: a path
+    that got lost was the port's own folder, and it was emptied with the saves in it."""
+    if not Path(overlay).name.startswith('mod-game-'):
+        raise PermissionError(errno.EPERM, 'not a game view', str(overlay))
+
     def retry(function, path, error):
         path = Path(path)
         if function not in (os.unlink, os.remove) or not path.is_file():
