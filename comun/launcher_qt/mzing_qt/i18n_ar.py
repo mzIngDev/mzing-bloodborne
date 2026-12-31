@@ -1115,4 +1115,7 @@ AR = {
     'Leave frame generation off: it needs about 60 base FPS and 12–16 GB of video memory to work well.': 'أبقِ توليد الإطارات متوقفًا: فهو يحتاج إلى نحو 60 FPS أساسية وذاكرة فيديو 12–16 GB ليعمل جيدًا.',
     'Bloodborne': 'Bloodborne',
     'Awaken\'s port': 'منفذ Awaken',
+    'Game files are cut off': 'ملفات اللعبة مقطوعة',
+    '{} game files end too early, for example {}. The game can load forever where it needs them: unpack or copy the game again.': '{0} من ملفات اللعبة تنتهي قبل أوانها، مثل {1}. قد تبقى اللعبة في التحميل إلى الأبد حيث تحتاج إليها: فك ضغط اللعبة أو انسخها من جديد.',
+    'Play anyway': 'العب على أي حال',
 }

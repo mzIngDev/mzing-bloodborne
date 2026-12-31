@@ -20,6 +20,8 @@
 #include "shim/bb_env.h"
 #include "common/types.h"
 #include "bbport_frame_rate.h"
+#include "bbport_ghost_replay.h"
+#include "bbport_effect_interval.h"
 #include "bbport_effect_time.h"
 #include "render/vk_low_latency.h"
 #include "bbport_guest_code.h"
@@ -401,6 +403,24 @@ bool HookEffectTime() {
     return Detour(0x1f77d48, code, sizeof(code), e);
 }
 
+/// Effects that act on every update (bbport_effect_interval.h).
+bool HookEffectInterval() {
+    if (stub_used + 128 > StubPageSize) return false;
+    Writable(image_base + EffectIntervalSite, EffectIntervalJump);
+    const std::size_t used = DetourEffectInterval(reinterpret_cast<u8*>(image_base), stub_page + stub_used);
+    stub_used += (used + 15) & ~std::size_t(15);
+    return used != 0;
+}
+
+/// Other hunters' ghosts (bbport_ghost_replay.h).
+bool HookGhostReplay() {
+    if (stub_used + GhostStubSize > StubPageSize) return false;
+    Writable(image_base + GhostFirst, GhostSpan);
+    if (!DetourGhostReplay(reinterpret_cast<u8*>(image_base), stub_page + stub_used)) return false;
+    stub_used += GhostStubSize;
+    return true;
+}
+
 /// The main loop's step (0x2018e36: `mov dword [rbp - 0x38], 1/30`, its time; rbx the pacer):
 /// FrameStep, then the frame's time.
 bool HookStep() {
@@ -519,6 +539,8 @@ void PatchImage(unsigned char* image, std::uint64_t) {
     const bool cloth = HookClothStiffness();
     const bool effects = !bb_env_off("BB_EFFECT_TIME") && HookEffectTime();
     effects_stepped = effects;
+    const bool interval = HookEffectInterval();
+    const bool ghosts = HookGhostReplay();
     int redirected = 0;
     for (const Redirect& r : Redirects) {
         if (effects && r.site == 0x1f77d4a) {
@@ -533,6 +555,9 @@ void PatchImage(unsigned char* image, std::uint64_t) {
     }
     mprotect(stub_page, StubPageSize, PROT_READ | PROT_EXEC);
     std::printf("Frame rate: particle time %s\n", effects ? "whole 60 Hz steps" : "per-frame fallback");
+    std::printf("Frame rate: effects that act on every update: %s; hunters' ghosts: %s\n",
+                interval ? "30 times a second" : "every frame (not the expected code)",
+                ghosts ? "by the time" : "by frames (not the expected code)");
     if (menu_rate > 0 && base_rate > menu_rate) {
         std::printf("Frame rate: at most %d FPS while no character is in the world\n", menu_rate);
     }

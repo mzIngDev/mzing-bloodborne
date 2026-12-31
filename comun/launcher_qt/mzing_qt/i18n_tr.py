@@ -1115,4 +1115,7 @@ TR = {
     'Leave frame generation off: it needs about 60 base FPS and 12–16 GB of video memory to work well.': 'Kare oluşturmayı kapalı bırakın: iyi çalışması için yaklaşık 60 temel FPS ve 12–16 GB video belleği gerekir.',
     'Bloodborne': 'Bloodborne',
     'Awaken\'s port': 'Awaken’ın portu',
+    'Game files are cut off': 'Oyun dosyaları yarım kalmış',
+    '{} game files end too early, for example {}. The game can load forever where it needs them: unpack or copy the game again.': '{0} oyun dosyası erken bitiyor, örneğin {1}. Oyun bunlara ihtiyaç duyduğu yerde sonsuza dek yüklenebilir: oyunu yeniden çıkarın veya kopyalayın.',
+    'Play anyway': 'Yine de oyna',
 }

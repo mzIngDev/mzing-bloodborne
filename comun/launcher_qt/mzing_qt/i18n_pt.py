@@ -1115,4 +1115,7 @@ PT = {
     'Leave frame generation off: it needs about 60 base FPS and 12–16 GB of video memory to work well.': 'Deixe a geração de quadros desligada: ela precisa de cerca de 60 FPS base e de 12–16 GB de memória de vídeo para funcionar bem.',
     'Bloodborne': 'Bloodborne',
     'Awaken\'s port': 'Port do Awaken',
+    'Game files are cut off': 'Há arquivos do jogo cortados',
+    '{} game files end too early, for example {}. The game can load forever where it needs them: unpack or copy the game again.': '{0} arquivos do jogo terminam antes do fim, por exemplo {1}. O jogo pode carregar para sempre onde precisar deles: descompacte ou copie o jogo novamente.',
+    'Play anyway': 'Jogar mesmo assim',
 }

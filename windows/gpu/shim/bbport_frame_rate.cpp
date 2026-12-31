@@ -28,6 +28,8 @@
 // the game's values, timed, take their place. BB_FRAME_VALUES=0 turns it off.
 
 #include "bbport_frame_rate.h"
+#include "bbport_effect_interval.h"
+#include "bbport_ghost_replay.h"
 
 #include <algorithm>
 #include <array>
@@ -259,8 +261,16 @@ void PatchImage(unsigned char* image, std::uint64_t size) {
     std::memcpy(saved, image + FixedStepSite, sizeof(saved));
     bool step = DetourStepStore(image, FixedStepSite, stubs, &live->dt);
     const char* step_note = step ? "too" : "is not the expected code, left as it is";
-    if (step && !ProtectStubs(stubs)) {
+    unsigned char saved_interval[EffectIntervalJump], saved_ghost[GhostSpan];
+    std::memcpy(saved_interval, image + EffectIntervalSite, sizeof(saved_interval));
+    std::memcpy(saved_ghost, image + GhostFirst, sizeof(saved_ghost));
+    bool interval = DetourEffectInterval(image, stubs + 16) != 0; // after the step's 14 bytes
+    bool ghosts = DetourGhostReplay(image, stubs + 256);
+    if ((step || interval || ghosts) && !ProtectStubs(stubs)) {
         std::memcpy(image + FixedStepSite, saved, sizeof(saved)); // not run yet: undone
+        std::memcpy(image + EffectIntervalSite, saved_interval, sizeof(saved_interval));
+        std::memcpy(image + GhostFirst, saved_ghost, sizeof(saved_ghost));
+        interval = ghosts = false;
         step = false;
         step_note = "is left as it is (its stub page could not be made executable)";
     }
@@ -275,6 +285,9 @@ void PatchImage(unsigned char* image, std::uint64_t size) {
                 "fixed step at +%#llx %s\n",
                 redirected, std::size(Redirects), how, static_cast<unsigned long long>(FixedStepSite),
                 step_note);
+    std::printf("Frame rate values: effects that act on every update: %s; hunters' ghosts: %s\n",
+                interval ? "30 times a second" : "every frame, as they were",
+                ghosts ? "by the time" : "by frames, as they were");
 }
 
 void OnFlip() {

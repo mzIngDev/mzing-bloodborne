@@ -505,6 +505,14 @@ endif()
 add_executable(motion-history-test EXCLUDE_FROM_ALL ../tests/test_motion_history.cpp)
 target_compile_options(motion-history-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
 target_include_directories(motion-history-test PRIVATE ..)
+# Effects that act on every update act 30 times a second (shim/bbport_effect_interval.h): no GPU.
+add_executable(effect-interval-test EXCLUDE_FROM_ALL ../tests/test_effect_interval.cpp)
+target_compile_options(effect-interval-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
+target_include_directories(effect-interval-test PRIVATE ..)
+# Other hunters' ghosts keep their recorded pace (shim/bbport_ghost_replay.h): no GPU.
+add_executable(ghost-replay-test EXCLUDE_FROM_ALL ../tests/test_ghost_replay.cpp)
+target_compile_options(ghost-replay-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
+target_include_directories(ghost-replay-test PRIVATE ..)
 # The effects' vertices half way between two frames (vk_effect_middle.cpp): no GPU.
 add_executable(effect-vertices-test EXCLUDE_FROM_ALL ../tests/test_effect_vertices.cpp)
 target_compile_options(effect-vertices-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)

@@ -487,7 +487,25 @@ class Window(QWidget):
             pc.save()  # gpu_warned
             if not ready:
                 return
-        self.start_game()
+        if self.game_whole():
+            self.start_game()
+
+    def game_whole(self):
+        """No game file ends too early (cut_files.py), or the player starts anyway. Looked at once per unpacked folder."""
+        from . import cut_files
+        folder = Path(str(self.backend.app.get('game_dir') or '')).expanduser()
+        key = cut_files.folder_key(folder)
+        if key and self.backend.app.get('game_whole') == key:
+            return True
+        cut = cut_files.cut_files(folder)
+        if not cut:
+            self.store_app('game_whole', key)
+            return True
+        alert = Alert(self, 'Game files are cut off', tr(
+            '{} game files end too early, for example {}. The game can load forever where it needs them: unpack or '
+            'copy the game again.').format(len(cut), cut[0]), [('cancel', 'Cancel', True), ('play', 'Play anyway', False)])
+        alert.exec()
+        return alert.choice == 'play'
 
     def start_game(self):
         """Play: the port's --play in a child process, its output in Log."""

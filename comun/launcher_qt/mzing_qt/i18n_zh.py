@@ -1115,4 +1115,7 @@ ZH = {
     'Leave frame generation off: it needs about 60 base FPS and 12–16 GB of video memory to work well.': '请关闭帧生成：它需要约 60 FPS 的基础帧率和 12–16 GB 显存才能良好运行。',
     'Bloodborne': 'Bloodborne',
     'Awaken\'s port': 'Awaken 的移植版',
+    'Game files are cut off': '游戏文件不完整',
+    '{} game files end too early, for example {}. The game can load forever where it needs them: unpack or copy the game again.': '有 {0} 个游戏文件提前结束，例如 {1}。游戏在需要这些文件的地方可能会一直加载：请重新解包或复制游戏。',
+    'Play anyway': '仍然开始游戏',
 }
