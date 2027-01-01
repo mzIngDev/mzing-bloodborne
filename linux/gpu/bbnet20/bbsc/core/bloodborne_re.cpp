@@ -15550,6 +15550,31 @@ void TickBbscEchoCounter() {
                 widget == 0 ? std::string{"never"} : fmt::format("{} ms ago", now - widget));
 }
 
+// A Hunter's Mark (100) or Bold Hunter's Mark (1400) in co-op takes only its user back to the lamp (the user,
+// 2027-01-01). Their effects (2100, 2101: state 16) end in 0x01317550(event manager, 1), which reloads the map: the
+// host's reload took the guest along. The user goes back the way a co-op death does, without a load. The echoes the
+// ordinary mark costs are taken by its effect, not here.
+u64 BbscLocalEffectNode(s32 id); // below
+constexpr u64 LampReturnOffset = 0x01317550;
+u8 bbsc_lamp_return_skip = 0;
+std::atomic<bool> bbsc_mark_used{false};
+void PS4_SYSV_ABI BbscLampReturnHook(u64 /*tag*/, const GuestRegisterSnapshot* registers) {
+    const s32 state = GetSessionState();
+    if (registers == nullptr || static_cast<u32>(registers->rsi) != 1 || (state != 3 && state != 6) ||
+        (BbscLocalEffectNode(2100) == 0 && BbscLocalEffectNode(2101) == 0) ||
+        GetCharacterHp(GetLocalPlayerCharacter()) <= 0) {
+        return;
+    }
+    bbsc_lamp_return_skip = 1;
+    bbsc_mark_used = true;
+}
+
+void TickBbscMark() {
+    if (bbsc_mark_used.exchange(false) && !BbscCurtainActive() && !StartBbscDeathCurtain("Hunter's Mark")) {
+        BbscRespawnInPlace("Hunter's Mark");
+    }
+}
+
 void InstallBbscEchoPathHooks() {
     if (image_base == 0) {
         return;
@@ -15574,6 +15599,10 @@ void InstallBbscEchoPathHooks() {
         {KillRewardForKillerOffset, R15Prologue, 2},
         {PlayerAddEchoesOffset, R14Prologue, 3},
     };
+    if (!InstallGuestCodeHook(reinterpret_cast<void*>(image_base + LampReturnOffset), R14Prologue, 0,
+                              BbscLampReturnHook, &bbsc_lamp_return_skip)) {
+        LOG_ERROR(Debug, "BBSC marks: could not hook the return to the lamp");
+    }
     int installed = 0;
     for (const auto& hook : hooks) {
         if (InstallGuestCodeHook(reinterpret_cast<void*>(image_base + hook.offset), hook.prologue,
@@ -19335,6 +19364,7 @@ void PS4_SYSV_ABI TraceEntry(u64 tag, const GuestRegisterSnapshot* registers) {
         TickBbscFreeBell();
         TickBbscFreeBellRefund();
         TickBbscEchoTrace();
+        TickBbscMark();
         TickBbscMapTrace();
         TickBbscPresence();
         TickBbscScaling();
