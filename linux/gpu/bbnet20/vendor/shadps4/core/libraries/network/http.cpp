@@ -2125,6 +2125,17 @@ int PS4_SYSV_ABI sceHttpSendRequest(int reqId, const void* postData, u64 size) {
     LOG_INFO(Lib_Http, "called reqId={}, postData={}, size={}", reqId, fmt::ptr(postData), size);
     std::shared_ptr<HttpRequest> req_ptr;
     SendRequestPlan plan;
+    if (static const bool test = std::getenv("BB_TEST_FLAGS") != nullptr; test && postData != nullptr && size < 65536) { // PRUEBA-NO-PUBLICAR
+        const std::string_view body{static_cast<const char*>(postData), size};
+        if (body.find("SummonType") != body.npos && body.find("MessageId") != body.npos) {
+            std::string t;
+            for (const std::string_view k : {"MessageId", "SummonType", "MatchingLevel"}) {
+                for (size_t at = body.find(k); at != body.npos; at = body.find(k, at + 1)) t += std::string(body.substr(at, k == "MessageId" ? 40 : 24)) + " | ";
+            }
+            const size_t w = body.find("\"SummonWord\"");
+            LOG_INFO(Lib_Http, "PRUEBA señal: {} contraseña {}", t, w == body.npos ? "no está" : body.substr(w + 12, 4).find("\"\"") != body.npos ? "vacía" : "sí");
+        }
+    }
     {
         std::lock_guard<std::mutex> lock(g_state.m_mutex);
         if (!g_state.inited) {

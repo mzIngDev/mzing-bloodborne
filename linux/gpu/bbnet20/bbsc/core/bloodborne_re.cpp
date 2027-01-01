@@ -6918,7 +6918,7 @@ bool BbscEventFlag(u32 flag); // SprjEventFlagMan read, see the Hunter's Dream s
 // its dialogues write (kind 7, the NPCs' own; the gifts' and the gestures'; the dialogues write no quest
 // state), and the guest each step it takes by coming near (BbscQuestSteps). Every game applies them once:
 // the host's events carry the quest on for everybody, and everybody gets the gift. Version 5 of
-// SignalingBbscWorldFlags: group_count entries in groups[0]. Sent once a second for BbscGuestStorySendMs.
+// SignalingBbscWorldFlags: group_count entries from groups[0] on. Sent once a second for BbscGuestStorySendMs.
 struct BbscGuestStoryEntry {
     u32 id;    // tells the resends of one change apart from the next change
     u32 flag;  // the flag, or the event of the step
@@ -6926,11 +6926,43 @@ struct BbscGuestStoryEntry {
 };
 constexpr s64 BbscGuestStorySendMs = 6'000;
 constexpr s64 BbscGuestStoryHoldMs = 8'000; // our own change is not taken back while the host's answer travels
-constexpr size_t BbscGuestStoryMax = BbscWorldGroupBytes / sizeof(BbscGuestStoryEntry);
+constexpr size_t BbscGuestStoryMax = BbscWorldGroupBytes * 7 / sizeof(BbscGuestStoryEntry); // groups 0-6
 std::mutex bbsc_guest_story_mutex;
 std::vector<std::pair<BbscGuestStoryEntry, s64>> bbsc_guest_story_out; // with the time it was made
 std::vector<BbscGuestStoryEntry> bbsc_guest_story_in;
 std::map<u32, s64> bbsc_guest_story_hold; // flag -> not taken back until
+
+// ---- Who works out an area's quests ----
+// Where an NPC stands now is worked out while its area loads (1185 -> 1186 after the Shadows), and only the world's
+// owner does it: a guest that walked in while the host was somewhere else saw the state before (2027-01-01, Arianna
+// was missing underground). So the first one in does it for everybody: a guest runs these events when the host, heard
+// within BbscAreaFreshMs, has not loaded that area, and sends what they changed; a host that comes in while that guest
+// is still there only shows the result, as a guest does (a second run would take the next step: 1306 -> 1308).
+// The events that set a state before their first wait, read in full; none gives an item.
+// shortcut: not the beggar's kills (12400629), paced by a counter (70000200) the guest doesn't have: still at the
+// host's load; send the counter with the story if that ever shows.
+constexpr std::array<s64, 27> BbscAreaLoadEvents{
+    12400500, 12400520, 12400560, 12400590, 12400622, 12400650, 12400900, 12410701, 12410744,
+    12410745, 12410762, 12410780, 12410812, 12410813, 12410814, 12410830, 12700720, 12700901, 12800901,
+    12800911, 13400940, 13400950, 13500945, 13500950, 13500960, 13600940, 13600950,
+};
+constexpr s64 BbscAreaFreshMs = 2'500; // the lists go out once a second, never during a load
+constexpr size_t BbscAreaListGroup = 7; // of a version 5 message: the maps, 0 ends them
+constexpr size_t BbscAreaListMax = BbscWorldGroupBytes / sizeof(u32);
+std::mutex bbsc_area_mutex;
+std::map<u32, s64> bbsc_area_others;   // host: areas a guest worked out and is in; guest: the host's loaded ones
+std::atomic<s64> bbsc_area_list_ms{0}; // the last list heard
+s64 bbsc_area_load_ms = 0; // when the last load picked its spawn point, or ended. Game thread
+s64 bbsc_area_tick_ms = 0;
+std::map<u32, s64> bbsc_area_ours;     // guest: the ones we worked out, and when. Game thread
+struct BbscAreaBefore {
+    s64 since = 0;
+    std::map<u32, std::array<u8, BbscWorldGroupBytes>> groups;
+};
+std::map<u32, BbscAreaBefore> bbsc_area_before; // the quests' flags as they were. Game thread
+constexpr u32 BbscAreaOfEvent(s64 event) {
+    return static_cast<u32>((event / 100'000 % 100) << 24 | (event / 10'000 % 10) << 16);
+}
 
 void LearnBbscGesture(u32 flag); // see "NPC gestures"
 bool BbscGuestInHostWorld();
@@ -6947,9 +6979,13 @@ bool BbscSharedTalkFlag(u32 flag) {
            flag == 9467 || flag == 12405155 || flag == 12705551 || flag == 13500947; // the end of BbscActionGuestEvents
 }
 
+constexpr bool BbscQuestStateFlag(u32 flag) {
+    return flag >= 1000 && flag <= 1809;
+}
+
 // Game thread, or a hook on it.
 void QueueBbscGuestStory(u32 flag, u32 value) {
-    if (value != 2 && !BbscSharedTalkFlag(flag)) {
+    if (value != 2 && !BbscSharedTalkFlag(flag) && !BbscQuestStateFlag(flag)) {
         return;
     }
     static u32 next_id = static_cast<u32>(std::random_device{}());
@@ -6965,6 +7001,103 @@ void QueueBbscGuestStory(u32 flag, u32 value) {
     }
     LOG_INFO(Debug, "BBSC story: sent to the others: {} {}{}", value == 2 ? "step" : "flag", flag,
              value == 2 ? "" : value != 0 ? " on" : " off");
+}
+
+template <typename Call>
+void ForEachBbscCharacter(Call&& call);
+// The areas loaded here, by their characters: the game's own map list (BbscMapResident) always holds all of them
+// (measured 2027-01-01: at the clinic's lamp only m24_01's are there, m24_00's come on walking over). Game thread.
+std::set<u32> BbscLoadedAreas() {
+    std::set<u32> maps;
+    ForEachBbscCharacter([&maps](u64 chr, u64, s32, s32) {
+        if (const s32 entity = ReadValue<s32>(chr, 0x1F0); entity >= 2'100'000 && entity < 3'700'000) {
+            maps.insert(static_cast<u32>((entity / 100'000) << 24 | (entity / 10'000 % 10) << 16));
+        }
+    });
+    return maps;
+}
+
+// Guest, before one of BbscAreaLoadEvents runs: does it run here? Keeps the flags it may change. Game thread.
+bool BbscGuestWorksOutArea(s64 event) {
+    const u32 map = BbscAreaOfEvent(event);
+    const s64 now = SteadyNowMs();
+    {
+        std::scoped_lock lock{bbsc_area_mutex};
+        const auto host = bbsc_area_others.find(map);
+        if (now - bbsc_area_list_ms > BbscAreaFreshMs ||
+            (host != bbsc_area_others.end() && now - host->second <= BbscAreaFreshMs)) {
+            LOG_INFO(Debug, "PRUEBA suceso {} no aquí: lista hace {} ms, el anfitrión tiene la zona {}", event, now - bbsc_area_list_ms, host != bbsc_area_others.end()); // PRUEBA-NO-PUBLICAR
+            bbsc_area_ours.erase(map);
+            return false;
+        }
+    }
+    if (bbsc_area_ours.insert_or_assign(map, now).second) {
+        LOG_INFO(Debug, "BBSC story: first in m{:02d}_{:02d}, its quests are worked out here", map >> 24, (map >> 16) & 0xFF);
+    }
+    if (auto& before = bbsc_area_before[map]; before.since == 0) {
+        before.since = now;
+        KeepBbscOwnStory();
+        const auto keep = [&before](u32 key) {
+            if (const u64 storage = BbscFlagGroupStorage(key); storage != 0) {
+                std::memcpy(before.groups[key].data(), reinterpret_cast<const void*>(storage), BbscWorldGroupBytes);
+            }
+        };
+        keep(BbscQuestKey);
+        for (size_t i = 20; i < 30; ++i) { // the map's kind 7
+            const u32 key = BbscWorldGroupKey(map, i);
+            if (const u64 storage = BbscFlagGroupStorage(key); storage != 0) {
+                KeepBbscOwnWorldGroup(key, reinterpret_cast<const u8*>(storage));
+            }
+            keep(key);
+        }
+    }
+    return true;
+}
+
+// Host: a guest that is still there worked this event's area out. Game thread.
+bool BbscAreaWorkedOutByGuest(s64 event) {
+    // Just after a loading screen it is a trip or a new visit, and the guests come along: the host's. Without this
+    // each game left it to the other, whose last list was still fresh. The game does not tick while it loads: a
+    // gap since the last tick is a load too.
+    if (SteadyNowMs() - bbsc_area_tick_ms > 1000) {
+        bbsc_area_load_ms = SteadyNowMs();
+    }
+    LOG_INFO(Debug, "PRUEBA zona {}: carga hace {} ms", event, SteadyNowMs() - bbsc_area_load_ms); // PRUEBA-NO-PUBLICAR
+    if (BbscWarpTogetherEnabled() && SteadyNowMs() - bbsc_area_load_ms < 10'000) {
+        return false;
+    }
+    std::scoped_lock lock{bbsc_area_mutex};
+    const auto guest = bbsc_area_others.find(BbscAreaOfEvent(event));
+    return guest != bbsc_area_others.end() && SteadyNowMs() - guest->second <= BbscAreaFreshMs;
+}
+
+// Guest: what those events changed goes to the host. Game thread.
+void TickBbscAreaQuests() {
+    const s64 now = SteadyNowMs();
+    if (now - bbsc_area_tick_ms > 1000) {
+        bbsc_area_load_ms = now;
+    }
+    bbsc_area_tick_ms = now;
+    for (auto it = bbsc_area_before.begin(); it != bbsc_area_before.end();) {
+        if (now - it->second.since < 300) { // all of an area's events start in the same moment
+            ++it;
+            continue;
+        }
+        for (const auto& [key, before] : it->second.groups) {
+            const u64 storage = BbscGuestInHostWorld() ? BbscFlagGroupStorage(key) : 0;
+            if (storage == 0) {
+                continue;
+            }
+            const auto* live = reinterpret_cast<const u8*>(storage);
+            for (u32 bit = 0; bit < BbscWorldGroupBytes * 8; ++bit) {
+                const u8 mask = static_cast<u8>(0x80u >> (bit % 8));
+                if (((before[bit / 8] ^ live[bit / 8]) & mask) != 0) {
+                    QueueBbscGuestStory(key * 1000 + bit, (live[bit / 8] & mask) != 0 ? 1 : 0);
+                }
+            }
+        }
+        it = bbsc_area_before.erase(it);
+    }
 }
 
 void SendBbscGuestStory() {
@@ -6983,10 +7116,35 @@ void SendBbscGuestStory() {
             std::memcpy(packet.groups[0] + packet.group_count++ * sizeof(entry), &entry, sizeof(entry));
         }
     }
-    if (packet.group_count == 0) {
+    const u64 global = GetGlobalState();
+    bool list = false;
+    if (ReadablePointer(global, 0x1598) && ReadValue<u8>(global, 0x08) == 0 && BbscWorldSyncEnabled()) {
+        std::vector<u32> maps;
+        if (GetSessionState() == 3 && ReadValue<u8>(global, 0x1592) != 0) {
+            const auto loaded = BbscLoadedAreas();
+            maps.assign(loaded.begin(), loaded.end());
+            list = true; // also an empty one: "heard"
+            packet.chunk = 1; // this is the host's
+        } else if (BbscGuestInHostWorld()) {
+            const auto loaded = BbscLoadedAreas();
+            std::erase_if(bbsc_area_ours, [&](const auto& ours) { // its characters may come after its events
+                return now - ours.second > 5'000 && !loaded.contains(ours.first);
+            });
+            for (const auto& [map, since] : bbsc_area_ours) {
+                maps.push_back(map);
+            }
+            list = !maps.empty();
+        } else {
+            bbsc_area_ours.clear();
+        }
+        maps.resize(std::min(maps.size(), BbscAreaListMax));
+        std::memcpy(packet.groups[BbscAreaListGroup], maps.data(), maps.size() * sizeof(u32));
+    }
+    if (packet.group_count == 0 && !list) {
         return;
     }
     last_ms = now;
+    packet.present = list ? 1u << BbscAreaListGroup : 0;
     packet.version = 5;
     packet.chunk_count = 1;
     packet.packed_map = GetCurrentPackedMap();
@@ -7038,7 +7196,8 @@ void ApplyBbscGuestStory() {
             }
             continue;
         }
-        if (!BbscSharedTalkFlag(entry.flag) || entry.value > 1) {
+        const bool state = BbscQuestStateFlag(entry.flag); // worked out by a guest, see "Who works out an area's quests"
+        if ((state ? !host : !BbscSharedTalkFlag(entry.flag)) || entry.value > 1) {
             continue;
         }
         if (BbscGestureGivenBy(entry.flag)) {
@@ -7051,8 +7210,8 @@ void ApplyBbscGuestStory() {
         }
         using SetEventFlag = u64 PS4_SYSV_ABI (*)(u64 unused, u32 flag, u8 value);
         reinterpret_cast<SetEventFlag>(image_base + 0x0132E5A0)(0, entry.flag, static_cast<u8>(entry.value));
-        LOG_INFO(Debug, "BBSC story: another player's talk set flag {} to {}", entry.flag, entry.value);
-        BBSC_TIMELINE("WORLD", "another player's talk set flag {} to {}", entry.flag, entry.value);
+        LOG_INFO(Debug, "BBSC story: another player's game set flag {} to {}", entry.flag, entry.value);
+        BBSC_TIMELINE("WORLD", "another player's game set flag {} to {}", entry.flag, entry.value);
     }
 }
 
@@ -7169,6 +7328,29 @@ void TickBbscHostStory() {
         for (size_t i = 20; i < 30; ++i) {
             if ((block.present & (u64{1} << i)) != 0) {
                 follow(BbscWorldGroupKey(map, i), block.groups[i]);
+            }
+        }
+    }
+    // The areas not loaded here, as the host sends them in turn: walked into, their events start from the host's
+    // flags (only a load brought them, 2027-01-01). Nothing here changes them, so one snapshot is enough.
+    std::vector<BbscWorldSnapshot> away;
+    {
+        static std::map<u32, u32> taken;
+        const auto loaded = BbscLoadedAreas();
+        std::scoped_lock lock{bbsc_world_mutex};
+        for (const auto& [other, snap] : bbsc_world_blocks) {
+            if (other != map && other != BbscDreamStateMap && !IsBbscChaliceMap(other) && !loaded.contains(other) &&
+                snap.complete_ms != 0 && SteadyNowMs() - snap.complete_ms < 3'000 &&
+                std::exchange(taken[other], snap.snapshot) != snap.snapshot) {
+                away.push_back(snap);
+            }
+        }
+    }
+    for (const auto& snap : away) {
+        for (size_t i = 20; i < 30; ++i) {
+            if (const u32 key = BbscWorldGroupKey(snap.map, i); (snap.present & (u64{1} << i)) != 0) {
+                seen[key].fill(0xFF);
+                follow(key, snap.groups[i]);
             }
         }
     }
@@ -12760,6 +12942,31 @@ void PS4_SYSV_ABI BbscDreamTypeCheckHook(u64 /*tag*/, const GuestRegisterSnapsho
         }
     }
     if (!BbscGuestInHostWorld()) {
+        // The host comes into an area a guest worked out: "not the owner" for these, they only show the result.
+        if (ReadValue<s8>(condition, 0x2C) != 0 || GetSessionState() != 3 || !BbscWorldSyncEnabled()) {
+            return;
+        }
+        const s64 event = ReadablePointer(registers->rdx, 0xC0) ? BbscEventIdOf(registers->rdx) : -1;
+        const auto known = std::ranges::find(bbsc_dream_type_conditions, condition);
+        if (event > 0) {
+            const bool shown = std::ranges::find(BbscAreaLoadEvents, event) != BbscAreaLoadEvents.end() &&
+                               BbscAreaWorkedOutByGuest(event);
+            if (!shown) {
+                if (known != bbsc_dream_type_conditions.end()) {
+                    *known = 0;
+                }
+                return;
+            }
+            if (known == bbsc_dream_type_conditions.end()) {
+                bbsc_dream_type_conditions[bbsc_dream_type_next] = condition;
+                bbsc_dream_type_next = (bbsc_dream_type_next + 1) % bbsc_dream_type_conditions.size();
+                LOG_INFO(Debug, "BBSC story: event {} only shows what a guest worked out", event);
+            }
+        } else if (known == bbsc_dream_type_conditions.end()) {
+            return;
+        }
+        WriteValue<u8>(condition, 0x10, static_cast<u8>(ReadValue<u8>(condition, 0x10) & ~1));
+        bbsc_dream_type_skip = 1;
         return;
     }
     // Test 2026-10-07: still no badge. Every boss reward event jumps on the multiplayer state
@@ -12786,7 +12993,8 @@ void PS4_SYSV_ABI BbscDreamTypeCheckHook(u64 /*tag*/, const GuestRegisterSnapsho
              std::ranges::find(BbscGiftGuestEvents, event) != BbscGiftGuestEvents.end() || BbscEndingEvent(event) ||
              std::ranges::find(BbscActionGuestEvents, event) != BbscActionGuestEvents.end() ||
              std::ranges::find(BbscOwnFlagGuestEvents, event) != BbscOwnFlagGuestEvents.end() ||
-             std::ranges::any_of(BbscQuestSteps, [event](const auto& s) { return s.event == event; }));
+             std::ranges::any_of(BbscQuestSteps, [event](const auto& s) { return s.event == event; }) ||
+             (std::ranges::find(BbscAreaLoadEvents, event) != BbscAreaLoadEvents.end() && BbscGuestWorksOutArea(event)));
         allowed = quest ||
                   std::ranges::find(BbscDreamGuestEvents, event) != BbscDreamGuestEvents.end();
         if (allowed && known == bbsc_dream_type_conditions.end()) {
@@ -17401,6 +17609,40 @@ void ApplyBbscPvpTeams() {
     }
 }
 
+// ---- The Doll takes no hits in co-op (the user, 2027-01-01) ----
+// The host's blows reach her: hit while the guest levels up, she stands up, the menu closes and the guest stays on
+// its knees for good; hit on, she dies for both. In co-op she is on the guests' team (chr+0x88: 20, hers is 26) in
+// every game, which no hunter's hit reaches. Alone she is as always.
+constexpr u32 BbscGuestTeam = 20;
+constexpr u32 BbscFriendlyTeam = 26;
+constexpr s32 BbscDollEntity = 2100700;
+void TickBbscDollSafe() {
+    if (GetCurrentPackedMap() != BbscHuntersDreamMap) {
+        return;
+    }
+    const bool coop = BbscGuestInHostWorld() || GetSessionState() == 3;
+    const u32 from = coop ? BbscFriendlyTeam : BbscGuestTeam;
+    const u32 to = coop ? BbscGuestTeam : BbscFriendlyTeam;
+    ForEachBbscCharacter([&](u64 chr, u64, s32, s32) {
+        if (ReadValue<s32>(chr, 0x1F0) == BbscDollEntity && ReadValue<u32>(chr, 0x88) == from) {
+            WriteValue<u32>(chr, 0x88, to);
+            LOG_INFO(Debug, "BBSC Doll: {}", coop ? "co-op, no hit reaches her" : "alone, as always");
+        }
+    });
+}
+
+// The password our searches use, or an empty text: the game's own getter (this search's, or the settings' one).
+bool BbscHasPassword() {
+    const u64 net = ReadValue<u64>(image_base + SummonManagerRootPointerOffset, 0);
+    const u64 settings = ReadValue<u64>(image_base + 0x0553B130, 0);
+    if (!ReadablePointer(net, 0xD60) || !ReadablePointer(settings, 0x50)) {
+        return false;
+    }
+    using Password = const char16_t* PS4_SYSV_ABI (*)(u64 net);
+    const char16_t* word = reinterpret_cast<Password>(image_base + 0x0148B7D0)(net);
+    return word != nullptr && word[0] != 0;
+}
+
 // The sign post above, seen from the game: when a sign of ours comes up (SpEffect 9005), what
 // the game's own area check would have said. A no is what kept the sign on this PC before.
 void TickBbscSignPostCheck() {
@@ -17478,6 +17720,7 @@ void TickBbscPvp() {
         SetBbscPvp(false, "the co-op ended");
     }
     ApplyBbscPvpTeams();
+    TickBbscDollSafe();
 }
 
 // Trace: a boss script asked for the vanilla co-op buff (now skipped by the Scaling patches).
@@ -18536,6 +18779,7 @@ void PS4_SYSV_ABI TraceEntry(u64 tag, const GuestRegisterSnapshot* registers) {
         ApplyBbscGuestLootViewAtLoad();
     }
     if (site.offset == 0x01938F65) { // Warp.RespawnPoint.Resolve: a load picks its spawn point
+        bbsc_area_load_ms = SteadyNowMs();
         DropBbscOtherCharacterWorld(); // both here too: the game does not tick while a save loads
         TickBbscStaleGuestType();
         RestoreBbscOwnWorldAtLoad();
@@ -18568,6 +18812,7 @@ void PS4_SYSV_ABI TraceEntry(u64 tag, const GuestRegisterSnapshot* registers) {
         TickBbscGuestCords();
         TickBbscEnding();
         TickBbscNewGamePlus();
+        TickBbscAreaQuests();
         SendBbscGuestStory();
         ApplyBbscGuestStory();
         if (static const char* tf = std::getenv("BB_TEST_FLAGS"); tf != nullptr) { // PRUEBA-NO-PUBLICAR
@@ -18739,6 +18984,11 @@ void PS4_SYSV_ABI TraceEntry(u64 tag, const GuestRegisterSnapshot* registers) {
                         const u64 g = GetGlobalState();
                         LOG_INFO(Debug, "PRUEBA ciclo {} guardado {} ({}) mundo propio {} tipo {} reglas {}", ReadValue<s32>(ReadValue<u64>(image_base + 0x0553B130, 0), 0x68),
                                  ReadValue<s32>(g, 0x159C), ReadValue<u8>(g, 0x1598), ReadValue<u8>(g, 0x1592), GetLocalPlayerType(), ReadValue<s32>(ReadValue<u64>(image_base + SummonSessionRulesPointerOffset, 0), 0x84));
+                        continue;
+                    }
+                    if (v == 23) { // 23: runas de juramento puestas (sus efectos) y si hay contraseña
+                        LOG_INFO(Debug, "PRUEBA runas: 6100 {} 6110 {} 6120 {} 6130 {} 6142 {}, contraseña {}", BbscLocalEffectNode(6100) != 0, BbscLocalEffectNode(6110) != 0,
+                                 BbscLocalEffectNode(6120) != 0, BbscLocalEffectNode(6130) != 0, BbscLocalEffectNode(6142) != 0, BbscHasPassword());
                         continue;
                     }
                     if (v == 13) { // 13 bloque punto: viaje como el suceso 2003[14]
@@ -19874,6 +20124,21 @@ void OnBbscWorldFlagsPacket(const void* data, std::uint32_t size) {
             BbscGuestStoryEntry entry;
             std::memcpy(&entry, packet.groups[0] + i * sizeof(entry), sizeof(entry));
             bbsc_guest_story_in.push_back(entry);
+        }
+        if ((packet.present & (1u << BbscAreaListGroup)) != 0) {
+            std::scoped_lock areas{bbsc_area_mutex};
+            const s64 now = SteadyNowMs();
+            if (packet.chunk == 1) { // the host's; the others' only add the areas they are in
+                bbsc_area_list_ms = now;
+            }
+            for (size_t i = 0; i < BbscAreaListMax; ++i) {
+                u32 map = 0;
+                std::memcpy(&map, packet.groups[BbscAreaListGroup] + i * sizeof(map), sizeof(map));
+                if (map == 0) {
+                    break;
+                }
+                bbsc_area_others[map] = now;
+            }
         }
         return;
     }
