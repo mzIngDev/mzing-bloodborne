@@ -12181,6 +12181,21 @@ void GiveBbscGuestDrop(s32 lot, u32 name) {
     bbsc_guest_drop_awarding = false;
 }
 
+u64 BbscGameParamTable(std::string_view type); // see the scaling section
+u64 BbscParamRow(u64 table, u32 id, size_t size);
+
+// A lot with a "received" flag (ItemLotParam getItemFlagId: +0x60 per entry, +0x80 for the lot): a one-time item.
+bool BbscOneTimeLot(s32 lot) {
+    const u64 table = BbscGameParamTable("ITEMLOT_PARAM_ST");
+    const u64 row = table != 0 ? BbscParamRow(table, static_cast<u32>(lot), 0x84) : 0;
+    for (u64 at = 0x60; row != 0 && at <= 0x80; at += 4) {
+        if (ReadValue<s32>(row, at) > 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 void TickBbscGuestDrops() {
     std::vector<std::pair<s32, u32>> due;
     {
@@ -12193,7 +12208,14 @@ void TickBbscGuestDrops() {
     const u64 global = GetGlobalState();
     if (!BbscGuestInHostWorld() || !ReadablePointer(global, 0x10) ||
         ReadValue<u8>(global, 0x08) != 0 || GetCharacterHp(GetLocalPlayerCharacter()) <= 0) {
-        return; // dropped: no longer a guest, loading or dead
+        // Loading or dead: the game pays nothing to the dead, but alone a one-time item waits on the body for the
+        // player to come back. The guest cannot pick it up there: it is kept until they are up again.
+        std::erase_if(due, [](const auto& drop) { return !BbscOneTimeLot(drop.first); });
+        if (BbscGuestInHostWorld() && !due.empty()) {
+            std::scoped_lock lock{bbsc_guest_drop_mutex};
+            bbsc_guest_drop_queue.insert(bbsc_guest_drop_queue.begin(), due.begin(), due.end());
+        }
+        return;
     }
     for (const auto& [lot, name] : due) {
         GiveBbscGuestDrop(lot, name);
