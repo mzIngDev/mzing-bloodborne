@@ -5539,14 +5539,16 @@ u32 BbscChaliceGroupKey(u32 /*map*/, size_t index) {
 // The host now sends them every second (version 4; older builds drop it). A guest gets all of them at a
 // load, before the map's events run; while playing only the NPCs' (group 1 and the map's kind 7) change,
 // never a boss's: a boss flag written live paid the guest for a boss it had not fought (see "Every area").
-constexpr std::array<u32, 3> BbscStoryKeys{1, 2, 3};
+// Of group 9 only 9430 and 9431 (2027-01-01): somebody here heard of the chapel / of Iosefka's clinic as a shelter.
+// Every refugee's talk reads them to offer the place, and only the player who had that talk could send anyone there.
+constexpr std::array<u32, 4> BbscStoryKeys{1, 2, 3, 9};
 constexpr u32 BbscQuestKey = 1;
 constexpr u32 BbscOwnStoryKey = 0xFFFF0000; // + the group's key: our own copy in the own world journal
 
 // `from`'s story flags of group `key` into `to`; the other flags of the group stay as they are.
 void CopyBbscStoryFlags(u32 key, const u8* from, u8* to) {
     for (u32 bit = 0; bit < BbscWorldGroupBytes * 8; ++bit) {
-        if ((key == 2 && bit < 100) || (key == 3 && bit < 200)) {
+        if ((key == 2 && bit < 100) || (key == 3 && bit < 200) || (key == 9 && bit != 430 && bit != 431)) {
             continue;
         }
         const u8 mask = static_cast<u8>(0x80u >> (bit % 8));
@@ -6940,6 +6942,7 @@ bool BbscSharedTalkFlag(u32 flag) {
     return (flag / 10'000'000 == 7 && flag != 70000007 && area != 21 && area != 29 &&
             std::ranges::find(BbscOwnPlayerFlags, flag) == BbscOwnPlayerFlags.end()) ||
            (flag >= 9042 && flag <= 9104) || BbscGestureGivenBy(flag) ||
+           flag == 9430 || flag == 9431 || // told of the chapel / of the clinic, see BbscStoryKeys
            flag == 9432 || // a refugee of the chapel was killed by a player
            flag == 9467 || flag == 12405155 || flag == 12705551 || flag == 13500947; // the end of BbscActionGuestEvents
 }
@@ -7116,7 +7119,7 @@ void TickBbscHostStory() {
         if (storage == 0) {
             return;
         }
-        if (key != BbscQuestKey) {
+        if (BbscIsMapFlagGroup(key)) {
             KeepBbscOwnWorldGroup(key, reinterpret_cast<const u8*>(storage));
         }
         auto* live = reinterpret_cast<u8*>(storage);
@@ -7151,6 +7154,12 @@ void TickBbscHostStory() {
     };
     if ((host.present & 1) != 0) {
         follow(BbscQuestKey, host.groups[0]);
+    }
+    if (const u64 storage = BbscFlagGroupStorage(9); storage != 0 && (host.present & 8) != 0) {
+        std::array<u8, BbscWorldGroupBytes> want{};
+        std::memcpy(want.data(), reinterpret_cast<const void*>(storage), BbscWorldGroupBytes);
+        CopyBbscStoryFlags(9, host.groups[3].data(), want.data()); // only the shelters'
+        follow(9, want);
     }
     // The map's kind 7. Not the Dream's (each player talks to the Doll and the messengers there) and not
     // a Chalice Dungeon's. The host sends its own block every second, the others in turn.
