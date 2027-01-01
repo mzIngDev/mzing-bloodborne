@@ -17643,6 +17643,26 @@ bool BbscHasPassword() {
     return word != nullptr && word[0] != 0;
 }
 
+// An oath rune (its effect: 6100 Corruption, 6110 Radiance, 6120 Hunter) makes a guest's small bell place another
+// sign (0x018CA984, from the mask at [net+0xACC]: SummonType 5, not 0). A host without an oath never looks for it: the
+// two never met, password or not; with oaths on both sides the guest came as an enemy (role 22 or 23). With a
+// password the two chose each other: the bell always places the ordinary sign (0x018CAA20). Without one the game's
+// own rule stays.
+void TickBbscOathSign() {
+    constexpr u64 Site = 0x018CA984;
+    constexpr std::array<u8, 6> original{0x8A, 0x88, 0xCC, 0x0A, 0x00, 0x00}; // mov cl, [rax+0xACC]
+    constexpr std::array<u8, 6> ordinary{0xE9, 0x97, 0x00, 0x00, 0x00, 0x90}; // jmp 0x018CAA20
+    const bool password = BbscHasPassword();
+    const auto& wanted = password ? ordinary : original;
+    auto* code = reinterpret_cast<u8*>(image_base + Site);
+    const std::span<const u8> now{code, original.size()};
+    if (!std::ranges::equal(now, password ? original : ordinary)) {
+        return; // already so, or not the code we know
+    }
+    std::memcpy(code, wanted.data(), wanted.size()); // the game thread runs it too: never half written
+    LOG_INFO(Debug, "BBSC oath: {}", password ? "password set, oath runes do not count" : "no password, the game's rule");
+}
+
 // The sign post above, seen from the game: when a sign of ours comes up (SpEffect 9005), what
 // the game's own area check would have said. A no is what kept the sign on this PC before.
 void TickBbscSignPostCheck() {
@@ -17679,6 +17699,7 @@ void TickBbscPvp() {
     StartBbscDuelBell();
     TickBbscDuelBellGive();
     TickBbscSignPostCheck();
+    TickBbscOathSign();
     TickBbscHostBlank();
     TickBbscInvadable();
     const s32 state = GetSessionState();
@@ -18984,6 +19005,10 @@ void PS4_SYSV_ABI TraceEntry(u64 tag, const GuestRegisterSnapshot* registers) {
                         const u64 g = GetGlobalState();
                         LOG_INFO(Debug, "PRUEBA ciclo {} guardado {} ({}) mundo propio {} tipo {} reglas {}", ReadValue<s32>(ReadValue<u64>(image_base + 0x0553B130, 0), 0x68),
                                  ReadValue<s32>(g, 0x159C), ReadValue<u8>(g, 0x1598), ReadValue<u8>(g, 0x1592), GetLocalPlayerType(), ReadValue<s32>(ReadValue<u64>(image_base + SummonSessionRulesPointerOffset, 0), 0x84));
+                        continue;
+                    }
+                    if (v == 24) { // 24: quita la contraseña de los ajustes de red
+                        WriteValue<u16>(ReadValue<u64>(ReadValue<u64>(image_base + 0x0553B130, 0), 0x48), 0x20, 0);
                         continue;
                     }
                     if (v == 23) { // 23: runas de juramento puestas (sus efectos) y si hay contraseña
