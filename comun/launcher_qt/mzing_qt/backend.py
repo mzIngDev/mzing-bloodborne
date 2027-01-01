@@ -183,7 +183,7 @@ class Backend:
         env = {**os.environ, 'MZ_WHERE': 'Desktop' if desktop else 'Programs', 'MZ_TARGET': str(target),
                'MZ_ARGS': arguments, 'MZ_DIR': str(p.PORT_DIR), 'MZ_ICON': str(icon)}
         done = subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command', script], env=env,
-                              capture_output=True, text=True, timeout=30,
+                              capture_output=True, text=True, errors='replace', timeout=30,
                               creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         if done.returncode or not done.stdout.strip():
             raise OSError(done.stderr.strip() or 'PowerShell could not write the shortcut')

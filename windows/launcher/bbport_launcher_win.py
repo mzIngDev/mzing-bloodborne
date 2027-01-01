@@ -1342,7 +1342,7 @@ def vulkan_verdict(env):
         return None
     command = [sys.executable, '--script', str(script)] if FROZEN else [sys.executable, str(script)]
     try:
-        result = subprocess.run(command, capture_output=True, text=True, timeout=30, env=env,
+        result = subprocess.run(command, capture_output=True, text=True, errors='replace', timeout=30, env=env,
                                 creationflags=NO_WINDOW)
     except (OSError, subprocess.TimeoutExpired):
         return None
@@ -5623,7 +5623,7 @@ class Launcher(bbport_setup.SetupMixin, bbport_help.HelpMixin, bbport_search.Sea
         text = _('• Graphics card: not checked', '• Видеокарта: не проверена')
         names = []
         try:
-            result = subprocess.run([str(exe), '--live-resolution'], capture_output=True, text=True, timeout=30,
+            result = subprocess.run([str(exe), '--live-resolution'], capture_output=True, text=True, errors='replace', timeout=30,
                                     env=env, creationflags=NO_WINDOW)
             names = [line[5:].split(':')[0] for line in result.stderr.splitlines() if line.startswith('GPU: ')]
             if names:

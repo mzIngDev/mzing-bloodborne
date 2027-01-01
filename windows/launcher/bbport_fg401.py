@@ -18,7 +18,7 @@ def query(port, env=None, version='4.0.1'):
     try:
         command = [str(exe)] + (['--provider', version] if version != '4.0.1' else [])
         result = subprocess.run(command, cwd=port, env=env, capture_output=True,
-            text=True, timeout=15, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+            text=True, errors='replace', timeout=15, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         data = json.loads(result.stdout)
         if result.returncode or not isinstance(data, dict) or data.get('provider') != version:
             raise ValueError('invalid probe response')
