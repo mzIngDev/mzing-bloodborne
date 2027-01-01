@@ -39,7 +39,7 @@ def query_method(port, method, paths=None, env=None, refresh=False):
     if key in _cache and not refresh: return dict(_cache[key])
     try:
         result = subprocess.run([str(exe), '--fsr412-'+('vulkan' if method == 'vk' else 'dx12')], cwd=port, env=environment,
-            capture_output=True, text=True, timeout=15,
+            capture_output=True, text=True, errors='replace', timeout=15,
             creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         if result.returncode:
             raise ValueError('bb-gpu-capabilities.exe: exit=' + str(result.returncode))

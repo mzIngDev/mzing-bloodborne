@@ -478,7 +478,7 @@ def low_vram_mb(env, caps):
     vram, discrete = 0, False
     try:
         result = subprocess.run([str(caps), '--vram'], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                stderr=subprocess.DEVNULL, text=True, timeout=20, creationflags=no_console())
+                                stderr=subprocess.DEVNULL, text=True, errors='replace', timeout=20, creationflags=no_console())
         size, kind = result.stdout.split()
         vram, discrete = int(size), kind == '1'
     except (OSError, ValueError, subprocess.SubprocessError):
@@ -523,7 +523,7 @@ def thermal_watch(stop):
         try:
             line = subprocess.run([smi, '--query-gpu=temperature.gpu,power.draw,clocks_throttle_reasons.active',
                                    '--format=csv,noheader,nounits'], stdin=subprocess.DEVNULL,
-                                  stdout=subprocess.PIPE, text=True, timeout=10,
+                                  stdout=subprocess.PIPE, text=True, errors='replace', timeout=10,
                                   creationflags=no_console()).stdout.splitlines()[0]
             temperature, watts, reasons = (value.strip() for value in line.split(','))
             now = bool(int(reasons, 16) & 0x60)  # software or hardware thermal slowdown
@@ -939,7 +939,7 @@ def main():
             if live == 'auto':
                 caps = probe.parent / 'bb-gpu-capabilities.exe'
                 result = subprocess.run([str(caps), '--live-resolution'], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                        text=True, creationflags=no_console())
+                                        text=True, errors='replace', creationflags=no_console())
                 live = result.stdout.strip() if result.returncode == 0 else '0'
             live = '1' if live == '1' or not patched else '0'
             # Ultrawide and Sharp UI: the camera, HUD and UI viewport need the startup patch

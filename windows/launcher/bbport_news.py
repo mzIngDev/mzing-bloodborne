@@ -732,17 +732,21 @@ NOTES['0.1.10-windows.2'] = (
         'kept.',
     ])])
 
-NOTES['0.1.16-windows.2'] = (
+NOTES['0.1.17-windows.1'] = (
     None,
     [('English', [
-        'Fixed: a start that failed could delete the files in the port\'s folder, your saves too, when the path of the '
-        'port or the game has letters your Windows does not use (for example Cyrillic or Polish letters on an English '
-        'Windows). The game now starts from such a folder, and the clean-up only removes what it made itself.',
+        "Fixed: a start that failed could delete the files in the port's folder, your saves too, when the path of the port or the game has letters your Windows does not use (for example Cyrillic or Polish letters on an English Windows). The game now starts from such a folder, and the clean-up only removes what it made itself.",
+        "Fixed: at more than 30 FPS, some continuous attacks took more health than on the PS4, up to double at 60 FPS and triple at 90: Mensis' Brain in the Nightmare of Mensis, and the piercing gazes in the Nightmare Frontier and the Fishing Hamlet. They now do the PS4's damage at any frame rate. Some continuous healing follows the same rule.",
+        'Fixed: at more than 30 FPS, the ghosts of other hunters moved too fast.',
+        'Fixed: in ordinary co-op (without Seamless), a call to another hunter could be lost, and the game took a minute or more to call again. Seamless Co-op already had this fix.',
+        'New: before starting, the launcher warns you if a game file is cut off (a copy or an unpacking that did not finish), which could leave the game loading forever.',
     ]),
      ('Español', [
-        'Arreglado: un inicio fallido podía borrar los archivos de la carpeta del port, también tus partidas, si la ruta '
-        'del port o del juego tiene letras que tu Windows no usa (por ejemplo, cirílicas o polacas en un Windows en '
-        'inglés). Ahora el juego inicia desde esas carpetas y la limpieza solo borra lo que ella misma creó.',
+        'Arreglado: un inicio fallido podía borrar los archivos de la carpeta del port, también tus partidas, si la ruta del port o del juego tiene letras que tu Windows no usa (por ejemplo, cirílicas o polacas en un Windows en inglés). Ahora el juego inicia desde esas carpetas y la limpieza solo borra lo que ella misma creó.',
+        'Arreglado: a más de 30 FPS, algunos ataques continuos quitaban más vida que en la PS4, hasta el doble a 60 FPS y el triple a 90: el Cerebro de Mensis en la Pesadilla de Mensis, y las miradas que atraviesan en la Frontera de la Pesadilla y la Aldea Pesquera. Ahora hacen el daño de la PS4 a cualquier velocidad. Algunas curaciones continuas siguen la misma regla.',
+        'Arreglado: a más de 30 FPS, los fantasmas de otros cazadores se movían demasiado rápido.',
+        'Arreglado: en el cooperativo normal (sin Seamless), una llamada a otro cazador podía perderse y el juego tardaba un minuto o más en volver a llamar. Seamless Co-op ya tenía este arreglo.',
+        'Nuevo: antes de iniciar, el launcher te avisa si un archivo del juego está cortado (una copia o descompresión que no terminó), lo que podía dejar el juego cargando para siempre.',
     ])],
 )
 NOTES['0.1.16-windows.1'] = (

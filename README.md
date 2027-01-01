@@ -53,6 +53,8 @@ mzing starts from two other ports ([see which](#the-two-ports)). This is what it
 
 - **The best of each port, on both:** Linux gains the Saves page with backups, recommended settings for your PC and Rebirth
   at the Doll; Windows gains quick loading after a death and more controller options.
+- **The PS4's damage at any frame rate:** above 30 FPS, some continuous attacks (Mensis' Brain, the piercing gazes of the
+  Nightmare Frontier and the Fishing Hamlet) took up to two or three times the health they should.
 - **Fewer unexpected closes:** we fixed several errors that closed the game by itself, with fixes of our own and from the
   community.
 - **One launcher for Linux and Windows:** the same look and pages on both, and it installs new versions for you.

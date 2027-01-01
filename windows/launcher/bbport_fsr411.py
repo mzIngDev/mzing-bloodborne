@@ -59,7 +59,7 @@ def query(port, env=None, refresh=False):
         return _cache[key]
     try:
         result = subprocess.run([str(exe), '--fsr411'], cwd=port, env=env,
-            capture_output=True, text=True, timeout=15,
+            capture_output=True, text=True, errors='replace', timeout=15,
             creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         if result.returncode:
             raise ValueError('bb-gpu-capabilities.exe: exit=' + str(result.returncode))

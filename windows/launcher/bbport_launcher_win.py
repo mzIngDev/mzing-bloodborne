@@ -43,7 +43,7 @@ MAX_LOG_LINES = 6000
 NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 # mzing's version: the number both ports share, then always -windows.<N>, also the release's tag on GitHub.
 # Up to 0.1.5-windows.1 the tags were windows-v<VERSION>: launchers up to 0.1.4 only find those.
-VERSION = '0.1.16-windows.2'
+VERSION = '0.1.17-windows.1'
 # A beta of VERSION (its number), or 0: shown as 'v1.9.5 beta 1', and the release of VERSION itself is
 # offered as its update.
 BETA = 0
@@ -1342,7 +1342,7 @@ def vulkan_verdict(env):
         return None
     command = [sys.executable, '--script', str(script)] if FROZEN else [sys.executable, str(script)]
     try:
-        result = subprocess.run(command, capture_output=True, text=True, timeout=30, env=env,
+        result = subprocess.run(command, capture_output=True, text=True, errors='replace', timeout=30, env=env,
                                 creationflags=NO_WINDOW)
     except (OSError, subprocess.TimeoutExpired):
         return None
@@ -5623,7 +5623,7 @@ class Launcher(bbport_setup.SetupMixin, bbport_help.HelpMixin, bbport_search.Sea
         text = _('• Graphics card: not checked', '• Видеокарта: не проверена')
         names = []
         try:
-            result = subprocess.run([str(exe), '--live-resolution'], capture_output=True, text=True, timeout=30,
+            result = subprocess.run([str(exe), '--live-resolution'], capture_output=True, text=True, errors='replace', timeout=30,
                                     env=env, creationflags=NO_WINDOW)
             names = [line[5:].split(':')[0] for line in result.stderr.splitlines() if line.startswith('GPU: ')]
             if names:

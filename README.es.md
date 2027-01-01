@@ -55,6 +55,8 @@ mzing parte de otros dos ports ([mira cuáles](#los-dos-ports)). Esto es lo que 
 
 - **Lo mejor de cada port, en los dos:** Linux suma la página de partidas con respaldos, los ajustes recomendados para tu PC y el
   Renacimiento con la Muñeca; Windows suma las cargas rápidas al morir y más opciones para el control.
+- **El daño de la PS4 a cualquier velocidad:** a más de 30 FPS, algunos ataques continuos (el Cerebro de Mensis, las miradas de la
+  Frontera de la Pesadilla y la Aldea Pesquera) quitaban hasta dos o tres veces la vida que debían.
 - **Menos cierres inesperados:** corregimos varios errores que cerraban el juego solo, con arreglos propios y de la comunidad.
 - **Un mismo launcher para Linux y Windows:** el mismo aspecto y las mismas páginas en ambos, y te instala las versiones nuevas.
 - **El launcher en 13 idiomas:** inglés, español, portugués, francés, italiano, alemán, ruso, polaco, turco, árabe, chino,
