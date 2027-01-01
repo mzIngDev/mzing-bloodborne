@@ -20294,13 +20294,23 @@ void InstallBbscNpcOrderPatch(u64 base, u64 image_size) {
 }
 
 // Event instruction 2004[8] {entity, effect}. 0x018C6DB0 puts nothing on an NPC the other game drives
-// (vtable 0x1B0): that game sends its own (0x018C7080). When both load the same area again together,
-// the host is first and sends it while the guest is still loading. Eileen's 7608 (HP x2, damage taken
-// x0.6; 12410800, 2 s after a load) was lost: 7565 HP in the host's game, 3782 in the guest's, 2 of 2.
-// Our own event now puts it on here too, the way a received one goes on (fifth argument 1: not sent).
+// (vtable 0x1B0), and in a guest's game nothing on one nobody drives yet (0x018C6F5B): the host sends
+// its own (0x018C7080). After both load an area again the guest never has it: Eileen's 7608 (HP x2,
+// damage taken x0.6; 12410800, 2 s after a load) left her with 7565 HP in the host's game and 3782 in
+// the guest's, 6 of 6. The guest's own event now puts it on too, the way a received one goes on (fifth
+// argument 1: not sent).
 void PS4_SYSV_ABI BbscEventEffectHook(u64, const GuestRegisterSnapshot* registers) {
     const s32 state = GetSessionState();
-    if (registers == nullptr || (state != 3 && state != 6)) {
+    if (registers != nullptr && static_cast<u32>(registers->rbx) == 2410900) { // PRUEBA-NO-PUBLICAR
+        const u64 c = registers->rax;
+        const u64 vt = ReadValue<u64>(c, 0);
+        using Is = bool PS4_SYSV_ABI (*)(u64);
+        LOG_INFO(Debug, "PRUEBA suceso pone {} a 2410900: estado {} red {:#x} otro {} yo {} ya {} ficha {:#x}", static_cast<s32>(registers->r15), state,
+                 ReadValue<u32>(c, 0x90), reinterpret_cast<Is>(ReadValue<u64>(vt, 0x1B0))(c), reinterpret_cast<Is>(ReadValue<u64>(vt, 0x1B8))(c),
+                 BbscEffectNode(c, static_cast<s32>(registers->r15)) != 0, c);
+    }
+    if (registers == nullptr || (state != 3 && state != 6) ||
+        static_cast<u32>(registers->rbx) < 100'000) { // players: each game handles its own
         return;
     }
     const u64 chr = registers->rax;
@@ -20309,16 +20319,17 @@ void PS4_SYSV_ABI BbscEventEffectHook(u64, const GuestRegisterSnapshot* register
     if (effect <= 0 || !ReadablePointer(vtable, 0x3F8)) {
         return;
     }
-    using DrivenByOther = bool PS4_SYSV_ABI (*)(u64 character);
-    if (!reinterpret_cast<DrivenByOther>(ReadValue<u64>(vtable, 0x1B0))(chr) ||
-        BbscEffectNode(chr, effect) != 0) {
+    using DrivenBy = bool PS4_SYSV_ABI (*)(u64 character); // just loaded, an NPC is driven by nobody yet
+    const bool other = reinterpret_cast<DrivenBy>(ReadValue<u64>(vtable, 0x1B0))(chr);
+    const bool mine = reinterpret_cast<DrivenBy>(ReadValue<u64>(vtable, 0x1B8))(chr);
+    if (mine || (state == 3 && !other) || BbscEffectNode(chr, effect) != 0) {
         return;
     }
     using AddEffect = void PS4_SYSV_ABI (*)(u64 character, s32 effect, u64 source, s32, s32 received, s32,
                                             float, float, float, float, float, s32);
     reinterpret_cast<AddEffect>(ReadValue<u64>(vtable, 0x3F0))(chr, effect, chr, 0, 1, 0, 1.f, 1.f, 1.f, 1.f,
                                                                1.f, 0);
-    LOG_INFO(Debug, "BBSC events: effect {} put on entity {} here too, the other game drives it (now on: {})",
+    LOG_INFO(Debug, "BBSC events: effect {} put on entity {} here too (now on: {})",
              effect, static_cast<u32>(registers->rbx), BbscEffectNode(chr, effect) != 0);
 }
 
