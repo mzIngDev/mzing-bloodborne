@@ -3794,9 +3794,11 @@ void ArmBbscReinsertV8() {
         HasMemoryAccess(slots + 0x8C, 4, MemoryProt::CpuWrite)) {
         WriteValue<s32>(slots, 0x8C, type);
     }
-    bbsc_v8_original_swapped = false;
+    // Two loads in a row (both players died: the wipe warp, then the follow warp) arm this twice. The second one read our
+    // own "guest" back as the original, and the guest came home as a phantom in their own world (2027-01-01).
     if (type > 0) {
-        bbsc_v8_original_swapped = SetOwnWorldRestoreType(type, &bbsc_v8_original_type);
+        bbsc_v8_original_swapped =
+            SetOwnWorldRestoreType(type, bbsc_v8_original_swapped ? nullptr : &bbsc_v8_original_type);
     }
     LOG_INFO(Debug,
              "BBSC reinsert v8: kept death, player type {} queued for respawn (sign type {}, "
@@ -14176,6 +14178,15 @@ void TickBbscDeadWatchdog() {
 // BBSC_SCALE_DAMAGE 15, BBSC_SCALE_ENEMY_STAGGER 15, BBSC_SCALE_BOSS_STAGGER 20 (% per guest).
 constexpr u64 LuaMultiDopingOffset = 0x0138BC70;
 constexpr u32 BbscScaleTemplateEffect = 7500;
+constexpr u32 BbscVanillaTwoGuestsEffect = 7501;
+// The story bosses, base game and DLC: no row of theirs has isSoulGetByBoss (Rom had the x1.40 of an enemy). From the
+// maps (part +0x12C) of every entity the events give a boss bar or 7500 to, 2027-01-01.
+constexpr std::array<u32, 31> BbscStoryBossNpcs{
+    6380, 209000, 210020, 212700, 212710, 212720, 232000, 232100, 250080, 251000,
+    257010, 271000, 272000, 403050, 450000, 451000, 451001, 452000, 454000, 454100,
+    500241, 502000, 507000, 507100, 507200, 508000, 510000, 512000, 540000, 551000,
+    805000,
+};
 constexpr u32 BbscEnemyScaleEffect = 7502;
 constexpr u32 BbscBossScaleEffect = 7503;
 constexpr size_t SpEffectRowSize = 528;
@@ -14401,6 +14412,7 @@ void PrepareBbscScaling() {
     size_t hunters = 0;
     const char* hunters_env = std::getenv("BBSC_SCALE_NPC_HUNTERS");
     const bool scale_hunters = hunters_env != nullptr && std::string_view{hunters_env} == "1";
+    std::vector<u64> vanilla;
     for (const u64 table : speffect_tables) {
         const u64 source = BbscParamRow(table, BbscScaleTemplateEffect, SpEffectRowSize);
         const u64 enemy = BbscParamRow(table, BbscEnemyScaleEffect, SpEffectRowSize);
@@ -14414,6 +14426,8 @@ void PrepareBbscScaling() {
         std::memcpy(reinterpret_cast<void*>(boss), clean.data(), clean.size());
         bbsc_scale_rows_enemy.push_back(enemy);
         bbsc_scale_rows_boss.push_back(boss);
+        vanilla.push_back(source);
+        vanilla.push_back(BbscParamRow(table, BbscVanillaTwoGuestsEffect, SpEffectRowSize));
     }
     for (const u64 table : npc_tables) {
         const u16 count = ReadValue<u16>(table, 0x0A);
@@ -14429,11 +14443,13 @@ void PrepareBbscScaling() {
             // (2026-10-13: still "really high HP" with enemy scaling) unless BBSC_SCALE_NPC_HUNTERS=1.
             const u8 team = ReadValue<u8>(row, 303);
             const bool flagged = ((ReadValue<u8>(row, 329) >> 4) & 1) != 0;
-            const bool boss = flagged && team == 23;
-            if (!flagged && team != 23) {
+            const u32 id = ReadValue<u32>(table + 0x40 + static_cast<u64>(i) * 0x18, 0);
+            const bool story = std::ranges::find(BbscStoryBossNpcs, id) != BbscStoryBossNpcs.end();
+            const bool boss = story || (flagged && team == 23);
+            if (!boss && !flagged && team != 23) {
                 continue;
             }
-            if (flagged && team != 23 && !scale_hunters) {
+            if (!boss && flagged && team != 23 && !scale_hunters) {
                 ++hunters;
                 continue;
             }
@@ -14459,6 +14475,12 @@ void PrepareBbscScaling() {
     if (!ok) {
         bbsc_scale_state = BbscScaleState::Failed;
         return;
+    }
+    // Every boss's own map event gives it 7500 / 7501 too, not only Lua_MultiDoping: x1.5 / x2.0 on top of ours.
+    for (const u64 row : vanilla) {
+        if (row != 0) {
+            WriteValue<float>(row, 16, 1.0F);
+        }
     }
     LOG_INFO(Debug,
              "BBSC scaling: {} SpEffect / {} NpcParam table(s) found in {} ms; {} enemy and {} boss "
