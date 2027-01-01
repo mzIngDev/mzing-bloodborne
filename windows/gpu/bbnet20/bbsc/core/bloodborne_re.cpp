@@ -15,6 +15,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <fmt/ranges.h>
 #ifdef _WIN32
 #include <process.h>
 #else
@@ -4598,6 +4599,9 @@ bool RequestBbscSessionWarp(u64 global, const SummonPlacementDescriptor& to, std
     reinterpret_cast<PlacementSetter>(image_base + SetForcedSummonMapOffset)(
         reinterpret_cast<const void*>(global + 0x14C4));
     reinterpret_cast<FlagSetter>(image_base + SetForcedSummonWarpOffset)();
+    // "Local player died" makes the load (0x01943F10) take our own last lamp instead of this spot: after both died
+    // the guest woke up in its own area and loaded a second time (2027-01-01).
+    WriteValue<u8>(global, 0x1522, 0);
     const bool selected =
         reinterpret_cast<PlacementSelector>(image_base + SelectSummonedPlacementOffset)(0, -1);
     const u32 selected_map = ReadValue<u32>(global, 0x0C);
@@ -8510,6 +8514,7 @@ constexpr size_t PlayerEchoesOffset = 0x94; // [[0x0553B130]+8]+0x94
 constexpr u32 DeathTextEventId = 0xFFA;
 
 s32 bbsc_echoes_at_death = -1;
+bool bbsc_echoes_dropped = false; // the game's own death step already left them in the stain
 bool bbsc_kept_death_this_load = false; // see BbscRepeatDeathMs
 
 // Code review 2026-09-23 A1 (CONFIRMED from the decompile of 0x013824C0): PartyGhostDeath_2 starts
@@ -8658,6 +8663,11 @@ bool BbscApplyDeathPenalty(std::string_view why) {
     }
     const s32 before = bbsc_echoes_at_death;
     bbsc_echoes_at_death = -1;
+    if (bbsc_echoes_dropped) { // what it holds now was earned while dead (the boss fell): a second drop took it
+        LOG_INFO(Debug, "BBSC death penalty ({}): the game dropped {} at the death, the {} now were earned since", why,
+                 before, GetBloodEchoes());
+        return false;
+    }
     s32 now = GetBloodEchoes();
     if (before < 0 || now < 0) {
         return false; // no snapshot, or the slot data went away with the world
@@ -8855,6 +8865,7 @@ void PS4_SYSV_ABI BbscSpectateDeathHook(u64 tag, const GuestRegisterSnapshot* re
         bbsc_request_death_reload = true;
         return;
     }
+    bbsc_echoes_dropped = false;
     bbsc_echoes_at_death = GetBloodEchoes();
     bbsc_kept_death_this_load = true;
     StashBbscOwnWorldSnapshot();
@@ -8888,6 +8899,12 @@ void PS4_SYSV_ABI BbscSpectateDeathHook(u64 tag, const GuestRegisterSnapshot* re
 // safety limit is reached.
 void TickBbscSpectate() {
     NoteBbscBossBar();
+    if (bbsc_echoes_at_death > 0 && !bbsc_echoes_dropped && GetBloodEchoes() == 0) {
+        const u64 slots = ReadValue<u64>(image_base + PlayerSlotManagerPointerOffset, 0);
+        const u64 record = ReadablePointer(slots, 0x38) ? ReadValue<u64>(slots, 0x30) : 0;
+        bbsc_echoes_dropped = ReadablePointer(record, 0x3C) && ReadValue<u8>(slots, 0x28) != 0 &&
+                              ReadValue<s32>(record, 0x38) >= bbsc_echoes_at_death;
+    }
     RestoreBbscOwnWorldSnapshot();
     if (bbsc_request_death_reload) {
         bbsc_request_death_reload = false;
@@ -14082,7 +14099,8 @@ void TickBbscDeadWatchdog() {
         // Record the echoes now: a repeat death gets no death step to do it, and without a
         // snapshot the penalty below drops nothing.
         if (!bbsc_spectate_active) {
-            bbsc_echoes_at_death = GetBloodEchoes();
+            bbsc_echoes_dropped = false;
+    bbsc_echoes_at_death = GetBloodEchoes();
         }
         return;
     }
@@ -14174,11 +14192,14 @@ void TickBbscDeadWatchdog() {
 //     superArmorDurability (+280, stagger) for the number of guests, once a second.
 // The param tables are found in memory by their header (type name at +0x0C, row count u16 at +0x0A,
 // rows from +0x40: u32 id, pad, u64 data offset from the table start), on a thread of their own.
-// Settings: SHADPS4_BBSC_SCALING (on), BBSC_SCALE_ENEMY_HP 40, BBSC_SCALE_BOSS_HP 100,
-// BBSC_SCALE_DAMAGE 15, BBSC_SCALE_ENEMY_STAGGER 15, BBSC_SCALE_BOSS_STAGGER 20 (% per guest).
+// The hostile NPC hunters have an effect and values of their own.
+// Settings: SHADPS4_BBSC_SCALING (on), BbscOwnScaleNumbers below (% per guest).
 constexpr u64 LuaMultiDopingOffset = 0x0138BC70;
 constexpr u32 BbscScaleTemplateEffect = 7500;
 constexpr u32 BbscVanillaTwoGuestsEffect = 7501;
+// What those rows raise: max HP and, by as much, the resistance to poison, rapid poison, frenzy and the like (regist...
+// ChangeRate). Only the HP was written until 2027-01-01: every enemy kept x1.5 resistance, also alone.
+constexpr std::array<size_t, 5> BbscHpRateFields{16, 264, 268, 272, 276};
 // The story bosses, base game and DLC: no row of theirs has isSoulGetByBoss (Rom had the x1.40 of an enemy). From the
 // maps (part +0x12C) of every entity the events give a boss bar or 7500 to, 2027-01-01.
 constexpr std::array<u32, 31> BbscStoryBossNpcs{
@@ -14189,19 +14210,21 @@ constexpr std::array<u32, 31> BbscStoryBossNpcs{
 };
 constexpr u32 BbscEnemyScaleEffect = 7502;
 constexpr u32 BbscBossScaleEffect = 7503;
+constexpr u32 BbscHunterScaleEffect = 90101; // used nowhere either: params, events, animations, program (2027-01-01)
 constexpr size_t SpEffectRowSize = 528;
 constexpr int BbscMaxGuests = 4;
+
+enum BbscScaleKind : size_t { ScaleEnemy, ScaleBoss, ScaleHunter, ScaleKinds };
 
 struct BbscScaledNpc {
     u64 row = 0;
     s16 armor = 0;
-    bool boss = false;
+    size_t kind = 0; // BbscScaleKind
 };
 
 enum class BbscScaleState : int { Idle, Scanning, Ready, Failed };
 std::atomic<BbscScaleState> bbsc_scale_state{BbscScaleState::Idle};
-std::vector<u64> bbsc_scale_rows_enemy; // SpEffect 7502 rows (every table copy found)
-std::vector<u64> bbsc_scale_rows_boss;  // SpEffect 7503 rows
+std::array<std::vector<u64>, ScaleKinds> bbsc_scale_rows; // SpEffect rows (every table copy found)
 std::vector<BbscScaledNpc> bbsc_scaled_npcs;
 std::string bbsc_scale_written;
 
@@ -14219,13 +14242,14 @@ int BbscScalePercent(const char* name, int fallback) {
 }
 
 // Host decides (2026-10-05, the user's list): each player had their own BBSC_SCALE_* settings, so a
-// guest with other numbers saw other enemy HP than the host. The host now sends its five numbers
+// guest with other numbers saw other enemy HP than the host. The host now sends its numbers
 // over the relay ("SHAD" 0x24, every 2 s while hosting) and a summoned guest scales with those while
 // they are fresh; alone or hosting, everyone uses their own.
 constexpr s64 BbscScaleSendMs = 2'000;
 constexpr s64 BbscScaleFreshMs = 15'000;
 struct BbscScaleNumbers {
-    std::array<int, 5> percent{}; // enemy HP, boss HP, damage, enemy stagger, boss stagger
+    // enemy HP, boss HP, damage, enemy stagger, boss stagger; NPC hunters: HP, damage, stagger
+    std::array<int, 8> percent{};
     bool operator==(const BbscScaleNumbers&) const = default;
 };
 std::mutex bbsc_scale_host_mutex;
@@ -14233,18 +14257,27 @@ BbscScaleNumbers bbsc_scale_host;
 s64 bbsc_scale_host_ms = 0;
 
 const BbscScaleNumbers& BbscOwnScaleNumbers() {
-    static const BbscScaleNumbers own{{BbscScalePercent("BBSC_SCALE_ENEMY_HP", 40),
-                                       BbscScalePercent("BBSC_SCALE_BOSS_HP", 100),
-                                       BbscScalePercent("BBSC_SCALE_DAMAGE", 15),
-                                       BbscScalePercent("BBSC_SCALE_ENEMY_STAGGER", 15),
-                                       BbscScalePercent("BBSC_SCALE_BOSS_STAGGER", 20)}};
+    // Defaults: also in scripts/bbsc_options.json (the launcher passes on only what the player changed).
+    static const BbscScaleNumbers own = [] {
+        BbscScaleNumbers n{{BbscScalePercent("BBSC_SCALE_ENEMY_HP", 60), BbscScalePercent("BBSC_SCALE_BOSS_HP", 100),
+                            BbscScalePercent("BBSC_SCALE_DAMAGE", 20), BbscScalePercent("BBSC_SCALE_ENEMY_STAGGER", 30),
+                            BbscScalePercent("BBSC_SCALE_BOSS_STAGGER", 50), BbscScalePercent("BBSC_SCALE_HUNTER_HP", 30),
+                            BbscScalePercent("BBSC_SCALE_HUNTER_DAMAGE", 10),
+                            BbscScalePercent("BBSC_SCALE_HUNTER_STAGGER", 15)}};
+        if (!BbscScalingEnabled()) {
+            n.percent = {0, 50, 0, 0, 0, 0, 0, 0}; // the game's own co-op: bosses x1.5 with one guest, x2.0 with two
+        } else if (BbscScalePercent("BBSC_SCALE_NPC_HUNTERS", 1) == 0) {
+            n.percent[5] = n.percent[6] = n.percent[7] = 0; // off: as in the game
+        }
+        return n;
+    }();
     return own;
 }
 
 void TickBbscScaleBroadcast() {
     static s64 last_ms = 0;
     const s64 now = SteadyNowMs();
-    if (!BbscScalingEnabled() || image_base == 0 || now - last_ms < BbscScaleSendMs ||
+    if (image_base == 0 || now - last_ms < BbscScaleSendMs ||
         GetSessionState() != 3) {
         return;
     }
@@ -14252,10 +14285,10 @@ void TickBbscScaleBroadcast() {
     struct {
         u8 magic[4] = {'S', 'H', 'A', 'D'};
         u8 type = 0x24;
-        u8 percent[5 * 2]{};
+        u8 percent[8 * 2]{}; // up to 0.1.17 only the first five; those versions read just them
     } packet;
-    static_assert(sizeof(packet) == 15);
-    for (size_t i = 0; i < 5; ++i) {
+    static_assert(sizeof(packet) == 21);
+    for (size_t i = 0; i < 8; ++i) {
         const u16 value = static_cast<u16>(BbscOwnScaleNumbers().percent[i]);
         std::memcpy(packet.percent + i * 2, &value, 2);
     }
@@ -14401,8 +14434,7 @@ u64 BbscGameParamTable(std::string_view type) {
 
 void PrepareBbscScaling() {
     const s64 started = SteadyNowMs();
-    bbsc_scale_rows_enemy.clear();
-    bbsc_scale_rows_boss.clear();
+    bbsc_scale_rows = {};
     bbsc_scaled_npcs.clear();
     const auto speffect_tables = FindBbscParamTables("SP_EFFECT_PARAM_ST");
     const auto npc_tables = FindBbscParamTables("NPC_PARAM_ST");
@@ -14410,22 +14442,27 @@ void PrepareBbscScaling() {
     size_t bosses = 0;
     size_t full = 0;
     size_t hunters = 0;
-    const char* hunters_env = std::getenv("BBSC_SCALE_NPC_HUNTERS");
-    const bool scale_hunters = hunters_env != nullptr && std::string_view{hunters_env} == "1";
     std::vector<u64> vanilla;
     for (const u64 table : speffect_tables) {
         const u64 source = BbscParamRow(table, BbscScaleTemplateEffect, SpEffectRowSize);
         const u64 enemy = BbscParamRow(table, BbscEnemyScaleEffect, SpEffectRowSize);
         const u64 boss = BbscParamRow(table, BbscBossScaleEffect, SpEffectRowSize);
-        if (source == 0 || enemy == 0 || boss == 0 || ReadValue<float>(source, 16) != 1.5F) {
+        const u64 hunter = BbscParamRow(table, BbscHunterScaleEffect, SpEffectRowSize);
+        if (source == 0 || enemy == 0 || boss == 0 || hunter == 0 || ReadValue<float>(source, 16) != 1.5F) {
             continue;
         }
         std::array<u8, SpEffectRowSize> clean{};
         std::memcpy(clean.data(), reinterpret_cast<const void*>(source), clean.size());
-        std::memcpy(reinterpret_cast<void*>(enemy), clean.data(), clean.size());
-        std::memcpy(reinterpret_cast<void*>(boss), clean.data(), clean.size());
-        bbsc_scale_rows_enemy.push_back(enemy);
-        bbsc_scale_rows_boss.push_back(boss);
+        // Alone until TickBbscScaling says otherwise. It does not run during a load: with the template's x1.50 every enemy
+        // of the first load after the game's start had half as much HP again, also alone (2026-12-31).
+        const float alone = 1.0F;
+        for (const size_t at : BbscHpRateFields) {
+            std::memcpy(clean.data() + at, &alone, sizeof(alone));
+        }
+        for (const auto& [kind, row] : {std::pair{ScaleEnemy, enemy}, {ScaleBoss, boss}, {ScaleHunter, hunter}}) {
+            std::memcpy(reinterpret_cast<void*>(row), clean.data(), clean.size());
+            bbsc_scale_rows[kind].push_back(row);
+        }
         vanilla.push_back(source);
         vanilla.push_back(BbscParamRow(table, BbscVanillaTwoGuestsEffect, SpEffectRowSize));
     }
@@ -14437,23 +14474,20 @@ void PrepareBbscScaling() {
             if (row == 0) {
                 continue;
             }
-            // isSoulGetByBoss is also on the 17 hostile NPC hunters (Henryk, Djura...: teamType 25 /
-            // 29, game data 2026-10-08); boss HP made Henryk "invincible" for a host (Eryk's report),
-            // so only teamType 23 rows count as bosses. The hunters stay unscaled like in vanilla
-            // (2026-10-13: still "really high HP" with enemy scaling) unless BBSC_SCALE_NPC_HUNTERS=1.
+            // isSoulGetByBoss: the Chalice Dungeons' bosses (a few of them teamType 25 / 29).
             const u8 team = ReadValue<u8>(row, 303);
-            const bool flagged = ((ReadValue<u8>(row, 329) >> 4) & 1) != 0;
             const u32 id = ReadValue<u32>(table + 0x40 + static_cast<u64>(i) * 0x18, 0);
-            const bool story = std::ranges::find(BbscStoryBossNpcs, id) != BbscStoryBossNpcs.end();
-            const bool boss = story || (flagged && team == 23);
-            if (!boss && !flagged && team != 23) {
+            const bool boss = ((ReadValue<u8>(row, 329) >> 4) & 1) != 0 ||
+                              std::ranges::find(BbscStoryBossNpcs, id) != BbscStoryBossNpcs.end();
+            // NPCs with a hunter's body have rows 6000-7999, and the same plus 100000000 a depth in the Chalice Dungeons.
+            // Hostile ones are teamType 23, 24 and 27 (20 is summoned for us, 26 is talked to).
+            const bool hunter = !boss && id % 1'000'000 >= 6000 && id % 1'000'000 < 8000 &&
+                                (team == 23 || team == 24 || team == 27);
+            if (!boss && !hunter && team != 23) {
                 continue;
             }
-            if (!boss && flagged && team != 23 && !scale_hunters) {
-                ++hunters;
-                continue;
-            }
-            const s32 effect = boss ? BbscBossScaleEffect : BbscEnemyScaleEffect;
+            const size_t kind = boss ? ScaleBoss : hunter ? ScaleHunter : ScaleEnemy;
+            const s32 effect = boss ? BbscBossScaleEffect : hunter ? BbscHunterScaleEffect : BbscEnemyScaleEffect;
             bool placed = false;
             for (size_t slot = 0; slot < 8 && !placed; ++slot) {
                 placed = ReadValue<s32>(row, 72 + slot * 4) == effect;
@@ -14467,11 +14501,11 @@ void PrepareBbscScaling() {
                 ++full;
                 continue;
             }
-            bbsc_scaled_npcs.push_back({row, ReadValue<s16>(row, 280), boss});
-            ++(boss ? bosses : enemies);
+            bbsc_scaled_npcs.push_back({row, ReadValue<s16>(row, 280), kind});
+            ++(boss ? bosses : hunter ? hunters : enemies);
         }
     }
-    const bool ok = !bbsc_scale_rows_enemy.empty() && !bbsc_scaled_npcs.empty();
+    const bool ok = !bbsc_scale_rows[ScaleEnemy].empty() && !bbsc_scaled_npcs.empty();
     if (!ok) {
         bbsc_scale_state = BbscScaleState::Failed;
         return;
@@ -14479,19 +14513,21 @@ void PrepareBbscScaling() {
     // Every boss's own map event gives it 7500 / 7501 too, not only Lua_MultiDoping: x1.5 / x2.0 on top of ours.
     for (const u64 row : vanilla) {
         if (row != 0) {
-            WriteValue<float>(row, 16, 1.0F);
+            for (const size_t at : BbscHpRateFields) {
+                WriteValue<float>(row, at, 1.0F);
+            }
         }
     }
     LOG_INFO(Debug,
              "BBSC scaling: {} SpEffect / {} NpcParam table(s) found in {} ms; {} enemy and {} boss "
-             "rows carry the scaling effect ({} with no free slot, {} NPC hunter rows left unscaled){}",
+             "rows carry the scaling effect ({} with no free slot, {} NPC hunter rows with their own){}",
              speffect_tables.size(), npc_tables.size(), SteadyNowMs() - started, enemies, bosses,
              full, hunters, ok ? "" : " - NOT READY, no scaling this session");
     bbsc_scale_state = ok ? BbscScaleState::Ready : BbscScaleState::Failed;
 }
 
 void TickBbscScaling() {
-    if (!BbscScalingEnabled() || image_base == 0) {
+    if (image_base == 0) {
         return;
     }
     if (bbsc_scale_state != BbscScaleState::Ready) {
@@ -14506,49 +14542,42 @@ void TickBbscScaling() {
             from_host = true;
         }
     }
-    const int enemy_hp = numbers.percent[0];
-    const int boss_hp = numbers.percent[1];
-    const int damage = numbers.percent[2];
-    const int enemy_stagger = numbers.percent[3];
-    const int boss_stagger = numbers.percent[4];
+    const std::array<int, ScaleKinds> hp{numbers.percent[0], numbers.percent[1], numbers.percent[5]};
+    const std::array<int, ScaleKinds> damage{numbers.percent[2], numbers.percent[2], numbers.percent[6]};
+    const std::array<int, ScaleKinds> stagger{numbers.percent[3], numbers.percent[4], numbers.percent[7]};
     const s32 guests = GetBbscGuestCount();
     const int extra = GetBbscScalingGuests();
-    const std::string key = fmt::format("{} {} {} {} {} {}", extra, enemy_hp, boss_hp, damage,
-                                        enemy_stagger, boss_stagger);
+    const std::string key = fmt::format("{} {}", extra, fmt::join(numbers.percent, " "));
     if (key == bbsc_scale_written) {
         return;
     }
     const auto rate = [extra](int percent) {
         return 1.0F + static_cast<float>(percent) * static_cast<float>(extra) / 100.0F;
     };
-    const auto write_row = [&](u64 row, float hp) {
-        WriteValue(row, 16, hp);
-        for (size_t at = 72; at <= 84; at += 4) {
-            WriteValue(row, at, rate(damage));
+    for (size_t kind = 0; kind < ScaleKinds; ++kind) {
+        for (const u64 row : bbsc_scale_rows[kind]) {
+            for (const size_t at : BbscHpRateFields) {
+                WriteValue(row, at, rate(hp[kind]));
+            }
+            for (size_t at = 72; at <= 84; at += 4) {
+                WriteValue(row, at, rate(damage[kind]));
+            }
         }
-    };
-    for (const u64 row : bbsc_scale_rows_enemy) {
-        write_row(row, rate(enemy_hp));
-    }
-    for (const u64 row : bbsc_scale_rows_boss) {
-        write_row(row, rate(boss_hp));
     }
     for (const BbscScaledNpc& npc : bbsc_scaled_npcs) {
-        const float armor = static_cast<float>(npc.armor) * rate(npc.boss ? boss_stagger : enemy_stagger);
+        const float armor = static_cast<float>(npc.armor) * rate(stagger[npc.kind]);
         WriteValue(npc.row, 280, static_cast<s16>(std::min(armor, 32767.0F)));
     }
     bbsc_scale_written = key;
-    LOG_INFO(Debug,
-             "BBSC scaling: {} guest(s) (game count {}, members {}) -> enemies HP x{:.2f}, bosses HP "
-             "x{:.2f}, damage x{:.2f}, stagger +{}% / +{}% (bosses) - {} settings",
-             extra, guests, GetBbscSessionMemberCount(GetGlobalState()), rate(enemy_hp),
-             rate(boss_hp), rate(damage), enemy_stagger * extra, boss_stagger * extra,
-             from_host ? "the host's" : "own");
-    BBSC_TIMELINE("SCALING", "scaling: {} guest(s) (game count {}, members {}) -> enemies HP x{:.2f}, bosses HP "
-             "x{:.2f}, damage x{:.2f}, stagger +{}% / +{}% (bosses) - {} settings",
-             extra, guests, GetBbscSessionMemberCount(GetGlobalState()), rate(enemy_hp),
-             rate(boss_hp), rate(damage), enemy_stagger * extra, boss_stagger * extra,
-             from_host ? "the host's" : "own");
+    const auto shown = [&](size_t kind) {
+        return fmt::format("HP x{:.2f} damage x{:.2f} stagger x{:.2f}", rate(hp[kind]), rate(damage[kind]), rate(stagger[kind]));
+    };
+    const std::string line = fmt::format(
+        "scaling: {} guest(s) (game count {}, members {}) -> enemies {}; bosses {}; NPC hunters {} - {} settings", extra, guests,
+        GetBbscSessionMemberCount(GetGlobalState()), shown(ScaleEnemy), shown(ScaleBoss), shown(ScaleHunter),
+        from_host ? "the host's" : "own");
+    LOG_INFO(Debug, "BBSC {}", line);
+    BBSC_TIMELINE("SCALING", "{}", line);
 }
 
 // Boss bar (tester 2026-10-05): "the full boss hp bar shows 100% but because the boss health is
@@ -14564,7 +14593,7 @@ void TickBbscScaledMaxHp() {
     static s64 last_ms = 0;
     static size_t logged = 0;
     const s64 now = SteadyNowMs();
-    if (!BbscScalingEnabled() || image_base == 0 || now - last_ms < BbscMaxHpFixMs) {
+    if (image_base == 0 || now - last_ms < BbscMaxHpFixMs) {
         return;
     }
     last_ms = now;
@@ -14677,7 +14706,7 @@ void StartBbscSolidNpcs() {
 // for them from start-up, every 5 s for up to 3 minutes, so the first map's enemies already spawn
 // with the effect.
 void StartBbscScaling() {
-    if (!BbscScalingEnabled() || bbsc_scale_state != BbscScaleState::Idle) {
+    if (bbsc_scale_state != BbscScaleState::Idle) {
         return;
     }
     bbsc_scale_state = BbscScaleState::Scanning;
@@ -16097,7 +16126,7 @@ void PS4_SYSV_ABI BbscMultiDopingHook(u64 tag, const GuestRegisterSnapshot* regi
              "BBSC scaling: Lua_MultiDoping for boss entity {} with {} guest(s) - vanilla 7500/7501 "
              "{}, BBSC scaling {}",
              static_cast<s32>(registers->rdx), GetBbscGuestCount(),
-             BbscScalingEnabled() ? "skipped" : "applies", BbscScalingEnabled() ? "applies" : "off");
+             "off", BbscScalingEnabled() ? "applies" : "as the game's");
 }
 
 void InstallBbscDeathTraceHooks() {
@@ -17913,9 +17942,19 @@ void OnBbscLifePacket(std::uint32_t player, std::uint8_t dead, std::uint32_t seq
     }
 }
 
-void OnBbscScalePacket(const std::uint16_t (&percent)[5]) {
+void OnBbscScalePacket(const void* data, std::uint32_t size) {
+    std::array<u16, 8> percent{}; // after "SHAD" and the type
+    if (data == nullptr || size < 15) {
+        return;
+    }
+    std::memcpy(percent.data(), static_cast<const u8*>(data) + 5, std::min<size_t>(size - 5, sizeof(percent)));
+    if (size < 5 + sizeof(percent)) { // a host of 0.1.17 or older sends five: its hunters were enemies
+        percent[5] = percent[0];
+        percent[6] = percent[2];
+        percent[7] = percent[3];
+    }
     BbscScaleNumbers numbers;
-    for (size_t i = 0; i < 5; ++i) {
+    for (size_t i = 0; i < 8; ++i) {
         numbers.percent[i] = std::clamp<int>(percent[i], 0, 1000);
     }
     bool changed = false;
@@ -17926,11 +17965,8 @@ void OnBbscScalePacket(const std::uint16_t (&percent)[5]) {
         bbsc_scale_host_ms = SteadyNowMs();
     }
     if (changed) {
-        LOG_INFO(Debug,
-                 "BBSC scaling: the host's settings are enemy HP {}%, boss HP {}%, damage {}%, "
-                 "stagger {}% / {}% per guest (used while summoned)",
-                 numbers.percent[0], numbers.percent[1], numbers.percent[2], numbers.percent[3],
-                 numbers.percent[4]);
+        LOG_INFO(Debug, "BBSC scaling: the host's settings are {} % per guest (enemy HP, boss HP, damage, enemy and boss "
+                        "stagger; hunter HP, damage, stagger; used while summoned)", fmt::join(numbers.percent, " / "));
     }
 }
 

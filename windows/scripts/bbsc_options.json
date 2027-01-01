@@ -162,19 +162,11 @@
    "env": "SHADPS4_BBSC_SCALING"
   },
   {
-   "id": "scale_npc_hunters",
-   "name": "Scale NPC hunters",
-   "description": "Henryk, Djura and the other hostile hunters also get the enemy scaling (off = vanilla)",
-   "type": "bool",
-   "default": false,
-   "env": "BBSC_SCALE_NPC_HUNTERS"
-  },
-  {
    "id": "scale_enemy_hp",
    "name": "Enemy HP per guest (%)",
    "description": "Extra health for normal enemies, per guest",
    "type": "int",
-   "default": 40,
+   "default": 60,
    "min": 0,
    "max": 300,
    "env": "BBSC_SCALE_ENEMY_HP"
@@ -194,7 +186,7 @@
    "name": "Enemy damage per guest (%)",
    "description": "Extra damage for enemies and bosses, per guest",
    "type": "int",
-   "default": 15,
+   "default": 20,
    "min": 0,
    "max": 200,
    "env": "BBSC_SCALE_DAMAGE"
@@ -204,7 +196,7 @@
    "name": "Enemy stagger resistance per guest (%)",
    "description": "Harder to stagger normal enemies, per guest",
    "type": "int",
-   "default": 15,
+   "default": 30,
    "min": 0,
    "max": 200,
    "env": "BBSC_SCALE_ENEMY_STAGGER"
@@ -214,10 +206,52 @@
    "name": "Boss stagger resistance per guest (%)",
    "description": "Harder to stagger bosses, per guest",
    "type": "int",
-   "default": 20,
+   "default": 50,
    "min": 0,
    "max": 200,
    "env": "BBSC_SCALE_BOSS_STAGGER"
+  },
+  {
+   "id": "scale_npc_hunters",
+   "section": "NPC hunters",
+   "name": "Scale NPC hunters",
+   "description": "Henryk, Djura and the other hostile hunters get stronger for every guest, with the values below (off = as in the game)",
+   "type": "bool",
+   "default": true,
+   "env": "BBSC_SCALE_NPC_HUNTERS"
+  },
+  {
+   "id": "scale_hunter_hp",
+   "section": "NPC hunters",
+   "name": "Hunter HP per guest (%)",
+   "description": "Extra health for hostile NPC hunters, per guest",
+   "type": "int",
+   "default": 30,
+   "min": 0,
+   "max": 300,
+   "env": "BBSC_SCALE_HUNTER_HP"
+  },
+  {
+   "id": "scale_hunter_damage",
+   "section": "NPC hunters",
+   "name": "Hunter damage per guest (%)",
+   "description": "Extra damage for hostile NPC hunters, per guest",
+   "type": "int",
+   "default": 10,
+   "min": 0,
+   "max": 200,
+   "env": "BBSC_SCALE_HUNTER_DAMAGE"
+  },
+  {
+   "id": "scale_hunter_stagger",
+   "section": "NPC hunters",
+   "name": "Hunter stagger resistance per guest (%)",
+   "description": "Harder to stagger hostile NPC hunters, per guest",
+   "type": "int",
+   "default": 15,
+   "min": 0,
+   "max": 200,
+   "env": "BBSC_SCALE_HUNTER_STAGGER"
   },
   {
    "id": "shared_progress",

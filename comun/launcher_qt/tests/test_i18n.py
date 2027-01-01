@@ -36,7 +36,7 @@ class LanguagesTest(unittest.TestCase):
                     texts |= {option.label, *helps}
         coop = json.loads((ROOT / 'linux' / 'scripts' / 'bbsc_options.json').read_text(encoding='utf-8'))
         for option in coop['settings']:
-            texts |= {option.get('name', ''), option.get('description', '')}
+            texts |= {option.get('name', ''), option.get('description', ''), option.get('section', '')}
         self.assertEqual({t for t in texts if t} - set(TABLES['es']), set())
 
     def test_placeholders_kept(self):

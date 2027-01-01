@@ -294,13 +294,17 @@ class MultiplayerPage(QWidget):
 
     def bbsc_group(self):
         """BBSC's own options (scripts/bbsc.py); settings keep only the ones the player changed
-        (bbsc_options), so BBSC's defaults stay its own. None without its list."""
+        (bbsc_options), so BBSC's defaults stay its own. An option's "section" puts it in a group of
+        that name. None without its list."""
         port = self.backend.port
         path = getattr(port, 'BBSC_OPTIONS', None)
         listed = port.bbsc.options(path) if path else port.bbsc.options()
         if not listed:
             return None
-        group = Group('BBSC settings')
+        box = QWidget()
+        lay = QVBoxLayout(box)
+        lay.setContentsMargins(0, 0, 0, 0)
+        groups = {}
 
         def chosen_now(option_id, value):
             chosen = dict(self.backend.app.get('bbsc_options') or {})
@@ -319,8 +323,12 @@ class MultiplayerPage(QWidget):
             else:
                 widget = text_field(value)
                 widget.editingFinished.connect(lambda w=widget, i=option['id']: chosen_now(i, w.text().strip()))
-            group.add(Row(option.get('name', ''), option.get('description', ''), widget))
-        return group
+            section = option.get('section', 'BBSC settings')
+            if section not in groups:
+                groups[section] = Group(section)
+                lay.addWidget(groups[section])
+            groups[section].add(Row(option.get('name', ''), option.get('description', ''), widget))
+        return box
 
     def test_connection(self):
         self.account_typed()

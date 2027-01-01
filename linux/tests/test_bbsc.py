@@ -18,7 +18,7 @@ LISTED = [
 class BbscTests(unittest.TestCase):
     def test_the_repository_list(self):
         options = bbsc.options()
-        self.assertEqual(len(options), 28)
+        self.assertEqual(len(options), 31)
         ids = [o['id'] for o in options]
         for left_out in ('seamless', 'hooks', 'discord', 'p2p_channel'):
             self.assertNotIn(left_out, ids)

@@ -313,10 +313,8 @@ void Dispatch(const std::vector<std::uint8_t>& wrapped) {
                                                  follow.heading, follow.sequence,
                                                  frame.size() >= sizeof(follow) ? follow.lamp_point
                                                                                 : -1);
-    } else if (type == ScaleType && frame.size() >= 15) {
-        std::uint16_t percent[5]{};
-        std::memcpy(percent, frame.data() + 5, sizeof(percent));
-        Core::Bloodborne::OnBbscScalePacket(percent);
+    } else if (type == ScaleType) {
+        Core::Bloodborne::OnBbscScalePacket(frame.data(), static_cast<std::uint32_t>(frame.size()));
     } else if (type == PvpType && frame.size() >= 11) {
         Core::Bloodborne::OnBbscPvpPacket(frame[5], frame[6]);
     } else if (type == ProgressType && frame.size() >= 6) {

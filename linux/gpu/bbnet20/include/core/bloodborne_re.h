@@ -36,7 +36,7 @@ void OnBbscWorldFlagsPacket(const void* packet, std::uint32_t size);
 void OnBbscLifePacket(std::uint32_t player, std::uint8_t dead, std::uint32_t sequence);
 // BBSC scaling: the host's five scaling percentages (enemy HP, boss HP, damage, enemy stagger, boss
 // stagger). Relay receive thread; only stores them.
-void OnBbscScalePacket(const std::uint16_t (&percent)[5]);
+void OnBbscScalePacket(const void* data, std::uint32_t size);
 // BBSC PvP (Duel Bell): kind 0 = the host's PvP state, kind 1 = a guest asks the host for `on`.
 // Relay receive thread; only stores it.
 void OnBbscPvpPacket(std::uint8_t kind, std::uint8_t on);

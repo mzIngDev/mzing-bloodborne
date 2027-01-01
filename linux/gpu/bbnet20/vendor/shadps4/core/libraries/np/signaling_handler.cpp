@@ -216,6 +216,12 @@ void ProcessSignalingPacket(const void* data, u32 len, u32 from_addr, u16 from_p
         return;
     }
 
+    // The host's difficulty: only the relay's way took it, so a guest on the direct way kept its own (2027-01-01).
+    if (type == 0x24) {
+        Core::Bloodborne::OnBbscScalePacket(buf, static_cast<u32>(nbytes));
+        return;
+    }
+
     if (type == 0x27 && nbytes == 9) {
         s32 boss = -1;
         std::memcpy(&boss, buf + 5, 4);
