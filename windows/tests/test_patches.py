@@ -10,6 +10,7 @@ from unittest import mock
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+import patches
 from patches import (EBOOT_BASE, FIXES, FPS_PRESETS, OUTPUT_SIZE, RESOLUTION_TEMPLATE, SCENE_HEIGHT,
                      SCENE_WIDTH, UI_HEIGHT, UI_WIDTH, compile_patches,
                      render_size, resolution_writes, scaled_sizes, effect_patches,
@@ -491,6 +492,17 @@ class GameVersionTests(unittest.TestCase):
             elf_image(b'\0' * 16), names=PATCH_GROUPS['resolution'])}
         with mock.patch.dict('patches.PATCH_FINGERPRINTS', {'01.09': expected}):
             self.assertTrue(eboot_is_109(str(game / 'eboot.bin'), 2))
+
+
+class UI2KTests(unittest.TestCase):
+    def test_its_icon_patch_needs_its_textures(self):
+        name = patches.EFFECTS['ui_2k'][1]
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, {'BB_DATA_DIR': folder}):
+            ini = Path(folder) / 'bbport.ini'
+            ini.write_text('ui_2k=1\n')
+            self.assertNotIn(name, patches.effect_patches(patches.read_settings(ini)))
+            (Path(folder) / 'extras' / 'ui_2k').mkdir(parents=True)
+            self.assertIn(name, patches.effect_patches(patches.read_settings(ini)))
 
 
 if __name__ == '__main__':

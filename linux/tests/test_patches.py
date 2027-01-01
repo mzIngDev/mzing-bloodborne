@@ -1,9 +1,11 @@
 # SPDX-FileCopyrightText: Copyright 2026 bbport contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 from paths import ROOT
+import os
 import struct
 import tempfile
 import unittest
+from unittest import mock
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -383,6 +385,17 @@ class GraphicsHeapTests(unittest.TestCase):
         # The size table's 2287 MiB (0x8ef00000) and 886 MiB (0x37600000) entries: 3952, 2560 MiB.
         writes = dict(compile_patches(XML, [patches.GRAPHICS_HEAP_PATCH], '01.09', SEGMENTS))
         self.assertEqual(writes, {0x4736dda: b'\x00\xf7', 0x4736de2: b'\x00\xa0'})
+
+
+class UI2KTests(unittest.TestCase):
+    def test_its_icon_patch_needs_its_textures(self):
+        name = patches.EFFECTS['ui_2k'][1]
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, {'BB_DATA_DIR': folder}):
+            ini = Path(folder) / 'bbport.ini'
+            ini.write_text('ui_2k=1\n')
+            self.assertNotIn(name, patches.effect_patches(patches.read_settings(ini)))
+            (Path(folder) / 'extras' / 'ui_2k').mkdir(parents=True)
+            self.assertIn(name, patches.effect_patches(patches.read_settings(ini)))
 
 
 if __name__ == '__main__':

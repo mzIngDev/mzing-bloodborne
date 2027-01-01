@@ -299,6 +299,9 @@ def read_settings(path):
         for line in path.read_text(encoding='utf-8').splitlines():
             key,sep,value=line.partition('=')
             if sep and not line.startswith('#'): settings[key.strip()]=value.strip()
+    # Its icon patch without its textures (a bbport.ini from another PC, the folder deleted) shows pieces of other icons.
+    if settings.get('ui_2k')=='1' and not (Path(os.environ.get('BB_DATA_DIR') or Path(__file__).resolve().parent.parent)/'extras/ui_2k').is_dir():
+        settings['ui_2k']='0'
     return settings
 
 
