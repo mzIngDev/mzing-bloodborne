@@ -7948,8 +7948,8 @@ void ApplyBbscGuestLootViewAtLoad() {
         ApplyBbscGuestLootView(map, "load created the character");
     }
     // Report 2026-10-06: "died fighting Cleric Beast, respawned, echoes missing". The player's one
-    // bloodstain record is [[0x0553B130]+0x30] (filled by the drop 0x013D2910): +0x18 the spot it
-    // lies at (last firm ground), +0x38 the echoes it holds, +0x3C its map. Logged at every load
+    // bloodstain record is [[0x0553B130]+0x30] (filled by the drop 0x013D2910): +0x00 the spot it
+    // lies at (last firm ground; +0x18 where the player was), +0x38 the echoes it holds, +0x3C its map. Logged at every load
     // of a guest so a test shows whether the stain is in the map being loaded at all.
     if (BbscGuestLootActive()) {
         const u64 slots = ReadValue<u64>(image_base + PlayerSlotManagerPointerOffset, 0);
@@ -7961,8 +7961,8 @@ void ApplyBbscGuestLootViewAtLoad() {
                 LOG_INFO(Debug,
                          "BBSC bloodstain: {} echoes lie in map {:#x} at ({:.1f}, {:.1f}, {:.1f}); "
                          "this load is map {:#x}{}",
-                         held, stain_map, ReadValue<float>(stain, 0x18),
-                         ReadValue<float>(stain, 0x1C), ReadValue<float>(stain, 0x20), map,
+                         held, stain_map, ReadValue<float>(stain, 0x00),
+                         ReadValue<float>(stain, 0x04), ReadValue<float>(stain, 0x08), map,
                          stain_map == map ? "" : " (another map)");
             }
         }
@@ -9421,6 +9421,28 @@ constexpr size_t PlayerEchoesOffset = 0x94; // [[0x0553B130]+8]+0x94
 constexpr u32 DeathTextEventId = 0xFFA;
 
 s32 bbsc_echoes_at_death = -1;
+
+// The player's last firm ground, where the game leaves the stain (0x01904660): [chr+0x400], +0x30 position, +0x3C
+// rotation, +0x48 map. When both players die the zone loads again before the guest's drop below, and the new
+// character has none yet: the stain went to no map at all and its echoes were lost (2027-01-01).
+constexpr size_t FirmGroundSize = 0x1C; // from +0x30
+std::array<u8, FirmGroundSize> bbsc_death_ground{};
+bool bbsc_death_ground_known = false;
+
+u64 BbscFirmGround(u64 chr) {
+    const u64 ground = ReadablePointer(chr, 0x408) ? ReadValue<u64>(chr, 0x400) : 0;
+    return ReadablePointer(ground, 0x50) ? ground + 0x30 : 0;
+}
+
+s32 GetBloodEchoes(); // below
+void NoteBbscDeath() {
+    bbsc_echoes_at_death = GetBloodEchoes();
+    const u64 ground = BbscFirmGround(GetLocalPlayerCharacter());
+    bbsc_death_ground_known = ground != 0;
+    if (ground != 0) {
+        std::memcpy(bbsc_death_ground.data(), reinterpret_cast<const void*>(ground), FirmGroundSize);
+    }
+}
 bool bbsc_kept_death_this_load = false; // see BbscRepeatDeathMs
 
 // Code review 2026-09-23 A1 (CONFIRMED from the decompile of 0x013824C0): PartyGhostDeath_2 starts
@@ -9641,8 +9663,18 @@ bool BbscApplyDeathPenalty(std::string_view why) {
     if (guest) {
         WriteValue<u8>(global, 0x1592, 1);
     }
+    const u64 ground = BbscFirmGround(player);
+    std::array<u8, FirmGroundSize> ground_now{};
+    const bool as_at_death = ground != 0 && bbsc_death_ground_known;
+    if (as_at_death) {
+        std::memcpy(ground_now.data(), reinterpret_cast<const void*>(ground), FirmGroundSize);
+        std::memcpy(reinterpret_cast<void*>(ground), bbsc_death_ground.data(), FirmGroundSize);
+    }
     using DropBloodstain = void PS4_SYSV_ABI (*)(u64 stain_root, u64 chr, u8 drop);
     reinterpret_cast<DropBloodstain>(image_base + DropBloodstainOffset)(stain_root, player, 1);
+    if (as_at_death) {
+        std::memcpy(reinterpret_cast<void*>(ground), ground_now.data(), FirmGroundSize);
+    }
     if (guest) {
         WriteValue<u8>(global, 0x1592, 0);
     }
@@ -9766,7 +9798,7 @@ void PS4_SYSV_ABI BbscSpectateDeathHook(u64 tag, const GuestRegisterSnapshot* re
         bbsc_request_death_reload = true;
         return;
     }
-    bbsc_echoes_at_death = GetBloodEchoes();
+    NoteBbscDeath();
     bbsc_kept_death_this_load = true;
     StashBbscOwnWorldSnapshot();
     bbsc_spectate_name = name;
@@ -15631,6 +15663,22 @@ u32 BbscOwnStain(u64 slots) {
     return hash | 1u;
 }
 
+// The stain on the ground (0x01868A50, as the game's own callers do).
+void ShowBbscStain(u64 slots, bool on) {
+    WriteValue<u8>(slots, 0x28, on ? 1 : 0);
+    const u64 record = ReadValue<u64>(slots, 0x30);
+    if (ReadablePointer(record, 0x40) && (ReadValue<u32>(record, 0x3C) >> 24) != (GetCurrentPackedMap() >> 24)) {
+        return; // it lies in another area: nothing to draw here
+    }
+    const u64 event_man = ReadValue<u64>(image_base + SprjEventManPointerOffset, 0);
+    const u64 root = ReadablePointer(event_man, 0x88) ? ReadValue<u64>(event_man, 0x80) : 0;
+    const u64 holder = ReadablePointer(root, 0x10) ? ReadValue<u64>(root, 8) : 0;
+    if (ReadablePointer(holder, 0xC8)) {
+        using Show = void PS4_SYSV_ABI (*)(u64 holder, s32 on, s32);
+        reinterpret_cast<Show>(image_base + 0x01868A50)(holder, on ? 1 : 0, 0);
+    }
+}
+
 void TickBbscLostEchoes() {
     static std::unordered_map<u32, BbscEchoOwner> owners; // by player; ours too
     static std::vector<std::pair<BbscEchoCarrier, s64>> put_out; // a late copy of the glow may still arrive
@@ -15682,6 +15730,16 @@ void TickBbscLostEchoes() {
                  carrier.stain, carrier.entity, carrier.block, carrier.slot);
     };
     if (together) {
+        // Every load of a guest hides its stain ([slots+0x28] = 0) with the echoes still in it: following the host
+        // to another zone, or the load after both died, lost them. Echoes got back leave -1 there instead. +0x40:
+        // the chalice dungeon of the stain, the game's business (-1 elsewhere).
+        const u64 record = state == 6 && ReadablePointer(slots, 0x38) ? ReadValue<u64>(slots, 0x30) : 0;
+        if (ReadablePointer(record, 0x48) && ReadValue<u8>(slots, 0x28) == 0 && ReadValue<s32>(record, 0x38) > 0 &&
+            IsUsablePackedMap(ReadValue<u32>(record, 0x3C)) && ReadValue<s32>(record, 0x40) == -1) {
+            ShowBbscStain(slots, true);
+            LOG_INFO(Debug, "BBSC lost echoes: our stain with {} was hidden by a load, back in map {:#x}",
+                     ReadValue<s32>(record, 0x38), ReadValue<u32>(record, 0x3C));
+        }
         BbscEchoCarrier own = owners[self].carrier;
         const u32 stain = BbscOwnStain(slots);
         if (stain != own.stain) {
@@ -15757,7 +15815,7 @@ void TickBbscLostEchoes() {
             const s32 before = GetBloodEchoes();
             using Pay = void PS4_SYSV_ABI (*)(u32 text);
             reinterpret_cast<Pay>(image_base + EchoStainPayOffset)(0xFC0);
-            WriteValue<u8>(slots, 0x28, 0);
+            ShowBbscStain(slots, false);
             LOG_INFO(Debug, "BBSC lost echoes: the carrier died, paid {} -> {}", before, GetBloodEchoes());
         }
     }
@@ -15918,7 +15976,7 @@ void TickBbscDeadWatchdog() {
         // Record the echoes now: a repeat death gets no death step to do it, and without a
         // snapshot the penalty below drops nothing.
         if (!bbsc_spectate_active) {
-            bbsc_echoes_at_death = GetBloodEchoes();
+            NoteBbscDeath();
         }
         return;
     }
@@ -18005,6 +18063,9 @@ void PruebaAlmas() { // PRUEBA: mancha propia y quién lleva las almas, en cada 
     }
     std::string t = fmt::format("llevo {} mancha {} con {} mapa {:#x} en {:.1f} {:.1f} {:.1f} tomada {}:", GetBloodEchoes(), ReadValue<u8>(r, 0x28),
                                 ReadValue<s32>(m, 0x38), ReadValue<u32>(m, 0x3C), ReadValue<float>(m, 0), ReadValue<float>(m, 4), ReadValue<float>(m, 8), ReadValue<u8>(g, 0xC0));
+    const u64 yo = GetLocalPlayerCharacter();
+    const u64 f = ReadablePointer(yo, 0x408) ? ReadValue<u64>(yo, 0x400) : 0;
+    if (ReadablePointer(f, 0x50)) t += fmt::format(" firme {:#x} {:.0f} {:.0f} {:.0f};", ReadValue<u32>(f, 0x48), ReadValue<float>(f, 0x30), ReadValue<float>(f, 0x34), ReadValue<float>(f, 0x38));
     for (u32 b = 0; b < 63; ++b) { // el 63 no es un bloque
         const u64 q = ReadValue<u64>(w, 0x850 + b * 8);
         if (!ReadablePointer(q, 0x10)) continue;
