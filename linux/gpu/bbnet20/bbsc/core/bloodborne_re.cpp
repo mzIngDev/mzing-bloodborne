@@ -17052,9 +17052,8 @@ bool BbscInvadeAnywhereEnabled() {
 }
 
 // The local player's SpEffect node with this id (+0x40 id, +0x58 next), 0 when it has none.
-u64 BbscLocalEffectNode(s32 id) {
-    const u64 player = GetLocalPlayerCharacter();
-    const u64 effects = ReadablePointer(player, 0x1D0) ? ReadValue<u64>(player, 0x1C8) : 0;
+u64 BbscEffectNode(u64 chr, s32 id) {
+    const u64 effects = ReadablePointer(chr, 0x1D0) ? ReadValue<u64>(chr, 0x1C8) : 0;
     if (!ReadablePointer(effects, 0x10)) {
         return 0;
     }
@@ -17069,6 +17068,10 @@ u64 BbscLocalEffectNode(s32 id) {
         entry = ReadValue<u64>(entry, 0x58);
     }
     return 0;
+}
+
+u64 BbscLocalEffectNode(s32 id) {
+    return BbscEffectNode(GetLocalPlayerCharacter(), id);
 }
 
 // Takes a SpEffect off the local player the way EraseEventSpecialEffect (Lua, 0x013183D0) does:
@@ -20290,6 +20293,48 @@ void InstallBbscNpcOrderPatch(u64 base, u64 image_size) {
     LOG_INFO(Debug, "BBSC NPC orders: kept when the other game drives the NPC");
 }
 
+// Event instruction 2004[8] {entity, effect}. 0x018C6DB0 puts nothing on an NPC the other game drives
+// (vtable 0x1B0): that game sends its own (0x018C7080). When both load the same area again together,
+// the host is first and sends it while the guest is still loading. Eileen's 7608 (HP x2, damage taken
+// x0.6; 12410800, 2 s after a load) was lost: 7565 HP in the host's game, 3782 in the guest's, 2 of 2.
+// Our own event now puts it on here too, the way a received one goes on (fifth argument 1: not sent).
+void PS4_SYSV_ABI BbscEventEffectHook(u64, const GuestRegisterSnapshot* registers) {
+    const s32 state = GetSessionState();
+    if (registers == nullptr || (state != 3 && state != 6)) {
+        return;
+    }
+    const u64 chr = registers->rax;
+    const s32 effect = static_cast<s32>(registers->r15);
+    const u64 vtable = ReadablePointer(chr, 0x1D0) ? ReadValue<u64>(chr, 0) : 0;
+    if (effect <= 0 || !ReadablePointer(vtable, 0x3F8)) {
+        return;
+    }
+    using DrivenByOther = bool PS4_SYSV_ABI (*)(u64 character);
+    if (!reinterpret_cast<DrivenByOther>(ReadValue<u64>(vtable, 0x1B0))(chr) ||
+        BbscEffectNode(chr, effect) != 0) {
+        return;
+    }
+    using AddEffect = void PS4_SYSV_ABI (*)(u64 character, s32 effect, u64 source, s32, s32 received, s32,
+                                            float, float, float, float, float, s32);
+    reinterpret_cast<AddEffect>(ReadValue<u64>(vtable, 0x3F0))(chr, effect, chr, 0, 1, 0, 1.f, 1.f, 1.f, 1.f,
+                                                               1.f, 0);
+    LOG_INFO(Debug, "BBSC events: effect {} put on entity {} here too, the other game drives it (now on: {})",
+             effect, static_cast<u32>(registers->rbx), BbscEffectNode(chr, effect) != 0);
+}
+
+void InstallBbscEventEffectHook() {
+    static bool done = false;
+    if (done || image_base == 0) {
+        return;
+    }
+    done = true;
+    static constexpr std::array<u8, 10> Site{0x48, 0x8B, 0x18, 0xC7, 0x04, 0x24, 0x00, 0x00, 0x00, 0x00};
+    if (!InstallGuestCodeHook(reinterpret_cast<void*>(image_base + 0x017BAC19), std::span<const u8>{Site}, 0,
+                              BbscEventEffectHook)) {
+        LOG_ERROR(Debug, "BBSC events: an NPC's effect can be missing after both load an area again");
+    }
+}
+
 void InstallSeamlessCoopPatches() {
     if ((negative_area_patch_installed && area_flag_patch_installed &&
          responder_bell_area_patch_installed && responder_bell_common_patch_installed &&
@@ -20749,6 +20794,7 @@ void InstallSeamlessCoopPatches() {
              HealingFountainAvailabilityOffset);
     InstallBbscSignPostAreaPatch(base, image_size);
     InstallBbscNpcOrderPatch(base, image_size);
+    InstallBbscEventEffectHook();
 }
 
 void InstallReverseEngineeringTrace() {
