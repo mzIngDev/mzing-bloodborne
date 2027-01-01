@@ -8833,6 +8833,21 @@ bool BbscRespawnInPlace(std::string_view why) {
     using Warp = void PS4_SYSV_ABI (*)(u64 chr, float* position, float* rotation, u32 flag);
     reinterpret_cast<Warp>(warp)(player, position.data(), rotation.data(), 1);
     WriteValue<u8>(player, 0x1E4, static_cast<u8>(ReadValue<u8>(player, 0x1E4) | 0x02));
+    // The fall ends here too. The character's own step kills whoever is alive below -1500 m (0x018BD77A), by the height
+    // at +0x1E4 or the body's own; the warp reaches both a step later, so whoever died in the void died again at the
+    // lamp, and that second death's real reload took the partner along (measured 2027-01-01, host and guest). The
+    // seconds falling (+0x2F0) and the height it started from (+0x2B4) feed the script's own fall death.
+    if (const u64 physics = ReadValue<u64>(modules, 0x68); ReadablePointer(physics, 0x2F4)) {
+        WriteValue<float>(physics, 0x1E4, position[1]);
+        WriteValue<float>(physics, 0x2B4, position[1]);
+        WriteValue<float>(physics, 0x2F0, 0.0f);
+        const u64 holder = ReadValue<u64>(physics, 0x218);
+        const u64 body = ReadablePointer(holder, 0x40) ? ReadValue<u64>(holder, 0x38) : 0;
+        if (ReadablePointer(body, 0x80) && ReadValue<float>(body, 0x74) < -1500.0f) {
+            WriteValue<float>(body, 0x74, position[1]);
+            LOG_INFO(Debug, "BBSC respawn in place: died in the void, the body is at the lamp's height now");
+        }
+    }
 
     // 3. leave the death animation
     const u64 behaviour = ReadValue<u64>(modules, 0x30);
