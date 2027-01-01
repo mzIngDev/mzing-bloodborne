@@ -211,6 +211,11 @@ void ProcessSignalingPacket(const void* data, u32 len, u32 from_addr, u16 from_p
         return;
     }
 
+    if (type == NpSignaling::kSignalingBbscEchoesType) {
+        Core::Bloodborne::OnBbscEchoesPacket(buf, static_cast<u32>(nbytes));
+        return;
+    }
+
     if (type == 0x27 && nbytes == 9) {
         s32 boss = -1;
         std::memcpy(&boss, buf + 5, 4);

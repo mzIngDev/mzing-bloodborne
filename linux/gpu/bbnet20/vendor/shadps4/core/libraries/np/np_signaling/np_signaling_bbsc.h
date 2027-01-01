@@ -15,6 +15,7 @@ namespace Libraries::Np::NpSignaling {
 
 inline constexpr u8 kSignalingBbscWorldFlagsType = 0x22;
 inline constexpr u8 kSignalingBbscPvpType = 0x25;
+inline constexpr u8 kSignalingBbscEchoesType = 0x28;
 
 // One chunk of a host world-flag snapshot: up to 8 event-flag groups (1000 flags, 125 bytes each)
 // of the host's current map block, in the fixed order of Core::Bloodborne's BbscWorldGroupKey.
@@ -46,6 +47,20 @@ struct SignalingBbscPvp {
     u32 sequence = 0;
 };
 static_assert(sizeof(SignalingBbscPvp) == 11);
+
+// Lost echoes. kind 0: the sender's stain and the enemy that carries its echoes (entity 0, block
+// 0xFF: nobody). kind 1: the carrier of `player`'s stain died in the sender's game.
+struct SignalingBbscEchoes {
+    u8 magic[4] = {'S', 'H', 'A', 'D'};
+    u8 type = kSignalingBbscEchoesType;
+    u8 kind = 0;
+    u32 player = 0; // whose stain
+    u32 stain = 0;  // which stain of that player; 0: none
+    s32 entity = 0;
+    u8 block = 0xFF;
+    u16 slot = 0;
+};
+static_assert(sizeof(SignalingBbscEchoes) == 21);
 #pragma pack(pop)
 
 } // namespace Libraries::Np::NpSignaling

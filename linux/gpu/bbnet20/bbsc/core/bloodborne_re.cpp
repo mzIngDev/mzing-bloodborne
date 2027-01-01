@@ -15550,6 +15550,250 @@ void TickBbscEchoCounter() {
                 widget == 0 ? std::string{"never"} : fmt::format("{} ms ago", now - widget));
 }
 
+// ---- Lost echoes in co-op (2027-01-01) ----------------------------------------------------------
+// Each game chooses on its own who carries its player's lost echoes (0x018E75A0), and puts them back in the stain when
+// it unloads that enemy (the owner far away, e.g. at the lamp). The glowing eyes (SpEffect 5100) reach the partner,
+// that change of mind does not: the partner killed a glowing enemy and nobody got anything, and the owner's next death
+// wrote over the stain. So every game tells the others who its carrier is, all of them light that enemy and no other,
+// and whoever sees it die tells the owner, who gets the whole stain wherever they are.
+u64 BbscEffectNode(u64 chr, s32 id); // below
+constexpr u64 EchoCarrierTakeOffset = 0x018E75A0; // (enemy): it takes the local player's echoes
+constexpr u64 EchoStainPayOffset = 0x0130AB80;    // (text): the stain's echoes to the player, as on the death of the carrier
+constexpr s32 EchoCarrierEffectId = 5100;
+struct BbscEchoCarrier {
+    u32 stain = 0;
+    s32 entity = 0;
+    u8 block = 0xFF;
+    u16 slot = 0;
+    bool operator==(const BbscEchoCarrier&) const = default;
+};
+struct BbscEchoOwner {
+    BbscEchoCarrier carrier;
+    bool seen_alive = false;
+    bool dead = false;
+    s64 heard_ms = 0;
+    s64 lit_ms = 0;
+};
+std::atomic<u64> bbsc_echo_taker{0};
+std::mutex bbsc_echo_mutex;
+std::vector<Libraries::Np::NpSignaling::SignalingBbscEchoes> bbsc_echo_inbox;
+
+void PS4_SYSV_ABI BbscEchoTakeHook(u64 /*tag*/, const GuestRegisterSnapshot* registers) {
+    if (registers != nullptr) {
+        bbsc_echo_taker = registers->rdi;
+    }
+}
+
+u64 BbscCharacterInSlot(u32 block, u32 slot) {
+    const u64 world = ReadValue<u64>(image_base + WorldChrManPointerOffset, 0);
+    const u64 list = block < 63 && ReadablePointer(world, 0x850 + 63 * 8) ? ReadValue<u64>(world, 0x850 + block * 8) : 0;
+    if (!ReadablePointer(list, 0x10) || static_cast<s32>(slot) >= ReadValue<s32>(list, 0)) {
+        return 0;
+    }
+    const u64 entries = ReadValue<u64>(list, 8);
+    const u64 chr = ReadablePointer(entries, (slot + 1) * 0x38) ? ReadValue<u64>(entries, slot * 0x38) : 0;
+    return ReadablePointer(chr, 0x800) ? chr : 0;
+}
+
+u64 BbscEchoCarrierCharacter(const BbscEchoCarrier& carrier) {
+    const u64 chr = BbscCharacterInSlot(carrier.block, carrier.slot);
+    return chr != 0 && ReadValue<s32>(chr, 0x1F0) == carrier.entity ? chr : 0;
+}
+
+void SetBbscEchoGlow(u64 chr, bool on) {
+    const u64 node = BbscEffectNode(chr, EchoCarrierEffectId);
+    if (on == (node != 0)) {
+        return;
+    }
+    if (!on) {
+        using Erase = void PS4_SYSV_ABI (*)(u64 manager, u64 node, s32 now);
+        reinterpret_cast<Erase>(image_base + 0x017E1D90)(ReadValue<u64>(chr, 0x1C8), node, 1);
+        return;
+    }
+    const u64 vtable = ReadValue<u64>(chr, 0);
+    const u64 add = ReadablePointer(vtable, 0x3F8) ? ReadValue<u64>(vtable, 0x3F0) : 0;
+    if (IsEbootCodeAddress(add)) {
+        using Add = void PS4_SYSV_ABI (*)(u64, s32, u64, s32, s32, s32, float, float, float, float, float, s32);
+        reinterpret_cast<Add>(add)(chr, EchoCarrierEffectId, chr, 0, 0, 0, 1.f, 1.f, 1.f, 1.f, 1.f, 0);
+    }
+}
+
+// The local player's stain: a number of its own (place and echoes), 0 without echoes in one.
+u32 BbscOwnStain(u64 slots) {
+    const u64 record = ReadablePointer(slots, 0x38) ? ReadValue<u64>(slots, 0x30) : 0;
+    if (!ReadablePointer(record, 0x40) || ReadValue<u8>(slots, 0x28) == 0 || ReadValue<s32>(record, 0x38) <= 0) {
+        return 0;
+    }
+    u32 hash = 2166136261u;
+    for (const size_t at : {0x0, 0x4, 0x8, 0x38, 0x3C}) {
+        hash = (hash ^ ReadValue<u32>(record, at)) * 16777619u;
+    }
+    return hash | 1u;
+}
+
+void TickBbscLostEchoes() {
+    static std::unordered_map<u32, BbscEchoOwner> owners; // by player; ours too
+    static std::vector<std::pair<BbscEchoCarrier, s64>> put_out; // a late copy of the glow may still arrive
+    static u32 reported = 0; // our stain, its carrier dead
+    static s64 reported_ms = 0;
+    static s64 last_ms = 0;
+    static s64 sent_ms = 0;
+    const s64 now = SteadyNowMs();
+    if (now - last_ms < 100) {
+        return;
+    }
+    last_ms = now;
+    std::vector<Libraries::Np::NpSignaling::SignalingBbscEchoes> inbox;
+    {
+        std::scoped_lock lock{bbsc_echo_mutex};
+        inbox.swap(bbsc_echo_inbox);
+    }
+    const s32 state = GetSessionState();
+    const u32 self = bbsc_life_own_id.load();
+    const bool together = (state == 3 || state == 6) && self != 0;
+    const u64 global = GetGlobalState();
+    if (!ReadablePointer(global, 0x10) || ReadValue<u8>(global, 0x08) != 0 || GetLocalPlayerCharacter() == 0) {
+        return; // a load: the others keep telling
+    }
+    const auto leave = [&](const BbscEchoCarrier& carrier) {
+        if (carrier.block != 0xFF) {
+            put_out.emplace_back(carrier, now + 5'000);
+        }
+    };
+    if (!together) {
+        for (const auto& [player, owner] : owners) {
+            if (player != self) {
+                leave(owner.carrier);
+            }
+        }
+        owners.clear();
+        reported = 0;
+    }
+    const u64 slots = ReadValue<u64>(image_base + PlayerSlotManagerPointerOffset, 0);
+    const auto set = [&](u32 player, const BbscEchoCarrier& carrier) {
+        BbscEchoOwner& owner = owners[player];
+        owner.heard_ms = now;
+        if (owner.carrier == carrier) {
+            return;
+        }
+        leave(owner.carrier);
+        owner = {carrier, false, false, now, 0};
+        LOG_INFO(Debug, "BBSC lost echoes: {} stain {:08x}, carrier {} ({}/{})", player == self ? "our" : "a partner's",
+                 carrier.stain, carrier.entity, carrier.block, carrier.slot);
+    };
+    if (together) {
+        BbscEchoCarrier own = owners[self].carrier;
+        const u32 stain = BbscOwnStain(slots);
+        if (stain != own.stain) {
+            own = {stain};
+        }
+        const u64 taker = bbsc_echo_taker.exchange(0);
+        if (stain != 0 && ReadablePointer(taker, 0x800) && (ReadValue<u8>(taker, 0x1E5) & 0x20) != 0) {
+            for (u32 block = 0; block < 63; ++block) {
+                for (u32 slot = 0; slot < 1024; ++slot) {
+                    if (BbscCharacterInSlot(block, slot) == taker) {
+                        own = {stain, ReadValue<s32>(taker, 0x1F0), static_cast<u8>(block), static_cast<u16>(slot)};
+                    }
+                }
+            }
+        }
+        const bool changed = !(own == owners[self].carrier);
+        set(self, own);
+        for (const auto& packet : inbox) {
+            if (packet.kind == 0 && packet.player != self) {
+                set(packet.player, {packet.stain, packet.entity, packet.block, packet.slot});
+            } else if (packet.kind == 1 && packet.player == self && packet.stain == stain && stain != 0 && reported != stain) {
+                LOG_INFO(Debug, "BBSC lost echoes: a partner saw our carrier die");
+                reported = stain;
+                reported_ms = now;
+            }
+        }
+        for (auto it = owners.begin(); it != owners.end();) {
+            BbscEchoOwner& owner = it->second;
+            if (it->first != self && now - owner.heard_ms > 15'000) {
+                leave(owner.carrier);
+                it = owners.erase(it);
+                continue;
+            }
+            const u64 chr = owner.carrier.stain != 0 ? BbscEchoCarrierCharacter(owner.carrier) : 0;
+            if (chr != 0 && GetCharacterHp(chr) > 0) {
+                owner.seen_alive = true;
+                if (now - owner.lit_ms > 2'000) {
+                    owner.lit_ms = now;
+                    SetBbscEchoGlow(chr, true);
+                }
+            } else if (chr != 0 && owner.seen_alive && !owner.dead) {
+                owner.dead = true;
+                LOG_INFO(Debug, "BBSC lost echoes: {} carrier {} died here", it->first == self ? "our" : "a partner's",
+                         owner.carrier.entity);
+                if (it->first == self) {
+                    reported = stain;
+                    reported_ms = now;
+                }
+            }
+            ++it;
+        }
+        if (changed || now - sent_ms > 500) {
+            sent_ms = now;
+            for (const auto& [player, owner] : owners) {
+                if (player != self && !owner.dead) {
+                    continue;
+                }
+                Libraries::Np::NpSignaling::SignalingBbscEchoes packet{};
+                packet.kind = player == self ? 0 : 1;
+                packet.player = player;
+                packet.stain = owner.carrier.stain;
+                packet.entity = owner.carrier.entity;
+                packet.block = owner.carrier.block;
+                packet.slot = owner.carrier.slot;
+                Libraries::Np::NpSignaling::Helpers::SendBbscWorldFlagsToPeers(&packet, sizeof(packet));
+            }
+        }
+        // The game pays by itself when the carrier died with the mark on, loaded in this game: give it its time.
+        if (reported != 0 && reported != stain) {
+            reported = 0;
+        } else if (reported != 0 && now - reported_ms > 1'500) {
+            reported = 0;
+            const s32 before = GetBloodEchoes();
+            using Pay = void PS4_SYSV_ABI (*)(u32 text);
+            reinterpret_cast<Pay>(image_base + EchoStainPayOffset)(0xFC0);
+            WriteValue<u8>(slots, 0x28, 0);
+            LOG_INFO(Debug, "BBSC lost echoes: the carrier died, paid {} -> {}", before, GetBloodEchoes());
+        }
+    }
+    std::erase_if(put_out, [&](const auto& entry) {
+        const u64 chr = BbscEchoCarrierCharacter(entry.first);
+        const bool lit = std::ranges::any_of(owners, [&](const auto& o) {
+            return o.second.carrier.stain != 0 && o.second.carrier.block == entry.first.block &&
+                   o.second.carrier.slot == entry.first.slot;
+        });
+        if (chr != 0 && !lit && (ReadValue<u8>(chr, 0x1E5) & 0x20) == 0) {
+            SetBbscEchoGlow(chr, false);
+        }
+        return now > entry.second;
+    });
+}
+
+// PRUEBA: portador de las almas: 0 toma, 1 suelta, 2 muere alguien con la marca, 3 devuelve
+void PS4_SYSV_ABI PruebaPortadorHook(u64 tag, const GuestRegisterSnapshot* r) {
+    if (r == nullptr) {
+        return;
+    }
+    const u64 c = tag == 3 ? r->rsi : r->rdi;
+    const bool marca = ReadablePointer(c, 0x1F4) && (ReadValue<u8>(c, 0x1E5) & 0x20) != 0;
+    if (tag != 3 && tag != 0 && !marca) {
+        return;
+    }
+    std::string cadena = fmt::format("{:#x}", ReadValue<u64>(r->rsp, 0) - image_base);
+    u64 marco = r->rbp;
+    for (int i = 0; i < 6 && ReadablePointer(marco, 0x10); ++i) {
+        cadena += fmt::format(" <- {:#x}", ReadValue<u64>(marco, 8) - image_base);
+        marco = ReadValue<u64>(marco, 0);
+    }
+    LOG_INFO(Debug, "PRUEBA portador {}: {} marca {} llevo {} desde {}", std::array{"toma", "suelta", "muere", "devuelve"}[tag],
+             ReadablePointer(c, 0x1F4) ? ReadValue<s32>(c, 0x1F0) : -1, marca, GetBloodEchoes(), cadena);
+}
+
 // A Hunter's Mark (100) or Bold Hunter's Mark (1400) in co-op takes only its user back to the lamp (the user,
 // 2027-01-01). Their effects (2100, 2101: state 16) end in 0x01317550(event manager, 1), which reloads the map: the
 // host's reload took the guest along. The user goes back the way a co-op death does, without a load. The echoes the
@@ -15599,6 +15843,13 @@ void InstallBbscEchoPathHooks() {
         {KillRewardForKillerOffset, R15Prologue, 2},
         {PlayerAddEchoesOffset, R14Prologue, 3},
     };
+    if (!InstallGuestCodeHook(reinterpret_cast<void*>(image_base + EchoCarrierTakeOffset), R14Prologue, 0,
+                              BbscEchoTakeHook)) {
+        LOG_ERROR(Debug, "BBSC lost echoes: could not hook the carrier");
+    }
+    InstallGuestCodeHook(reinterpret_cast<void*>(image_base + 0x018E76C0), std::span<const u8>{R14Prologue}, 1, PruebaPortadorHook); // PRUEBA
+    InstallGuestCodeHook(reinterpret_cast<void*>(image_base + 0x018C59D0), std::span<const u8>{R14Prologue}, 2, PruebaPortadorHook); // PRUEBA
+    InstallGuestCodeHook(reinterpret_cast<void*>(image_base + 0x0186CAC0), std::span<const u8>{R15Prologue}, 3, PruebaPortadorHook); // PRUEBA
     if (!InstallGuestCodeHook(reinterpret_cast<void*>(image_base + LampReturnOffset), R14Prologue, 0,
                               BbscLampReturnHook, &bbsc_lamp_return_skip)) {
         LOG_ERROR(Debug, "BBSC marks: could not hook the return to the lamp");
@@ -17736,10 +17987,49 @@ void TickBbscSignPostCheck() {
     }
 }
 
+u64 BbscEffectNode(u64 chr, s32 id);
+void PruebaAlmas() { // PRUEBA: mancha propia y quién lleva las almas, en cada juego; solo si cambia
+    static s64 ultimo = 0;
+    static std::string antes;
+    if (SteadyNowMs() - ultimo < 500) {
+        return;
+    }
+    ultimo = SteadyNowMs();
+    const u64 r = ReadValue<u64>(image_base + 0x0553B130, 0);
+    const u64 m = ReadablePointer(r, 0x38) ? ReadValue<u64>(r, 0x30) : 0;
+    const u64 e = ReadValue<u64>(image_base + SprjEventManPointerOffset, 0);
+    const u64 g = ReadablePointer(e, 0x88) ? ReadValue<u64>(ReadValue<u64>(e, 0x80), 8) : 0;
+    const u64 w = ReadValue<u64>(image_base + WorldChrManPointerOffset, 0);
+    if (!ReadablePointer(m, 0x40) || !ReadablePointer(g, 0xC8) || !ReadablePointer(w, 0x850 + 64 * 8)) {
+        return;
+    }
+    std::string t = fmt::format("llevo {} mancha {} con {} mapa {:#x} en {:.1f} {:.1f} {:.1f} tomada {}:", GetBloodEchoes(), ReadValue<u8>(r, 0x28),
+                                ReadValue<s32>(m, 0x38), ReadValue<u32>(m, 0x3C), ReadValue<float>(m, 0), ReadValue<float>(m, 4), ReadValue<float>(m, 8), ReadValue<u8>(g, 0xC0));
+    for (u32 b = 0; b < 63; ++b) { // el 63 no es un bloque
+        const u64 q = ReadValue<u64>(w, 0x850 + b * 8);
+        if (!ReadablePointer(q, 0x10)) continue;
+        const s32 n = ReadValue<s32>(q, 0);
+        const u64 l = ReadValue<u64>(q, 8);
+        for (s32 k = 0; k < n && k < 1024 && ReadablePointer(l, (k + 1) * 0x38); ++k) {
+            const u64 c = ReadValue<u64>(l, k * 0x38);
+            if (!ReadablePointer(c, 0x800)) continue;
+            const bool marca = (ReadValue<u8>(c, 0x1E5) & 0x20) != 0;
+            const bool brillo = BbscEffectNode(c, 5100) != 0;
+            if (marca || brillo) t += fmt::format(" [{} b{}/{} marca {} brillo {} vida {}]", ReadValue<s32>(c, 0x1F0), b, k, marca, brillo, GetCharacterHp(c));
+        }
+    }
+    if (t != antes) {
+        LOG_INFO(Debug, "PRUEBA almas: {}", t);
+        antes = t;
+    }
+}
+
 void TickBbscPvp() {
     if (image_base == 0) {
         return;
     }
+    PruebaAlmas();
+    TickBbscLostEchoes();
     StartBbscDuelBell();
     TickBbscDuelBellGive();
     TickBbscSignPostCheck();
@@ -19091,6 +19381,18 @@ void PS4_SYSV_ABI TraceEntry(u64 tag, const GuestRegisterSnapshot* registers) {
                         LOG_INFO(Debug, "PRUEBA valor {} en {}: {}", val, want, at);
                         continue;
                     }
+                    if (v == 25) { // 25 nombre: animación del jugador por su nombre de estado (W_Event101170)
+                        std::string nombre;
+                        in >> nombre;
+                        static std::u16string ancho;
+                        ancho.assign(nombre.begin(), nombre.end());
+                        const u64 chr = GetLocalPlayerCharacter();
+                        const u64 beh = ReadablePointer(chr, 0x3B8) ? ReadValue<u64>(ReadValue<u64>(chr, 0x3B0), 0x30) : 0;
+                        using Anima = void PS4_SYSV_ABI (*)(u64, u64);
+                        if (ReadablePointer(beh, 0x388)) reinterpret_cast<Anima>(image_base + 0x01A19F60)(beh, reinterpret_cast<u64>(ancho.c_str()));
+                        LOG_INFO(Debug, "PRUEBA animación {} {}", nombre, beh != 0);
+                        continue;
+                    }
                     if (v == 11) { // 11: todos los personajes con numero: apagado, sitio, vida
                         const u64 w = ReadValue<u64>(image_base + WorldChrManPointerOffset, 0);
                         int total = 0;
@@ -20132,6 +20434,18 @@ void OnBbscScalePacket(const std::uint16_t (&percent)[5]) {
                  "stagger {}% / {}% per guest (used while summoned)",
                  numbers.percent[0], numbers.percent[1], numbers.percent[2], numbers.percent[3],
                  numbers.percent[4]);
+    }
+}
+
+void OnBbscEchoesPacket(const void* data, std::uint32_t size) {
+    Libraries::Np::NpSignaling::SignalingBbscEchoes packet;
+    if (data == nullptr || size != sizeof(packet)) {
+        return;
+    }
+    std::memcpy(&packet, data, sizeof(packet));
+    std::scoped_lock lock{bbsc_echo_mutex};
+    if (bbsc_echo_inbox.size() < 64) {
+        bbsc_echo_inbox.push_back(packet);
     }
 }
 

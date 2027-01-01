@@ -299,6 +299,15 @@ void Dispatch(const std::vector<std::uint8_t>& wrapped) {
         }
         return;
     }
+    if (type == Libraries::Np::NpSignaling::kSignalingBbscEchoesType) {
+        // Both ways, between the players of one session.
+        if (session != 0 && ((state == 3 && session == own_id) ||
+                             (guest && session == Core::Bloodborne::GetBbscRelayHost()))) {
+            Core::Bloodborne::OnBbscEchoesPacket(frame.data(),
+                                                 static_cast<std::uint32_t>(frame.size()));
+        }
+        return;
+    }
     // Everything below comes from a host for its guests.
     if (!guest || !sender_hosting || sender != Core::Bloodborne::GetBbscRelayHost()) {
         return;
