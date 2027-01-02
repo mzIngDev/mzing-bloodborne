@@ -16010,7 +16010,9 @@ void TickBbscDeadWatchdog() {
         }
     }
     const s64 limit = repeat ? BbscRepeatDeathMs : BbscDeadWatchdogMs;
-    if (now - bbsc_dead_since_ms < limit) {
+    // From the script's start once it runs: one that began late was cut short just before its own end, both ran, and the
+    // second left an empty stain over the one with the echoes (2027-01-01).
+    if (now - (script_running ? std::max(bbsc_dead_since_ms, bbsc_death_script_ms) : bbsc_dead_since_ms) < limit) {
         return;
     }
     bbsc_dead_since_ms = 0;
@@ -19333,6 +19335,7 @@ void PS4_SYSV_ABI TraceEntry(u64 tag, const GuestRegisterSnapshot* registers) {
                 const u64 h = ReadValue<u64>(ReadValue<u64>(chr, 0x3B0), 0x20);
                 if (ReadablePointer(h, 0x208) && ReadValue<s32>(h, 0xF8) > 0) {
                     WriteValue<u16>(h, 0x200, ReadValue<u16>(h, 0x200) | 1); // como 2004[12]: la vida no llega a 0
+                    if (const s32 quita = ReadValue<s32>(h, 0xFC) - ReadValue<s32>(h, 0xF8); quita > 0) LOG_INFO(Debug, "PRUEBA recibe {}", quita); // PRUEBA
                     WriteValue<s32>(h, 0xF8, ReadValue<s32>(h, 0xFC));
                 }
             }

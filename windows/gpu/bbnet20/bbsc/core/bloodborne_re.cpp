@@ -14115,7 +14115,9 @@ void TickBbscDeadWatchdog() {
         }
     }
     const s64 limit = repeat ? BbscRepeatDeathMs : BbscDeadWatchdogMs;
-    if (now - bbsc_dead_since_ms < limit) {
+    // From the script's start once it runs: one that began late was cut short just before its own end, both ran, and the
+    // second left an empty stain over the one with the echoes (2027-01-01).
+    if (now - (script_running ? std::max(bbsc_dead_since_ms, bbsc_death_script_ms) : bbsc_dead_since_ms) < limit) {
         return;
     }
     bbsc_dead_since_ms = 0;
