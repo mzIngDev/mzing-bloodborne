@@ -11707,7 +11707,7 @@ struct BbscDreamTalk {
 // the user: "every player picks the weapon in his own world, then plays together"): their events
 // 12101020/12101021 raise the weapons and sink the messengers once ANYONE buys, and that showed
 // for the other player too ("if I take it, it disappears for him").
-constexpr std::array<BbscDreamTalk, 10> BbscDreamGuestTalks{{
+constexpr std::array<BbscDreamTalk, 11> BbscDreamGuestTalks{{
     {210304, "Plain Doll (level up)"},
     {GehrmanTalkId, "Gehrman"},
     {210691, "Bath Messengers (buy, sell)"},
@@ -11718,6 +11718,7 @@ constexpr std::array<BbscDreamTalk, 10> BbscDreamGuestTalks{{
     {210698, "Insight Bath Messengers"},
     {210699, "Memory Altar (Caryll runes, oaths)"},
     {210720, "messengers (notebook, Old Hunter Bell)"},
+    {210721, "messengers (bells, Eye of a Blood-drunk Hunter)"},
 }};
 // Not allowed: t210000-210003 and t210721 (headstones), t210050-210110 (Ritual Altars), t210306
 // (Gehrman as the final boss).
