@@ -4286,6 +4286,7 @@ void NoteBbscBossBar() {
 // A boss fight was on when the player died: a bar is up now, or was up moments ago and no boss
 // has been killed since.
 bool BbscHostInBossFight(); // below, with the host's boss packets
+bool bbsc_fight_abandoned = false; // the host's: whoever still fought the boss left with a Hunter's Mark
 
 bool BbscBossFightAtDeath() {
     // SuperMedo (2026-11-02): a guest whose own boss bar never came up (in the arena late, or the
@@ -9999,7 +10000,7 @@ void TickBbscSpectate() {
         reason = "session ended";
     } else if (now - bbsc_spectate_since_ms > BbscSpectateSafetyMs) {
         reason = "safety limit";
-    } else if (LivingPartnerExists()) {
+    } else if (LivingPartnerExists() && !bbsc_fight_abandoned) {
         bbsc_spectate_alone_since_ms = 0;
         bbsc_spectate_logged_wait = false;
         return;
@@ -15871,6 +15872,47 @@ void PS4_SYSV_ABI PruebaPortadorHook(u64 tag, const GuestRegisterSnapshot* r) {
              ReadablePointer(c, 0x1F4) ? ReadValue<s32>(c, 0x1F0) : -1, marca, GetBloodEchoes(), cadena);
 }
 
+// PRUEBA: por qué la mancha elige o no portador (0x018686D0)
+void PS4_SYSV_ABI PruebaEligeHook(u64, const GuestRegisterSnapshot* r) {
+    static s64 last = 0;
+    const s64 now = SteadyNowMs();
+    if (r == nullptr || now - last < 5'000 || GetSessionState() == 0) {
+        return;
+    }
+    last = now;
+    const auto at = [](u64 chr) {
+        const u64 m = ReadablePointer(chr, 0x3B8) ? ReadValue<u64>(chr, 0x3B0) : 0;
+        const u64 p = ReadablePointer(m, 0x70) ? ReadValue<u64>(m, 0x68) : 0;
+        return ReadablePointer(p, 0x1F0) ? p + 0x1E0 : 0;
+    };
+    const auto far = [](u64 a, u64 b) {
+        float sum = 0;
+        for (int i = 0; i < 3; ++i) {
+            const float d = ReadValue<float>(a + i * 4, 0) - ReadValue<float>(b + i * 4, 0);
+            sum += d * d;
+        }
+        return std::sqrt(sum);
+    };
+    const u64 stain = ReadablePointer(r->rdi, 0xC8) ? ReadValue<u64>(r->rdi, 0x88) : 0;
+    const u64 own = at(GetLocalPlayerCharacter());
+    const u64 area = ReadValue<u64>(image_base + 0x0553B148, 0);
+    const s32 block = ReadablePointer(area, 0x24) ? ReadValue<s32>(area, 0x20) : -1;
+    std::string near;
+    for (u32 b = 0; ReadablePointer(stain, 0x10) && b < 63; ++b) {
+        for (u32 i = 0; i < 1024; ++i) {
+            const u64 chr = BbscCharacterInSlot(b, i);
+            const u64 p = at(chr);
+            if (p == 0 || far(p, stain) > 20) {
+                continue;
+            }
+            near += fmt::format(" {}({}/{} a {:.1f} vida {})", ReadValue<s32>(chr, 0x1F0), b, i, far(p, stain), GetCharacterHp(chr));
+        }
+    }
+    LOG_INFO(Debug, "PRUEBA elige: mancha {} ya {} dueño a {:.1f} bloque {} cerca:{}", ReadablePointer(stain, 0x10),
+             ReadablePointer(r->rdi, 0xC8) ? ReadValue<u8>(r->rdi, 0xC0) : 0xFF,
+             own != 0 && ReadablePointer(stain, 0x10) ? far(own, stain) : -1.0F, block, near);
+}
+
 // A Hunter's Mark (100) or Bold Hunter's Mark (1400) in co-op takes only its user back to the lamp (the user,
 // 2027-01-01). Their effects (2100, 2101: state 16) end in 0x01317550(event manager, 1), which reloads the map: the
 // host's reload took the guest along. The user goes back the way a co-op death does, without a load. The echoes the
@@ -15879,12 +15921,156 @@ u64 BbscLocalEffectNode(s32 id); // below
 constexpr u64 LampReturnOffset = 0x01317550;
 u8 bbsc_lamp_return_skip = 0;
 std::atomic<bool> bbsc_mark_used{false};
+
+// Alone, leaving a boss fight with a mark loads the map: the boss is back at full health. In co-op the fight goes on
+// while somebody is in it; once the last one leaves, the host loads as the game does and takes the guests along. Until
+// 2027-01-01 a wounded boss waited with the health it had. Each game says whether its player fights (echoes packet,
+// kind 2: stain = fights, entity = left with a mark).
+constexpr float BbscFightNearMetres = 40.0F;
+constexpr float BbscFightAwayMetres = 15.0F; // from where the mark put the player: a lamp can be next to the arena
+struct BbscFighter {
+    bool fights = false;
+    bool left = false;
+    s64 heard_ms = 0;
+};
+BbscFighter bbsc_fighter; // the local player
+std::unordered_map<u32, BbscFighter> bbsc_fighters; // the partners, bbsc_echo_mutex
+std::optional<BbscTransform> bbsc_fight_left_at;
+
+float BbscMetresBetween(const BbscTransform& a, const BbscTransform& b) {
+    return std::hypot(a.position[0] - b.position[0], a.position[1] - b.position[1], a.position[2] - b.position[2]);
+}
+
+// A living player of this fight besides the local one. A partner that says nothing (a version before 0.1.18) fights.
+bool BbscPartnerFights() {
+    const u64 world = ReadValue<u64>(image_base + CandidateLocalStatePointerOffset, 0);
+    const u64 local = ReadablePointer(world, 0x68) ? ReadValue<u64>(world, 0x60) : 0;
+    const s32 count = local != 0 ? ReadValue<s32>(world, 0x30) : 0;
+    const u64 entries = local != 0 ? ReadValue<u64>(world, 0x38) : 0;
+    size_t alive = 0;
+    for (s32 i = 0; i < count && count <= 64 && ReadablePointer(entries, static_cast<size_t>(count) * 0x38); ++i) {
+        const u64 player = ReadValue<u64>(entries, static_cast<size_t>(i) * 0x38);
+        alive += player != 0 && player != local && GetCharacterHp(player) > 0 && !IsInvaderType(GetCharacterType(player));
+    }
+    const s64 now = SteadyNowMs();
+    std::scoped_lock lock{bbsc_echo_mutex};
+    size_t heard = 0;
+    for (const auto& [id, fighter] : bbsc_fighters) {
+        if (now - fighter.heard_ms > 5'000) {
+            continue;
+        }
+        if (fighter.fights) {
+            return true;
+        }
+        ++heard;
+    }
+    return heard < alive;
+}
+
+u64 BbscBossOnBar() {
+    const u64 gauge = ReadValue<u64>(image_base + BossGaugePointerOffset, 0);
+    for (size_t at = 0; ReadablePointer(gauge, 0x1690) && at < 3 * 0x14; at += 0x14) {
+        const s32 handle = ReadValue<s32>(gauge, 0x165C + at);
+        for (u32 block = 0; handle != -1 && block < 63; ++block) {
+            for (u32 slot = 0; slot < 1024; ++slot) {
+                const u64 chr = BbscCharacterInSlot(block, slot);
+                if (chr == 0) {
+                    if (slot == 0) {
+                        break; // no such block
+                    }
+                } else if (ReadValue<s32>(chr, 0x8) == handle && GetCharacterHp(chr) > 0) {
+                    return chr;
+                }
+            }
+        }
+    }
+    return 0;
+}
+
+void TickBbscFight() {
+    static s64 last_ms = 0;
+    static s64 over_since_ms = 0;
+    const s64 now = SteadyNowMs();
+    if (now - last_ms < 500) {
+        return;
+    }
+    last_ms = now;
+    const s32 state = GetSessionState();
+    const u64 global = GetGlobalState();
+    const u64 player = GetLocalPlayerCharacter();
+    if ((state != 3 && state != 6) || !ReadablePointer(global, 0x10) || ReadValue<u8>(global, 0x08) != 0 || player == 0) {
+        bbsc_fighter = {};
+        bbsc_fight_left_at.reset();
+        bbsc_fight_abandoned = false;
+        over_since_ms = 0;
+        return;
+    }
+    const bool bar = BossFightActive();
+    if (!bar && !BbscHostInBossFight()) {
+        bbsc_fighter = {};
+        bbsc_fight_left_at.reset();
+    } else if (GetCharacterHp(player) <= 0) {
+        bbsc_fighter.fights = false;
+    } else if (!bbsc_fighter.fights && !BbscCurtainActive()) {
+        const auto own = ReadCharacterTransform(player);
+        if (bbsc_fighter.left && !bbsc_fight_left_at) {
+            bbsc_fight_left_at = own;
+        }
+        if (own && (!bbsc_fight_left_at || BbscMetresBetween(*own, *bbsc_fight_left_at) > BbscFightAwayMetres)) {
+            const u64 boss = bar ? BbscBossOnBar() : 0;
+            const auto there = boss != 0 ? ReadCharacterTransform(boss) : std::nullopt;
+            // Without a boss to measure from, it counts as fighting: nobody is pulled out of a fight by mistake.
+            bbsc_fighter.fights = !there || BbscMetresBetween(*own, *there) < BbscFightNearMetres;
+        }
+    }
+    Libraries::Np::NpSignaling::SignalingBbscEchoes packet{};
+    packet.kind = 2;
+    packet.player = bbsc_life_own_id.load();
+    packet.stain = bbsc_fighter.fights ? 1 : 0;
+    packet.entity = bbsc_fighter.left ? 1 : 0;
+    if (packet.player != 0) {
+        Libraries::Np::NpSignaling::Helpers::SendBbscWorldFlagsToPeers(&packet, sizeof(packet));
+    }
+    bool left = bbsc_fighter.left;
+    {
+        std::scoped_lock lock{bbsc_echo_mutex};
+        for (const auto& [id, fighter] : bbsc_fighters) {
+            left = left || (fighter.left && now - fighter.heard_ms <= 5'000);
+        }
+    }
+    if (state != 3 || !bar || !left || bbsc_fighter.fights || BbscCurtainActive() || BbscPartnerFights()) {
+        bbsc_fight_abandoned = false;
+        over_since_ms = 0;
+        return;
+    }
+    if (over_since_ms == 0) {
+        over_since_ms = now;
+    } else if (now - over_since_ms >= 1'500 && !bbsc_fight_abandoned) {
+        bbsc_fight_abandoned = true; // a dead host's spectating ends on this (TickBbscSpectate)
+        LOG_INFO(Debug, "BBSC marks: nobody is left in the boss fight, the host loads the map again");
+        if (GetCharacterHp(player) > 0) {
+            using LampReturn = void PS4_SYSV_ABI (*)(u64 manager, s32 how);
+            reinterpret_cast<LampReturn>(image_base + LampReturnOffset)(
+                ReadValue<u64>(image_base + 0x0553B0C8, 0), 1);
+        }
+    }
+}
+
 void PS4_SYSV_ABI BbscLampReturnHook(u64 /*tag*/, const GuestRegisterSnapshot* registers) {
     const s32 state = GetSessionState();
     if (registers == nullptr || static_cast<u32>(registers->rsi) != 1 || (state != 3 && state != 6) ||
         (BbscLocalEffectNode(2100) == 0 && BbscLocalEffectNode(2101) == 0) ||
         GetCharacterHp(GetLocalPlayerCharacter()) <= 0) {
         return;
+    }
+    if (bbsc_fighter.fights) {
+        bbsc_fighter.fights = false;
+        bbsc_fighter.left = true;
+        bbsc_fight_left_at.reset();
+        if (state == 3 && BossFightActive() && !BbscPartnerFights()) {
+            LOG_INFO(Debug, "BBSC marks: the host was the last one in the boss fight, the map loads as alone");
+            return;
+        }
     }
     bbsc_lamp_return_skip = 1;
     bbsc_mark_used = true;
@@ -15927,6 +16113,7 @@ void InstallBbscEchoPathHooks() {
     InstallGuestCodeHook(reinterpret_cast<void*>(image_base + 0x018E76C0), std::span<const u8>{R14Prologue}, 1, PruebaPortadorHook); // PRUEBA
     InstallGuestCodeHook(reinterpret_cast<void*>(image_base + 0x018C59D0), std::span<const u8>{R14Prologue}, 2, PruebaPortadorHook); // PRUEBA
     InstallGuestCodeHook(reinterpret_cast<void*>(image_base + 0x0186CAC0), std::span<const u8>{R15Prologue}, 3, PruebaPortadorHook); // PRUEBA
+    InstallGuestCodeHook(reinterpret_cast<void*>(image_base + 0x018686D0), std::span<const u8>{R15Prologue}, 4, PruebaEligeHook); // PRUEBA
     if (!InstallGuestCodeHook(reinterpret_cast<void*>(image_base + LampReturnOffset), R14Prologue, 0,
                               BbscLampReturnHook, &bbsc_lamp_return_skip)) {
         LOG_ERROR(Debug, "BBSC marks: could not hook the return to the lamp");
@@ -19789,6 +19976,7 @@ void PS4_SYSV_ABI TraceEntry(u64 tag, const GuestRegisterSnapshot* registers) {
         TickBbscFreeBellRefund();
         TickBbscEchoTrace();
         TickBbscMark();
+        TickBbscFight();
         TickBbscMapTrace();
         TickBbscPresence();
         TickBbscScaling();
@@ -20573,6 +20761,10 @@ void OnBbscEchoesPacket(const void* data, std::uint32_t size) {
     }
     std::memcpy(&packet, data, sizeof(packet));
     std::scoped_lock lock{bbsc_echo_mutex};
+    if (packet.kind == 2) {
+        bbsc_fighters[packet.player] = {packet.stain != 0, packet.entity != 0, SteadyNowMs()};
+        return;
+    }
     if (bbsc_echo_inbox.size() < 64) {
         bbsc_echo_inbox.push_back(packet);
     }
