@@ -6973,6 +6973,7 @@ constexpr u32 BbscAreaOfEvent(s64 event) {
 
 void LearnBbscGesture(u32 flag); // see "NPC gestures"
 bool BbscGuestInHostWorld();
+void GiveBbscPatchesStone();
 bool BbscGestureGivenBy(u32 flag);
 
 // The flags of a dialogue that are everybody's. Not the Dream's and the dungeons': each player's own.
@@ -7218,6 +7219,9 @@ void ApplyBbscGuestStory() {
         using SetEventFlag = u64 PS4_SYSV_ABI (*)(u64 unused, u32 flag, u8 value);
         reinterpret_cast<SetEventFlag>(image_base + 0x0132E5A0)(0, entry.flag, static_cast<u8>(entry.value));
         LOG_INFO(Debug, "BBSC story: another player's game set flag {} to {}", entry.flag, entry.value);
+        if (entry.value == 1 && entry.flag >= 73200330 && entry.flag <= 73200355) { // Patches at a window
+            GiveBbscPatchesStone();
+        }
         BBSC_TIMELINE("WORLD", "another player's game set flag {} to {}", entry.flag, entry.value);
     }
 }
@@ -12051,6 +12055,7 @@ constexpr std::array<BbscBossGoodsLot, 19> BbscBossGoodsLots{{
     {21002950, 7150, 4, 0}, // m22_00 boss (2026-10-20)
 }};
 u64 BbscCarriedInventory();                   // see "Kit"
+s32 BbscInventoryCount(u64 inventory, u32 code);
 bool BbscInventoryHas(u64 inventory, u32 code); // see "Kit"
 
 // True when the lot's goods are now carried.
@@ -12425,6 +12430,21 @@ void PS4_SYSV_ABI BbscGuestDropGiveHook(u64 /*tag*/, const GuestRegisterSnapshot
         notice_ms = SteadyNowMs();
         BbscAnnounce(u"An item was added to your items.", "enemy drop");
     }
+}
+
+// Patches, at any of his 17 windows (73200330-335, 340-344, 350-355), puts the Tonsil Stone in the speaker's own
+// pockets: no event and no flag of it. With a guest speaking the host never had it, and Patches only leaves the window
+// (1439 -> 1438, event 9782) when the world's owner carries it: nobody else ever spoke there. Like the dialogue, only
+// to who has none.
+void GiveBbscPatchesStone() {
+    const u64 item_man = ReadValue<u64>(image_base + ItemManPointerOffset, 0);
+    const u64 carried = BbscCarriedInventory();
+    if (carried == 0 || BbscInventoryCount(carried, 0x40000000u | 4310) != 0 || !ReadablePointer(item_man, 0x10)) {
+        return;
+    }
+    using AwardItemLot = void PS4_SYSV_ABI (*)(u64 item_man, s32 lot, u32 owner_only);
+    reinterpret_cast<AwardItemLot>(image_base + AwardItemLotOffset)(item_man, 39000, 0);
+    LOG_INFO(Debug, "BBSC story: Patches' stone given to this player too");
 }
 
 void GiveBbscGuestDrop(s32 lot, u32 name) {
@@ -13084,6 +13104,53 @@ void PS4_SYSV_ABI BbscDreamTypeCheckHook(u64 /*tag*/, const GuestRegisterSnapsho
         }
         LOG_INFO(Debug, "BBSC: event {} runs for the guest as for the host", event);
     }
+}
+
+// Event condition 3[2] "character in a zone" (0x017B6FE0: condition +0x28 kind, +0x29 wanted, +0x2C character, +0x30
+// zone) with "10000" only looks at our own player. The false doctor goes to the back room
+// while a player is in the clinic (zone 2412170) and returns to her door once outside (2412171): with one player in
+// each, every game answered differently and she kept going back and forth (2027-01-02). In both zones any player
+// counts, and nobody is outside while somebody is inside.
+constexpr u64 ZoneCheckOffset = 0x017B6FE0;
+u8 bbsc_zone_check_skip = 0;
+void PS4_SYSV_ABI BbscZoneCheckHook(u64 /*tag*/, const GuestRegisterSnapshot* registers) {
+    constexpr s32 inside = 2412170, outside = 2412171;
+    if (registers == nullptr || !ReadablePointer(registers->rdi, 0x38)) {
+        return;
+    }
+    const u64 condition = registers->rdi;
+    const s32 zone = ReadValue<s32>(condition, 0x30);
+    if ((zone != inside && zone != outside) || ReadValue<s32>(condition, 0x2C) != 10000 ||
+        ReadValue<u8>(condition, 0x28) != 0 || !BbscWorldSyncEnabled()) {
+        return;
+    }
+    const s32 state = GetSessionState();
+    const u64 events = ReadValue<u64>(image_base + 0x0553B0C8, 0);
+    if ((state != 3 && state != 6) || !ReadablePointer(events, 8)) {
+        return;
+    }
+    const u64 world_chr = ReadValue<u64>(image_base + WorldChrManPointerOffset, 0);
+    const u64 entries = ReadablePointer(world_chr, 0x68) ? ReadValue<u64>(world_chr, 0x38) : 0;
+    const s32 count = entries != 0 ? std::clamp(ReadValue<s32>(world_chr, 0x30), 0, 16) : 0;
+    const auto anybody = [&](s32 where) {
+        using PointInZone = bool PS4_SYSV_ABI (*)(u64 events, const float* point, s32 zone);
+        for (s32 i = 0; i < count; ++i) {
+            const u64 entry = entries + static_cast<u64>(i) * 0x38;
+            const auto at = ReadCharacterTransform(ReadablePointer(entry, 8) ? ReadValue<u64>(entry, 0) : 0);
+            if (!at.has_value()) {
+                continue;
+            }
+            alignas(16) const std::array<float, 4> point{at->position[0], at->position[1], at->position[2], 1.0f};
+            if (reinterpret_cast<PointInZone>(image_base + 0x01318AC0)(events, point.data(), where)) {
+                return true;
+            }
+        }
+        return false;
+    };
+    const bool in = anybody(zone) && (zone == inside || !anybody(inside));
+    const u8 met = in == (ReadValue<u8>(condition, 0x29) != 0) ? 1 : 0;
+    WriteValue<u8>(condition, 0x10, static_cast<u8>((ReadValue<u8>(condition, 0x10) & ~1) | met));
+    bbsc_zone_check_skip = 1;
 }
 
 // The NpcParam row of id, 0 while the params are not loaded (0x01F226C0 panics without the
@@ -14133,6 +14200,11 @@ void InstallBbscDreamHooks() {
     const bool type = InstallGuestCodeHook(
         reinterpret_cast<void*>(image_base + CharacterTypeCheckOffset),
         std::span<const u8>{TypeCheckPrologue}, 1, BbscDreamTypeCheckHook, &bbsc_dream_type_skip);
+    static constexpr std::array<u8, 6> ZoneCheckPrologue{0x55, 0x48, 0x89, 0xE5, 0x41, 0x56};
+    LOG_INFO(Debug, "BBSC story: zone check {}",
+             InstallGuestCodeHook(reinterpret_cast<void*>(image_base + ZoneCheckOffset),
+                                  std::span<const u8>{ZoneCheckPrologue}, 1, BbscZoneCheckHook, &bbsc_zone_check_skip)
+                 ? "hooked" : "NOT hooked");
     static constexpr std::array<u8, 6> TalkFlagSite{0x45, 0x85, 0xE4, 0x0F, 0x95, 0xC0}; // test r12d; setne al
     if (!InstallGuestCodeHook(reinterpret_cast<void*>(image_base + 0x02043F4B),
                               std::span<const u8>{TalkFlagSite}, 0, BbscTalkFlagHook)) {
